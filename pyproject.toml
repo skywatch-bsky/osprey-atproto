@@ -118,7 +118,7 @@ common = [
     "rsa==4.9.1",
     "scipy==1.16.1",
     "sentry-sdk==1.5.12",
-    "setuptools==80.9.0",
+    "setuptools==84.2.1",
     "simplejson==3.19.3",
     "six==1.16.0",
     "sqlalchemy==1.4.31",
