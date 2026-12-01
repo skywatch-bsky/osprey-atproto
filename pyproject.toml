@@ -83,7 +83,7 @@ common = [
     "pexpect==4.9.0",
     "phone-iso3166==0.3.8",
     "pillow==11.3.0",
-    "plac==1.4.5",
+    "plac==1.4.7",
     "platformdirs==4.3.8",
     "pluggy==1.5.0",
     "ply==3.11",
