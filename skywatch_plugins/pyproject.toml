@@ -10,7 +10,7 @@ dependencies = [
     "clickhouse-connect[async,lz4]==1.13.0",
     "dnspython==2.0.0",
     "lingua-language-detector>=2.2,<3",
-    "pluggy==1.5.0",
+    "pluggy==1.7.0",
     "prometheus-client>=0.23.1",
     "redis>=7.1.0",
 ]
