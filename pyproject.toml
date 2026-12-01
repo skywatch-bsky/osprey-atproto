@@ -90,7 +90,7 @@ common = [
     "prompt-toolkit==3.0.51",
     "proto-plus==1.26.1",
     "protobuf==6.31.1",
-    "psycopg2-binary==2.9.11",
+    "psycopg2-binary==2.9.13",
     "ptyprocess==0.7.0",
     "pure-eval==0.2.3",
     "py==1.11.0",
