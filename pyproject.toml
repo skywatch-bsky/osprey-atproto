@@ -63,7 +63,7 @@ common = [
     "jinja2==2.11.3",
     "jsonpath-rw",
     "kafka-python==2.0.3",
-    "linkify-it-py==2.0.3",
+    "linkify-it-py==2.2.0",
     "markdown-it-py==3.0.0",
     "markupsafe==2.0.1",
     "matplotlib-inline==0.1.7",
