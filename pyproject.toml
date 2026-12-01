@@ -14,7 +14,7 @@ common = [
     "click==7.1.2",
     "datadog==0.51.0",
     "ddtrace==3.16.0",
-    "decorator==5.2.1",
+    "decorator==5.3.2",
     "deepmerge==0.3.0",
     "dnspython==2.0.0",
     "ecdsa==0.19.1",
