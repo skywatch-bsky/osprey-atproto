@@ -65,7 +65,7 @@ common = [
     "kafka-python==2.0.3",
     "linkify-it-py==2.0.3",
     "markdown-it-py==3.0.0",
-    "markupsafe==2.0.1",
+    "markupsafe==3.0.4",
     "matplotlib-inline==0.1.7",
     "maxminddb==1.5.4",
     "mdit-py-plugins==0.4.2",
