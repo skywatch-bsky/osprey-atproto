@@ -161,7 +161,7 @@ common = [
     "zope-interface==7.2",
 ]
 dev = [
-    "hypothesis>=6.170.15",
+    "hypothesis>=6.170.23",
     "pre-commit>=4.3.0",
     "pytest-asyncio",
     "ruff>=0.12.9",
