@@ -139,7 +139,7 @@ common = [
     "types-jinja2==2.11.9",
     "types-markupsafe==1.1.10",
     "types-maxminddb==1.5.0",
-    "types-protobuf==4.24.0.1",
+    "types-protobuf==7.35.1.20261122",
     "types-psycopg2>=2.9.21.20250809",
     "types-python-dateutil==2.9.0.20250708",
     "types-pytz==2025.2.0.20250516",
