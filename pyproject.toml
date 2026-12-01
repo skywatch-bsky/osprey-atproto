@@ -5,7 +5,7 @@ build-backend = "uv_build"
 [dependency-groups]
 common = [
     "absl-py==2.3.1",
-    "asttokens==3.0.0",
+    "asttokens==3.0.2",
     "blinker==1.9.0",
     "bytecode==0.17.0",
     "cachetools==5.5.2",
