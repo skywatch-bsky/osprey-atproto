@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "platform_machine == 'x86_64'",
@@ -13,6 +13,7 @@ members = [
     "osprey-worker",
     "skywatch-plugins",
 ]
+default-groups = ["common", "dev"]
 overrides = [{ name = "ddtrace", specifier = "==3.16.0" }]
 
 [manifest.dependency-groups]
@@ -141,7 +142,7 @@ common = [
     { name = "tenacity", specifier = "==8.1.0" },
     { name = "text-unidecode", specifier = "==1.3" },
     { name = "textual", specifier = "==5.2.0" },
-    { name = "tink", specifier = "==1.14.0" },
+    { name = "tink", specifier = "==1.16.1" },
     { name = "tld", specifier = "==0.12.7" },
     { name = "torch", specifier = ">=2.6,<3", index = "https://download.pytorch.org/whl/cpu" },
     { name = "traitlets", specifier = "==5.14.3" },
@@ -3163,17 +3164,19 @@ wheels = [
 
 [[package]]
 name = "tink"
-version = "1.14.0"
+version = "1.16.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "absl-py" },
     { name = "bazel-runfiles" },
     { name = "protobuf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f3/7e/3589de2f7f6e8f5c66fa2a5a56074b23b11483b0fd6fe81a28ecff2525cb/tink-1.14.0.tar.gz", hash = "sha256:77a71f10f589efe735969dc5016b8545f444a222f11b7e1440a268cd0876d258", size = 222517, upload-time = "2026-02-13T19:06:14.913Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d3/e2/06a2836b499abddff5127ac4a849667b721f1e1b38742572e0cf9a53f327/tink-1.16.1.tar.gz", hash = "sha256:8d82f934f31d1ba8fa6014c37edddc0b3f61cfdbbd9317eb6269cfe7eeb1fa86", size = 280107, upload-time = "2026-08-13T02:13:07.172Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/27/10532f3b76bd499d6f2a00c5aeab8b6889d378f96dd6777325f6393300b6/tink-1.14.0-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:eec02451ec2041de7fb3688430e5eac078b8d26741d3f5cda6c8c01abff61a98", size = 4043997, upload-time = "2026-02-13T19:06:05.104Z" },
-    { url = "https://files.pythonhosted.org/packages/b0/e9/260629c6123f515a0308f19694369168c5de89c455a253665eceb5390b07/tink-1.14.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:31f8810deaae00a86d18eac4f6d040cb6de7c44d1b848b2188c3d9c275f1da6e", size = 4246179, upload-time = "2026-02-13T19:06:06.367Z" },
+    { url = "https://files.pythonhosted.org/packages/86/63/9e6febbdbbefef621b2c2fd44361464e5835b29e36978a446585d15a98fb/tink-1.16.1-cp314-cp314-macosx_11_0_universal2.whl", hash = "sha256:a97a79378bfaa7653a882397851c58d317dd49ed78d5452e671d15f06735417b", size = 5158512, upload-time = "2026-08-13T02:12:59.71Z" },
+    { url = "https://files.pythonhosted.org/packages/86/d1/c3ea8c6fc2ed957a4fc517aa5da9947b5cbe4eb9ae8d4ec83163e39e56d3/tink-1.16.1-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:3fb1727c002ec27c3ea988d0e7d4220536d979ed7148f71456fed6c438497820", size = 4088999, upload-time = "2026-08-13T02:13:01.183Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/de/df187ce387bc35dd9a8634c9899d4fbcfea49eabdb9979e576f2b2f1b05b/tink-1.16.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:645f8764f0fd68ccaf891c4c0047095930c9499d26850eabfba4e43d4d5fb222", size = 4281282, upload-time = "2026-08-13T02:13:02.87Z" },
+    { url = "https://files.pythonhosted.org/packages/30/e7/3bab019d3e6bd8d1e4ca1b3b1c4f99fd34c144fbe3086110d601cce54bf7/tink-1.16.1-cp314-cp314-win_amd64.whl", hash = "sha256:b34150c97f0f25468262911810a0b8fc53b11c31af685b2b1531aee2539d5677", size = 2349041, upload-time = "2026-08-13T02:13:04.612Z" },
 ]
 
 [[package]]
@@ -3225,13 +3228,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "fsspec", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "jinja2", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "networkx", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "setuptools", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "sympy", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:17b32fd68abe9429d936c643579e24465e7174a06c168bbfcc01395a881bc8af", upload-time = "2026-09-30T19:50:45Z" },
@@ -3249,13 +3252,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform != 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "fsspec", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "jinja2", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "networkx", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "setuptools", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "sympy", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp314-cp314-linux_s390x.whl", hash = "sha256:a7a580e3d92467516c9247a22bc805ae4f79c7b1b9a2052f92849f34e89720f5", upload-time = "2026-09-30T19:48:32Z" },
