@@ -164,7 +164,7 @@ dev = [
     "hypothesis>=6.170.15",
     "pre-commit>=4.3.0",
     "pytest-asyncio",
-    "ruff>=0.12.9",
+    "ruff>=0.17.6",
     "ty>=0.0.2",
 ]
 
