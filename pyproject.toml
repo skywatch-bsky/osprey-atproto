@@ -162,7 +162,7 @@ common = [
 ]
 dev = [
     "hypothesis>=6.170.15",
-    "pre-commit>=4.3.0",
+    "pre-commit>=4.7.0",
     "pytest-asyncio",
     "ruff>=0.12.9",
     "ty>=0.0.2",
