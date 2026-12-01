@@ -98,7 +98,7 @@ common = [
     "pyasn1-modules==0.4.2",
     "pycryptodome==3.21.0",
     "pydantic==1.10.27",
-    "pygments==2.19.2",
+    "pygments==2.21.0",
     "pyparsing==3.2.3",
     "pytest==8.3.5",
     "pytest-mock==3.14.1",
