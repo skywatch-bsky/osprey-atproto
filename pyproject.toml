@@ -12,7 +12,7 @@ common = [
     "certifi==2025.8.3",
     "charset-normalizer==3.4.2",
     "click==7.1.2",
-    "datadog==0.51.0",
+    "datadog==0.56.0",
     "ddtrace==3.16.0",
     "decorator==5.2.1",
     "deepmerge==0.3.0",
