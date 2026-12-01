@@ -158,7 +158,7 @@ common = [
     "xmltodict==0.14.2",
     "zipp==3.23.0",
     "zope-event==5.1.1",
-    "zope-interface==7.2",
+    "zope-interface==8.7",
 ]
 dev = [
     "hypothesis>=6.170.15",
