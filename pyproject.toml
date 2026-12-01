@@ -120,7 +120,7 @@ common = [
     "sentry-sdk==1.5.12",
     "setuptools==80.9.0",
     "simplejson==3.19.3",
-    "six==1.16.0",
+    "six==1.17.0",
     "sqlalchemy==1.4.31",
     "sqlalchemy-utils==0.41.1",
     "stack-data==0.6.3",
