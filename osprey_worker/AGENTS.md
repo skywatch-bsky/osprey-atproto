@@ -1,0 +1,23 @@
+# Osprey Engine and Worker Runtime
+
+Last verified: 2026-12-01
+
+## Purpose and layout
+This member contains the rules engine, shared worker infrastructure, and the sole deployed worker runtime.
+
+- `src/osprey/engine/` contains the SML parser, AST, type system, UDF framework, and execution machinery used by the deployed runtime.
+- `src/osprey/async_worker/` is the sole deployed worker runtime. `osprey-async-cli` is its worker entry point.
+- `src/osprey/worker/` contains shared compatibility and infrastructure code: configuration, storage, instrumentation, data types, sink interfaces, and acknowledgement contracts imported by `osprey.async_worker`. It is not an alternate production execution implementation.
+- Preserve the `osprey.engine`, `osprey.worker`, and `osprey.async_worker` import paths. SkyWatch plugins and the async runtime depend on these interfaces.
+- `osprey-cli` publishes rules; it does not run the deployed worker.
+- Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and the operator override selects `./skywatch_rules/`.
+- Kafka consumption uses a thread bridge for the blocking kafka-python consumer.
+- Keep fork-specific plugin behavior in `skywatch_plugins/` where the extension hooks permit it.
+- Do not add new execution behavior to the legacy non-async worker path. Change `osprey.worker` only when the async runtime directly consumes the shared contract.
+
+## Maintenance
+The engine and async runtime form one workspace member. Upstream changes use ordinary cherry-picks without a separate vendoring boundary.
+
+## Verification
+From the repository root, `OSPREY_RULES_PATH=example_rules uv run pytest osprey_worker -q` tests this member, including the production-startup import audit, without the private rules submodule. The audit resolves relative rules paths against the workspace root; an explicitly configured path must contain a nonempty `main.sml` or the audit fails. Without `OSPREY_RULES_PATH`, the audit defaults to `skywatch_rules/` and skips when its entry point is absent.
+Run worker properties with `HYPOTHESIS_PROFILE=routine uv run pytest osprey_worker/tests/property -m property -q` or substitute `discovery` for a 500-example search.

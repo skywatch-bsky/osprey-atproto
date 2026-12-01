@@ -1,0 +1,17 @@
+name: Free-threaded subset (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.11.8'
+      - name: Verify isolated Python 3.14t subset
+        run: bash scripts/verify-freethreading.sh

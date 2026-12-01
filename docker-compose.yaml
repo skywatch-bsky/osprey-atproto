@@ -1,0 +1,487 @@
+volumes:
+  metadata_data: {}
+  clickhouse_data: {}
+  redis_data: {}
+  kafka_data: {}
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    hostname: kafka
+    container_name: kafka
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:29093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://0.0.0.0:9092,CONTROLLER://kafka:29093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:29092,EXTERNAL://localhost:9092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_RETENTION_BYTES: 8589934592
+      KAFKA_LOG_SEGMENT_BYTES: 1073741824
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+      CLUSTER_ID: "P45WxmmWSe2CrdGoeJMcKg"
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server kafka:29092 --list"]
+      start_period: 60s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka-topic-creator:
+    image: confluentinc/cp-kafka:7.4.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: >
+      bash -c "
+        kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic osprey.actions_input --partitions 24 --replication-factor 1 --config retention.ms=86400000 --config retention.bytes=2147483648 --config segment.bytes=268435456 &&
+        kafka-topics --bootstrap-server kafka:29092 --create --if-not-exists --topic osprey.execution_results --partitions 24 --replication-factor 1 --config retention.ms=86400000 --config retention.bytes=2147483648 --config segment.bytes=268435456 &&
+        kafka-topics --bootstrap-server kafka:29092 --list
+      "
+  osprey-worker:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: osprey_worker/Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-topic-creator:
+        condition: service_completed_successfully
+      clickhouse:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+    ports:
+      - "127.0.0.1::8089"
+    command: ["osprey-worker"]
+    # The async CLI's bounded drain is 10s; 60s leaves headroom for kafka
+    # consumer close and interpreter teardown after the drain completes.
+    stop_grace_period: 60s
+    environment:
+      - PYTHONPATH=/osprey
+      - POSTGRES_HOSTS={"osprey_db":"postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/osprey"}
+      - OSPREY_STDOUT_OUTPUT_SINK=False
+      - OSPREY_KAFKA_BOOTSTRAP_SERVERS=["kafka:29092"]
+      - OSPREY_KAFKA_INPUT_STREAM_TOPIC=osprey.actions_input
+      # Client ID will default to the machine hostname if it isn't defined
+      - OSPREY_KAFKA_INPUT_STREAM_CLIENT_ID=localhost
+      - OSPREY_KAFKA_OUTPUT_SINK=True
+      - OSPREY_KAFKA_OUTPUT_TOPIC=osprey.execution_results
+      - OSPREY_KAFKA_OUTPUT_CLIENT_ID=localhost
+      - OSPREY_KAFKA_GROUP_ID=osprey-workers
+      - DD_TRACE_ENABLED=False
+      - DD_DOGSTATSD_DISABLE=True
+      - SNOWFLAKE_API_ENDPOINT=http://snowflake-id-worker:8088
+      # Public default ruleset: the full-capability exemplar shipped with the
+      # repo. Operators with their own ruleset (e.g. the private SkyWatch
+      # ruleset) override this and the matching volume via
+      # docker-compose.override.yaml.
+      - OSPREY_RULES_PATH=./example_rules/
+
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - OSPREY_CLICKHOUSE_TABLE=osprey_execution_results
+      - OSPREY_CLICKHOUSE_BATCH_SIZE=10000
+
+      - OSPREY_REDIS_SERVERS=["redis:6379"]
+      - OSPREY_REDIS_MODE=standalone
+      - OSPREY_REDIS_DB=0
+
+      - OSPREY_BLUESKY_IDENTIFIER=${OSPREY_BLUESKY_IDENTIFIER}
+      - OSPREY_BLUESKY_PASSWORD=${OSPREY_BLUESKY_PASSWORD}
+      - OSPREY_BLUESKY_PDS_URL=${OSPREY_BLUESKY_PDS_URL}
+      - OSPREY_BLUESKY_LABELER_DID=${OSPREY_BLUESKY_LABELER_DID}
+      # Read-source trust: labeler DIDs whose rows HasLabel may read (union).
+      # Distinct from the single emission identity OSPREY_BLUESKY_LABELER_DID.
+      # Replaces OSPREY_LABELER_DIDS, which services no longer read.
+      # Keep in sync with the LABEL_VALUE_SOURCE_DIDS value in .env.example
+      # and the labelers.yaml labeler list.
+      - LABEL_VALUE_SOURCE_DIDS=${LABEL_VALUE_SOURCE_DIDS}
+
+      - OSPREY_PROM_METRICS_PORT=8089
+      - OSPREY_PROM_METRICS_ADDR=0.0.0.0
+
+      # Shieldstral safety model (ShieldEvaluate UDF)
+      # Required for the grain (grain/shield_spam.sml) and post-text
+      # (shield_safety.sml) Shieldstral rules. Requires an OpenAI-compatible
+      # inference endpoint (e.g. vLLM serving Shieldstral) that supports
+      # logprobs in chat completions responses. Exact scoring additionally
+      # requires /tokenize and logprob_token_ids support (verified on vLLM);
+      # set OSPREY_SHIELD_SCORING=topk for endpoints without them.
+      # NOTE: the standard_site title rule no longer uses Shieldstral — it
+      # scores locally via SkywatchSpamTitleScore (OSPREY_SPAM_LOCAL_* below).
+      - OSPREY_SHIELD_ENDPOINT=${OSPREY_SHIELD_ENDPOINT}
+      - OSPREY_SHIELD_MODEL=${OSPREY_SHIELD_MODEL}
+      - OSPREY_SHIELD_API_KEY=${OSPREY_SHIELD_API_KEY}
+      - OSPREY_SHIELD_TIMEOUT=10
+      - OSPREY_SHIELD_CONNECT_TIMEOUT=2
+      - OSPREY_SHIELD_SCORING=exact
+
+      # Roblox PII classifier v2 shadow scorer (SkywatchPiiScore UDF,
+      # rules/record/post/pii/pii_score.sml). Scores via the
+      # shield.numina.systems edge; unset endpoint = inert rule.
+# PAUSED 2026-11-19: PII shadow scoring paused to drain Osprey kafka backlog
+# (scoring throughput < firehose ingest). Re-enable by uncommenting + recreate.
+#       - OSPREY_PII_ENDPOINT=https://shield.numina.systems/score
+# PAUSED 2026-11-19: PII shadow scoring paused to drain Osprey kafka backlog
+# (scoring throughput < firehose ingest). Re-enable by uncommenting + recreate.
+#       - OSPREY_PII_API_KEY=${OSPREY_PII_API_KEY}
+
+      # Local spam title scorer (SkywatchSpamTitleScore UDF, standard_site
+      # title rule). Checkpoints are gitignored under ./models (see
+      # models/README.md) and bind-mounted read-only. Unset checkpoint dir ⇒
+      # the UDF is a no-op (rule never fires) — that unset state is the
+      # designed public default; operators stage checkpoints and set the
+      # OSPREY_SPAM_LOCAL_* vars in docker-compose.override.yaml (see
+      # docker-compose.override.yaml.example). OSPREY_SPAM_LOCAL_SHA256 is
+      # the best.pt digest — the worker fails open on mismatch; update it
+      # together with the checkpoint.
+
+      # Local hate-speech scorer (SkywatchHateScore UDF, DynaBench R4 target
+      # model). Checkpoint is gitignored under ./models (see models/README.md)
+      # and bind-mounted read-only. Unset model dir ⇒ the UDF is a no-op
+      # (rule never fires). OSPREY_HATE_LOCAL_SHA256 is the model.safetensors
+      # digest — the worker fails open on mismatch; update it together with
+      # the checkpoint. Bounded admission (one running + one queued per
+      # worker) makes saturating load fail open with skipped_overloaded
+      # Nones instead of runtime node errors; watch the
+      # hate_score_evaluations{outcome="skipped_overloaded"} rate.
+      # HateBERT scorer taken offline 2026-11-17 (operator decision): DynaBench-R4
+      # is not Bluesky-calibrated and the sw:hatebert-* band tags fired at an
+      # unusable rate. Unset model dir => SkywatchHateScore is a documented no-op.
+      # To re-enable: uncomment and `docker compose up -d --force-recreate osprey-worker`.
+      # - OSPREY_HATE_LOCAL_MODEL_DIR=/osprey/models/dynabench-r4-target-v1
+      # - OSPREY_HATE_LOCAL_SHA256=96624a468e48566db8921a56d08126426da606f0c8c78cfb8ec9e407c7bd5ffa
+      # - OSPREY_HATE_LOCAL_TORCH_THREADS=2
+      # - OSPREY_HATE_POSITIVE_INDEX=1
+      # - OSPREY_HATE_LOCAL_SCORE_TIMEOUT=30
+
+      # Language detection (SkywatchDetectLanguage UDF, docs in
+      # skywatch_plugins/docs/language-detection.md). Unlike the torch
+      # scorers there is nothing to stage: the lingua models ship inside the
+      # wheel pinned by uv.lock, so the UDF is ENABLED BY DEFAULT and inert
+      # until rules call it — these defaults stay commented unless tuning.
+      # OSPREY_LANG_MIN_CONFIDENCE is the code-return threshold (tune via
+      # lang_detect_confidence / lang_detect_results metrics; recorded
+      # anchors: clear French 0.899, emoji+URL noise 0.281). Values are read
+      # at worker start — changes take effect after a worker restart.
+      # - OSPREY_LANG_DETECT_ENABLED=true
+      # - OSPREY_LANG_MIN_CONFIDENCE=0.5
+      # - OSPREY_LANG_DETECT_TIMEOUT=5
+
+    volumes:
+      - ./osprey_worker:/osprey/osprey_worker
+      - ./osprey_rpc:/osprey/osprey_rpc
+      - ./example_rules:/osprey/example_rules
+      - ./skywatch_plugins:/osprey/skywatch_plugins
+      - ./entrypoint.sh:/osprey/entrypoint.sh
+      - ./models:/osprey/models:ro
+
+  snowflake-id-worker:
+    hostname: snowflake-id-worker
+    container_name: snowflake-id-worker
+    image: ghcr.io/ayubun/snowflake-id-worker:0
+    ports:
+      - "127.0.0.1:8088:8088"
+    environment:
+      - WORKER_ID=0
+      - DATA_CENTER_ID=0
+      - EPOCH=1420070400000
+      - PORT=8088
+    restart: unless-stopped
+
+  # Optional test data generator - run with:
+  # docker compose --profile test_data up kafka-test-data-producer -d
+  kafka-test-data-producer:
+    image: confluentinc/cp-kafka:7.4.0
+    hostname: kafka-test-data-producer
+    container_name: kafka-test-data-producer
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-topic-creator:
+        condition: service_completed_successfully
+    profiles:
+      - test_data
+      - test-data
+    environment:
+      KAFKA_TOPIC: "osprey.actions_input"
+      KAFKA_BROKER: "kafka:29092"
+    volumes:
+      - ./example_data:/osprey/example_data
+    entrypoint:
+      - /bin/bash
+    command: ["/osprey/example_data/generate_test_data.sh"]
+
+  postgresosprey:
+    hostname: postgresosprey
+    container_name: postgresosprey
+    image: postgres:18
+    command: postgres -c max_connections=600
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - metadata_data:/var/lib/postgresql
+    environment:
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_USER=osprey
+      - POSTGRES_DB=osprey
+    healthcheck:
+      test: pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      start_period: 30s
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  signup-anomaly:
+    build:
+      context: ./sidecars/signup_anomaly
+      dockerfile: Dockerfile
+    container_name: signup-anomaly
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - SIGNUP_ANOMALY_INTERVAL_SECONDS=3600
+      - SIGNUP_ANOMALY_DAILY_P_THRESHOLD=0.01
+      - SIGNUP_ANOMALY_HOURLY_P_THRESHOLD=0.05
+      - SIGNUP_ANOMALY_EXCLUDED_HOSTS=bsky.network,bridgy-fed.appspot.com,mostr.pub
+    restart: unless-stopped
+
+  url-overdispersion:
+    build:
+      context: ./sidecars/url_overdispersion
+      dockerfile: Dockerfile
+    container_name: url-overdispersion
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - URL_OVERDISPERSION_INTERVAL_SECONDS=900
+      - URL_OVERDISPERSION_VOLUME_P_THRESHOLD=0.01
+      - URL_OVERDISPERSION_DENSITY_P_THRESHOLD=0.01
+      - URL_OVERDISPERSION_BASELINE_DAYS=14
+      - URL_OVERDISPERSION_COLD_START_MIN_DAYS=3
+      - URL_OVERDISPERSION_MIN_SHARERS=3
+    restart: unless-stopped
+
+  account-entropy:
+    build:
+      context: ./sidecars/account_entropy
+      dockerfile: Dockerfile
+    container_name: account-entropy
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - ACCOUNT_ENTROPY_INTERVAL_SECONDS=3600
+      - ACCOUNT_ENTROPY_WINDOW_DAYS=7
+      - ACCOUNT_ENTROPY_MIN_POSTS=10
+      - ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9
+      - ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5
+    restart: unless-stopped
+
+  url-cosharing:
+    build:
+      context: ./sidecars/url_cosharing
+      dockerfile: Dockerfile
+    container_name: url-cosharing
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - URL_COSHARING_INTERVAL_SECONDS=3600
+      - URL_COSHARING_RESOLUTION=0.05
+      - URL_COSHARING_MIN_EDGE_WEIGHT=2
+      - URL_COSHARING_MIN_CLUSTER_SIZE=3
+      - URL_COSHARING_MIN_COSHARERS=3
+      - URL_COSHARING_JACCARD_THRESHOLD=0.5
+      - URL_COSHARING_EVOLUTION_WINDOW_DAYS=7
+    restart: unless-stopped
+
+  quote-overdispersion:
+    build:
+      context: ./sidecars/quote_overdispersion
+      dockerfile: Dockerfile
+    container_name: quote-overdispersion
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - QUOTE_OVERDISPERSION_INTERVAL_SECONDS=900
+      - QUOTE_OVERDISPERSION_VOLUME_P_THRESHOLD=0.01
+      - QUOTE_OVERDISPERSION_DENSITY_P_THRESHOLD=0.01
+      - QUOTE_OVERDISPERSION_BASELINE_DAYS=14
+      - QUOTE_OVERDISPERSION_COLD_START_MIN_DAYS=3
+      - QUOTE_OVERDISPERSION_MIN_SHARERS=3
+    restart: unless-stopped
+
+  quote-cosharing:
+    build:
+      context: ./sidecars/quote_cosharing
+      dockerfile: Dockerfile
+    container_name: quote-cosharing
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      clickhouse-init:
+        condition: service_completed_successfully
+    environment:
+      - OSPREY_CLICKHOUSE_HOST=clickhouse
+      - OSPREY_CLICKHOUSE_PORT=8123
+      - OSPREY_CLICKHOUSE_USER=default
+      - OSPREY_CLICKHOUSE_PASSWORD=${CLICKHOUSE_PASSWORD}
+      - OSPREY_CLICKHOUSE_DB=default
+      - QUOTE_COSHARING_INTERVAL_SECONDS=3600
+      - QUOTE_COSHARING_RESOLUTION=0.05
+      - QUOTE_COSHARING_MIN_EDGE_WEIGHT=2
+      - QUOTE_COSHARING_MIN_CLUSTER_SIZE=3
+      - QUOTE_COSHARING_MIN_COSHARERS=3
+      - QUOTE_COSHARING_JACCARD_THRESHOLD=0.5
+      - QUOTE_COSHARING_EVOLUTION_WINDOW_DAYS=7
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.1
+    hostname: clickhouse
+    container_name: clickhouse
+    restart: unless-stopped
+    mem_limit: 32g
+    memswap_limit: 32g
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9009:9000"
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      - ./clickhouse-config:/etc/clickhouse-server/config.d:ro
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  clickhouse-init:
+    image: clickhouse/clickhouse-server:24.1
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ./clickhouse-init:/docker-entrypoint-initdb.d:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for f in /docker-entrypoint-initdb.d/*.sql; do
+          echo "Running $$f..."
+          clickhouse-client --host clickhouse --password ${CLICKHOUSE_PASSWORD} --queries-file "$$f"
+        done
+    restart: "no"
+
+  at-kafka:
+    image: ghcr.io/haileyok/at-kafka:main-fa61e70
+    depends_on:
+      kafka:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    container_name: atkafka
+    command: ["firehose", "relay"]
+    ports:
+      - "127.0.0.1:6010:6009"
+    environment:
+      ATKAFKA_RELAY_HOST: "wss://bsky.network"
+      ATKAFKA_BOOTSTRAP_SERVERS: "kafka:29092"
+      ATKAFKA_OUTPUT_TOPIC: "osprey.actions_input"
+      ATKAFKA_OSPREY_COMPATIBLE: "true"
+      ATKAFKA_PLC_HOST: "https://plc.directory"
+      ATKAFKA_API_HOST: "https://public.api.bsky.app"
+      ATKAFKA_IGNORED_COLLECTIONS: "app.bsky.feed.like"
+    restart: unless-stopped
+
+  label-consumer:
+    image: ghcr.io/skywatch-bsky/labeler-tail:latest
+    container_name: label-consumer
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    depends_on:
+      postgresosprey:
+        condition: service_healthy
+    volumes:
+      - ./labelers.yaml:/etc/label-consumer/labelers.yaml:ro
+    environment:
+      LABEL_CONSUMER_CONFIG: /etc/label-consumer/labelers.yaml
+      LABEL_CONSUMER_POSTGRES_DSN: "postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/osprey"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    hostname: redis
+    container_name: redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

@@ -1,0 +1,53 @@
+# docker-compose.override.yaml.example — operator topology reference.
+#
+# Copy to docker-compose.override.yaml and edit:
+#   cp docker-compose.override.yaml.example docker-compose.override.yaml
+#
+# `docker compose <command>` with NO explicit -f flags automatically merges
+# docker-compose.override.yaml on top of docker-compose.yaml. IMPORTANT:
+# explicit `-f` invocations do NOT auto-merge — with
+#   docker compose -f docker-compose.yaml -f docker-compose.test.yaml --profile test ...
+# you must append -f docker-compose.override.yaml yourself, after the files
+# it overrides, for it to take effect (later -f files win).
+#
+# This file restores the operator deployment shape on top of the public
+# defaults: 12 worker replicas, a private ruleset bind mount, local scorer
+# checkpoints, and tailnet ClickHouse port bindings. Everything here is
+# optional — each block works independently.
+
+services:
+  osprey-worker:
+    # Public default is 1 replica; the operator deployment runs 12.
+    deploy:
+      replicas: 12
+
+    # Point the worker at your own ruleset instead of ./example_rules.
+    # The volume mounts your ruleset where OSPREY_RULES_PATH expects it.
+    # skywatch_rules (this repo's private submodule) works as-is; for your
+    # own ruleset, mount it at any container path and set OSPREY_RULES_PATH
+    # to that path.
+    volumes:
+      - ./skywatch_rules:/osprey/skywatch_rules
+    environment:
+      - OSPREY_RULES_PATH=./skywatch_rules/
+
+      # Local spam title scorer (SkywatchSpamTitleScore UDF, standard_site
+      # title rule). Checkpoints are gitignored under ./models (see
+      # models/README.md for staging + provenance) and bind-mounted
+      # read-only. Unset checkpoint dir ⇒ the UDF is a no-op (rule never
+      # fires) — the public default. OSPREY_SPAM_LOCAL_SHA256 is the
+      # best.pt digest — the worker fails open on mismatch; update it
+      # together with the checkpoint.
+      - OSPREY_SPAM_LOCAL_CHECKPOINT_DIR=/osprey/models/skywatch-spam-v0.4-small
+      - OSPREY_SPAM_LOCAL_ENCODER_DIR=/osprey/models/mmBERT-small
+      - OSPREY_SPAM_LOCAL_SHA256=5fbec9a93ade0f53bdd4f5119b1ff680f7fab0c57d89e58d30e6cde4c052f6cf
+      - OSPREY_SPAM_LOCAL_TORCH_THREADS=4
+
+  clickhouse:
+    # Bind ClickHouse beyond localhost (e.g. a tailnet interface) by
+    # setting TAILNET_IP in .env. The public default stack exposes
+    # ClickHouse on 127.0.0.1 only. Port 9000 maps to host 9000 (the
+    # localhost native binding already occupies 9009→9000).
+    ports:
+      - "${TAILNET_IP}:8123:8123"
+      - "${TAILNET_IP}:9000:9000"

@@ -1,0 +1,138 @@
+# Development Tools Overview
+
+## Ruff - Linting and Formatting
+
+**Purpose**: Replaces Black, isort, Flake8, and other tools
+
+**Configuration**: Located in `pyproject.toml` under `[tool.ruff]`
+
+**Key Rules Enabled**:
+
+- `E` - pycodestyle errors
+- `F` - pyflakes
+- `I` - isort (import sorting)
+- `B006` - flake8-bugbear (mutable default arguments)
+
+**Commands**:
+
+```bash
+# Check for issues
+uv run ruff check
+
+# Fix auto-fixable issues
+uv run ruff check --fix
+
+# Format code
+uv run ruff format
+
+# Check specific files
+uv run ruff check path/to/file.py
+```
+
+## ty - Type Checking
+
+Configure ty in the root `pyproject.toml` under `[tool.ty]`. The explicit Python target is 3.14.
+The check includes the source directories of all four workspace members. Tests and generated protobuf files are excluded.
+Adding tests to the type-checking scope is a separate follow-up.
+
+```bash
+uv run ty check
+```
+
+`ty-baseline.json` records existing diagnostics. The check fails for new diagnostics, rather than disabling rules for the whole project.
+The pre-commit hook runs the same complete check without file arguments.
+
+After fixing existing diagnostics, regenerate the baseline and inspect its diff:
+
+```bash
+uv run ty check --update-baseline
+uv run ty check
+```
+
+Do not regenerate the baseline to hide new errors. Its format is a preview feature.
+When upgrading ty, regenerate and review the baseline. The locked ty version supports it without `--preview`.
+The retained `types-*` packages provide PEP 561 stubs. `mypy-extensions` remains only as a transitive dependency of `typing-inspect`.
+
+## Pre-commit - Git Hooks
+
+**Purpose**: Automated quality checks before commits
+
+**Configuration**: Located in `.pre-commit-config.yaml`
+
+**Commands**:
+
+```bash
+# Run all hooks on staged files
+uv run pre-commit run
+
+# Run all hooks on all files
+uv run pre-commit run --all-files
+
+# Run specific hook
+uv run pre-commit run ruff
+
+# Update hook versions
+uv run pre-commit autoupgrade
+
+# Bypass hooks (emergency only)
+git commit --no-verify
+```
+
+## UV - Package Management
+
+**Purpose**: Fast Python package manager and environment management
+
+**Key Commands**:
+
+```bash
+# Install dependencies
+uv sync
+
+# Add new dependency
+uv add package-name
+
+# Add development dependency
+uv add --group dev package-name
+
+# Remove dependency
+uv remove package-name
+
+# Run command in environment
+uv run command-name
+
+# Update dependencies
+uv lock --upgrade
+```
+
+## Single-File Scripts - PEP 723 Inline Metadata
+
+**Purpose**: Convention for Python scripts that are not part of a package
+
+**Rule**: A single-file Python script declares its dependencies in a PEP 723 metadata block at the top. Run the script with `uv run <script>`. uv resolves the declared dependencies and runs the script with no venv activation. Multi-file projects do not use PEP 723. They keep `pyproject.toml`.
+
+Exception: a script that imports first-party workspace modules cannot declare its dependency set in PEP 723 metadata without drifting from `uv.lock`. Such scripts carry no PEP 723 block and run in the workspace environment with `uv run python <script>` (see `scripts/smoke_clickhouse_async_sink.py`).
+
+**Script header format**:
+
+```python
+# /// script
+# requires-python = ">=3.11"
+# dependencies = [
+#     "requests>=2.31",
+# ]
+# ///
+```
+
+**Commands**:
+
+```bash
+# Run a script with its declared dependencies
+uv run path/to/script.py
+
+# Add a dependency to a script
+uv add --script path/to/script.py package-name
+```
+
+**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and a bash script. `example_data/` holds bash scripts and a JSON template. The convention governs future standalone single-file scripts.
+
+**Out of scope**: Git submodules (`sidecars/`, `skywatch_rules/`). Each sidecar is a multi-file project with its own `pyproject.toml`. See `docs/statistical-sidecars.md`.

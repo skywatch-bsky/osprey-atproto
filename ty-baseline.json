@@ -1,0 +1,917 @@
+{
+  "version": 0,
+  "files": {
+    "osprey_worker/src/osprey/async_worker/executor.py": [
+      {
+        "rule": "invalid-type-form",
+        "startColumn": 19,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 31,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-type-form",
+        "startColumn": 23,
+        "endColumn": 35,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 26,
+        "endColumn": 44,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 14,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 75,
+        "endColumn": 94,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 24,
+        "endColumn": 49,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/async_worker/stdlib_udfs/async_mx_lookup.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 22,
+        "endColumn": 88,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 55,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 19,
+        "endColumn": 30,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/ast/py_ast.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 12,
+        "endColumn": 23,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-callable",
+        "startColumn": 14,
+        "endColumn": 31,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/ast/yaml.py": [
+      {
+        "rule": "too-many-positional-arguments",
+        "startColumn": 23,
+        "endColumn": 27,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/ast_validator/validators/validate_static_types.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 42,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 41,
+        "endColumn": 68,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 33,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-attribute",
+        "startColumn": 33,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-iterable",
+        "startColumn": 44,
+        "endColumn": 54,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/conftest.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 46,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 5,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/execution_context.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 46,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 96,
+        "endColumn": 113,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/execution_plan.py": [
+      {
+        "rule": "no-matching-overload",
+        "startColumn": 8,
+        "endColumn": 63,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 27,
+        "endColumn": 38,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/graph_data.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 103,
+        "endColumn": 117,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/node_executor/_base_node_executor.py": [
+      {
+        "rule": "invalid-type-form",
+        "startColumn": 15,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/node_executor/binary_comparison_executor.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 60,
+        "endColumn": 72,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 60,
+        "endColumn": 99,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/node_executor/binary_operation_executor.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 51,
+        "endColumn": 68,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/executor/node_executor/boolean_operation_executor.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 60,
+        "endColumn": 70,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/language_types/osprey_invariant_generic.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 62,
+        "endColumn": 77,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/language_types/post_execution_convertible.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 56,
+        "endColumn": 57,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/stdlib/udfs/experiments.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 32,
+        "endColumn": 39,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/stdlib/udfs/labels.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 114,
+        "endColumn": 128,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/stdlib/udfs/rules.py": [
+      {
+        "rule": "invalid-type-form",
+        "startColumn": 84,
+        "endColumn": 96,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/udf/arguments.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 26,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 5,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/udf/base.py": [
+      {
+        "rule": "invalid-type-form",
+        "startColumn": 85,
+        "endColumn": 97,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 32,
+        "endColumn": 46,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/udf/rvalue_type_checker.py": [
+      {
+        "rule": "incompatible-mutable-override",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "incompatible-mutable-override",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      },
+      {
+        "rule": "incompatible-mutable-override",
+        "startColumn": 4,
+        "endColumn": 16,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/udf/type_helpers.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 59,
+        "endColumn": 1,
+        "lineCount": 3
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 21,
+        "endColumn": 36,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/utils/get_closest_string_within_threshold.py": [
+      {
+        "rule": "truthiness-test-of-iterable",
+        "startColumn": 48,
+        "endColumn": 65,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/utils/periodic_execution_yielder.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/engine/utils/types.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 59,
+        "endColumn": 62,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/abilities.py": [
+      {
+        "rule": "incompatible-method-override",
+        "startColumn": 8,
+        "endColumn": 79,
+        "lineCount": 1
+      },
+      {
+        "rule": "lost-keyword-for-regular-parameter",
+        "startColumn": 8,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "incompatible-mutable-override",
+        "startColumn": 8,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "lost-keyword-for-regular-parameter",
+        "startColumn": 8,
+        "endColumn": 83,
+        "lineCount": 1
+      },
+      {
+        "rule": "lost-keyword-for-regular-parameter",
+        "startColumn": 8,
+        "endColumn": 90,
+        "lineCount": 1
+      },
+      {
+        "rule": "lost-keyword-for-regular-parameter",
+        "startColumn": 8,
+        "endColumn": 90,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/clickhouse_client_holder.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 31,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 16,
+        "endColumn": 39,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/ddtrace_utils/__init__.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 4,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/encryption/envelope.py": [
+      {
+        "rule": "missing-attribute",
+        "startColumn": 18,
+        "endColumn": 38,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/instruments/__init__.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 46,
+        "endColumn": 59,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/osprey_logging/__init__.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 19,
+        "endColumn": 34,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 23,
+        "endColumn": 38,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 51,
+        "endColumn": 66,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 35,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 48,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 34,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 47,
+        "endColumn": 55,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 37,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 50,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 35,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 48,
+        "endColumn": 56,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 31,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 31,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 68,
+        "endColumn": 82,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 100,
+        "endColumn": 114,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 52,
+        "endColumn": 58,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 4,
+        "endColumn": 17,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 20,
+        "endColumn": 40,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/publisher.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 28,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/pubsub/publisher_client.py": [
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 25,
+        "endColumn": 52,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 54,
+        "endColumn": 66,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/singleton.py": [
+      {
+        "rule": "deprecated",
+        "startColumn": 5,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/storage/bulk_action_task.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 34,
+        "endColumn": 5,
+        "lineCount": 4
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 35,
+        "endColumn": 5,
+        "lineCount": 6
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/storage/postgres.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 56,
+        "endColumn": 71,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 19,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "deprecated",
+        "startColumn": 1,
+        "endColumn": 15,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/storage/queries.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 33,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 19,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 50,
+        "endColumn": 64,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 33,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 19,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/storage/temporary_ability_token.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 12,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 54,
+        "endColumn": 69,
+        "lineCount": 1
+      },
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 89,
+        "endColumn": 104,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/utils/generic_events.py": [
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 5,
+        "endColumn": 32,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/utils/json.py": [
+      {
+        "rule": "unused-type-ignore-comment",
+        "startColumn": 17,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-base",
+        "startColumn": 24,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "unsupported-base",
+        "startColumn": 24,
+        "endColumn": 40,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/lib/utils/request_utils.py": [
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 32,
+        "endColumn": 49,
+        "lineCount": 1
+      },
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 28,
+        "endColumn": 45,
+        "lineCount": 1
+      },
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 34,
+        "endColumn": 51,
+        "lineCount": 1
+      },
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 12,
+        "endColumn": 29,
+        "lineCount": 1
+      },
+      {
+        "rule": "possibly-missing-submodule",
+        "startColumn": 12,
+        "endColumn": 29,
+        "lineCount": 1
+      }
+    ],
+    "osprey_worker/src/osprey/worker/sinks/utils/acking_contexts_base.py": [
+      {
+        "rule": "import-not-found",
+        "startColumn": 46,
+        "endColumn": 54,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/output_sinks/async_clickhouse_execution_results_sink.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 24,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 42,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/services/ozone_direct_db_labels_service.py": [
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 16,
+        "endColumn": 48,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/udfs/cache.py": [
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 16,
+        "endColumn": 27,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 20,
+        "endColumn": 47,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-assignment",
+        "startColumn": 25,
+        "endColumn": 70,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 20,
+        "endColumn": 47,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/udfs/shield.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 40,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 37,
+        "endColumn": 39,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 23,
+        "endColumn": 32,
+        "lineCount": 1
+      },
+      {
+        "rule": "not-subscriptable",
+        "startColumn": 34,
+        "endColumn": 43,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 41,
+        "endColumn": 54,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 20,
+        "endColumn": 33,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 21,
+        "endColumn": 36,
+        "lineCount": 1
+      },
+      {
+        "rule": "missing-union-attribute",
+        "startColumn": 29,
+        "endColumn": 42,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 56,
+        "endColumn": 62,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 64,
+        "endColumn": 69,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/udfs/spam_title.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 13,
+        "endColumn": 33,
+        "lineCount": 1
+      }
+    ],
+    "skywatch_plugins/src/udfs/standard/verify.py": [
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 38,
+        "endColumn": 48,
+        "lineCount": 1
+      },
+      {
+        "rule": "invalid-argument-type",
+        "startColumn": 31,
+        "endColumn": 46,
+        "lineCount": 1
+      },
+      {
+        "rule": "incompatible-method-override",
+        "startColumn": 14,
+        "endColumn": 84,
+        "lineCount": 1
+      }
+    ]
+  }
+}

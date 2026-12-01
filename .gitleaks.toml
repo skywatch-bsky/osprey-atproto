@@ -1,0 +1,16 @@
+# gitleaks configuration for the public repository: the full default rule
+# set, plus one allowlist entry for a known false positive.
+#
+# The allowlisted string is the GCP access-token example from Google's
+# public metadata-server documentation, quoted in a doc comment in
+# osprey_coordinator/src/gcloud/gcp_metadata.rs (upstream-inherited code).
+# It is a publicly documented sample value, not a credential.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Google's publicly documented example access token, quoted in an upstream doc comment"
+regexTarget = "match"
+regexes = [
+  '''ya29\.AHES6ZRN3-HlhAPya30GnW_bHSb_QtAS08i85nHq39HE3C2LTrCARA''',
+]

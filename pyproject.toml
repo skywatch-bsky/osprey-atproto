@@ -1,0 +1,248 @@
+[build-system]
+requires = ["uv_build>=0.8.12,<0.9.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+common = [
+    "absl-py==2.3.1",
+    "asttokens==3.0.0",
+    "blinker==1.9.0",
+    "bytecode==0.17.0",
+    "cachetools==5.5.2",
+    "certifi==2025.8.3",
+    "charset-normalizer==3.4.2",
+    "click==7.1.2",
+    "datadog==0.51.0",
+    "ddtrace==3.16.0",
+    "decorator==5.2.1",
+    "deepmerge==0.3.0",
+    "dnspython==2.0.0",
+    "ecdsa==0.19.1",
+    "envier==0.6.1",
+    "executing==2.2.0",
+    "faker==4.18.0",
+    "google-api-core==2.24.2",
+    "google-api-python-client==2.105.0",
+    "google-auth==2.40.3",
+    "google-auth-httplib2==0.2.0",
+    "google-cloud-appengine-logging==1.6.2",
+    "google-cloud-audit-log==0.3.2",
+    "google-cloud-bigquery==3.31.0",
+    "google-cloud-bigtable==2.10.0",
+    "google-cloud-core==2.4.3",
+    "google-cloud-kms==3.5.1",
+    "google-cloud-logging==3.12.0",
+    "google-cloud-pubsub==2.29.0",
+    "google-cloud-secret-manager==2.24.0",
+    "google-cloud-storage==2.10.0",
+    "google-crc32c==1.7.1",
+    "google-resumable-media==2.7.2",
+    "googleapis-common-protos==1.70.0",
+    "graphviz==0.20",
+    "grpc-google-iam-v1==0.14.2",
+    "grpcio==1.75.1",
+    "grpcio-health-checking==1.75.1",
+    "grpcio-reflection==1.75.1",
+    "grpcio-status==1.75.1",
+    "grpcio-tools==1.75.1",
+    "hash-ring",
+    "httplib2==0.22.0",
+    "humanize==4.12.3",
+    "idna==3.10",
+    "imagehash==4.3.2",
+    "importlib-metadata==8.7.0",
+    "infinity==1.5",
+    "iniconfig==2.1.0",
+    "intervals==0.9.2",
+    "ipdb==0.13.13",
+    "ipython==9.4.0",
+    "ipython-pygments-lexers==1.1.1",
+    "iso8601==2.1.0",
+    "itsdangerous==1.1.0",
+    "jedi==0.19.2",
+    "jinja2==2.11.3",
+    "jsonpath-rw",
+    "kafka-python==2.0.3",
+    "linkify-it-py==2.0.3",
+    "markdown-it-py==3.0.0",
+    "markupsafe==2.0.1",
+    "matplotlib-inline==0.1.7",
+    "maxminddb==1.5.4",
+    "mdit-py-plugins==0.4.2",
+    "mdurl==0.1.2",
+    "memray==1.18.0",
+    "minio>=7.2.16",
+    "mmh3==3.0.0",
+    "msgpack==1.0.8",
+    "nostril",
+    "numpy==2.3.2",
+    "opentelemetry-api==1.36.0",
+    "packaging==25.0",
+    "parso==0.8.4",
+    "pdqhash==0.2.5",
+    "pexpect==4.9.0",
+    "phone-iso3166==0.3.8",
+    "pillow==11.3.0",
+    "plac==1.4.5",
+    "platformdirs==4.3.8",
+    "pluggy==1.5.0",
+    "ply==3.11",
+    "prompt-toolkit==3.0.51",
+    "proto-plus==1.26.1",
+    "protobuf==6.31.1",
+    "psycopg2-binary==2.9.11",
+    "ptyprocess==0.7.0",
+    "pure-eval==0.2.3",
+    "py==1.11.0",
+    "pyasn1==0.6.1",
+    "pyasn1-modules==0.4.2",
+    "pycryptodome==3.21.0",
+    "pydantic==1.10.27",
+    "pygments==2.19.2",
+    "pyparsing==3.2.3",
+    "pytest==8.3.5",
+    "pytest-mock==3.14.1",
+    "pytest-order==1.3.0",
+    "python-dateutil==2.8.2",
+    "python-jose==3.5.0",
+    "python-json-logger==0.1.10",
+    "python-levenshtein==0.27.3",
+    "pytz==2022.1",
+    "pywavelets==1.9.0",
+    "pyyaml==6.0.1",
+    "requests==2.32.4",
+    "requests-mock==1.9.3",
+    "result==0.5.0",
+    "retry==0.9.2",
+    "rich==14.1.0",
+    "rsa==4.9.1",
+    "scipy==1.16.1",
+    "sentry-sdk==1.5.12",
+    "setuptools==80.9.0",
+    "simplejson==3.19.3",
+    "six==1.16.0",
+    "sqlalchemy==1.4.31",
+    "sqlalchemy-utils==0.41.1",
+    "stack-data==0.6.3",
+    "tabulate==0.9.0",
+    "tenacity==8.1.0",
+    "text-unidecode==1.3",
+    "textual==5.2.0",
+    "tink==1.14.0",
+    "tld==0.12.7",
+    "torch>=2.6,<3",
+    "traitlets==5.14.3",
+    "transformers>=5.0,<5.1",
+    "types-cachetools==6.1.0.20250717",
+    "types-click==7.1.8",
+    "types-ipaddress==1.0.8",
+    "types-jinja2==2.11.9",
+    "types-markupsafe==1.1.10",
+    "types-maxminddb==1.5.0",
+    "types-protobuf==4.24.0.1",
+    "types-psycopg2>=2.9.21.20250809",
+    "types-python-dateutil==2.9.0.20250708",
+    "types-pytz==2025.2.0.20250516",
+    "types-pyyaml==6.0.12.20250516",
+    "types-requests==2.32.4.20260324",
+    "types-simplejson==3.20.0.20250326",
+    "types-six==1.17.0.20250515",
+    "typing-extensions==4.12.0",
+    "typing-inspect==0.9.0",
+    "uc-micro-py==1.0.3",
+    "unidecode==1.3.8",
+    "uritemplate==4.2.0",
+    "urllib3>=2,<3",
+    "wcwidth==0.2.13",
+    "wrapt==1.17.2",
+    "xmltodict==0.14.2",
+    "zipp==3.23.0",
+    "zope-event==5.1.1",
+    "zope-interface==7.2",
+]
+dev = [
+    "hypothesis>=6.170.15",
+    "pre-commit>=4.3.0",
+    "pytest-asyncio",
+    "ruff>=0.12.9",
+    "ty>=0.0.2",
+]
+
+
+[tool.uv]
+override-dependencies = ["ddtrace==3.16.0"]
+default-groups = ["common", "dev"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+hash-ring = { url = "https://storage.googleapis.com/discord-devops/hash_ring-src-b4b56bc93053881b68b829ee9d1a4871b4aee592.zip" }
+jsonpath-rw = { url = "https://github.com/kennknowles/python-jsonpath-rw/archive/6f5647bb3ad2395c20f0191fef07a1df51c9fed8.tar.gz" }
+nostril = { url = "https://github.com/casics/nostril/archive/v1.2.0.tar.gz" }
+osprey_rpc = { workspace = true }
+osprey_worker = { workspace = true }
+skywatch_plugins = { workspace = true }
+
+[tool.uv.workspace]
+members = [
+    "osprey_rpc",
+    "osprey_worker",
+    "skywatch_plugins",
+]
+
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+fix = true
+force-exclude = true # Needed for pre-commit to work on staged files
+extend-exclude = [
+    # Exclude protobuf generated files
+    "**/*_pb2*.py",
+    "**/*_pb2*.pyi",
+]
+
+[tool.ruff.format]
+quote-style = "single"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "B006", # flake8-bugbear, B006 catches mutable defaults
+]
+ignore = [
+    "E501", # Formatter already does a best effort of handling line-length, but some lines just can't be shortened anymore
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["osprey_worker", "osprey_rpc", "skywatch_plugins"]
+
+[tool.ty]
+baseline = "ty-baseline.json"
+
+[tool.ty.environment]
+python-version = "3.14"
+root = ["osprey_worker/src", "osprey_rpc/src", "skywatch_plugins/src"]
+
+[tool.pytest.ini_options]
+# The worker path includes the runtime suite. asyncio_mode governs async tests
+# across all workspace members.
+testpaths = ["osprey_rpc", "osprey_worker", "skywatch_plugins"]
+asyncio_mode = "auto"
+markers = [
+    "redis_integration: opt-in real Redis tests (OSPREY_TEST_REDIS_URL)",
+    "property: bounded Hypothesis properties and state-machine tests",
+]
+
+[tool.ty.src]
+include = ["osprey_worker/src", "osprey_rpc/src", "skywatch_plugins/src"]
+exclude = ["**/*_pb2.py", "**/*_pb2.pyi", "**/*_pb2_grpc.py", "**/tests/**", "**/test_*.py"]

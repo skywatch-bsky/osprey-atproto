@@ -1,0 +1,6 @@
+# Fictional example domains for the list-backed post rule
+# (ListContains over the post's extracted link domains). Every entry is a
+# reserved example domain so no real host can ever match.
+- promo.example.invalid
+- airdrop.example.invalid
+- giveaway.example.invalid

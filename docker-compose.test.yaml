@@ -1,0 +1,61 @@
+# Test-specific docker-compose that extends the main one
+# Usage: docker compose -f docker-compose.yaml -f docker-compose.test.yaml --profile test <command>
+
+services:
+  test-db-creator:
+    image: postgres:18
+    depends_on:
+      postgresosprey:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for db in osprey ozone_db; do
+          PGPASSWORD=${POSTGRES_PASSWORD} psql -h postgresosprey -U osprey -d postgres -tc "SELECT 1 FROM pg_database WHERE datname='$$db'" | grep -q 1 \
+          || PGPASSWORD=${POSTGRES_PASSWORD} psql -h postgresosprey -U osprey -d postgres -c "CREATE DATABASE $$db"
+        done
+
+  test_runner:
+    container_name: osprey_test_runner
+    build:
+      context: .
+      dockerfile: osprey_worker/Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-topic-creator:
+        condition: service_completed_successfully
+      postgresosprey:
+        condition: service_healthy
+      test-db-creator:
+        condition: service_completed_successfully
+      snowflake-id-worker:
+        condition: service_started
+      clickhouse:
+        condition: service_healthy
+    profiles:
+      - test
+    environment:
+      - PYTHONPATH=/osprey
+      - OSPREY_KAFKA_BOOTSTRAP_SERVERS=["kafka:29092"]
+      - OSPREY_KAFKA_INPUT_STREAM_TOPIC=osprey.actions_input
+      - OSPREY_KAFKA_INPUT_STREAM_CLIENT_ID=localhost
+      - OSPREY_KAFKA_OUTPUT_SINK=True
+      - OSPREY_KAFKA_OUTPUT_TOPIC=osprey.execution_results
+      - OSPREY_KAFKA_OUTPUT_CLIENT_ID=localhost
+      - DD_TRACE_ENABLED=False
+      - DD_DOGSTATSD_DISABLE=True
+      - SNOWFLAKE_API_ENDPOINT=http://snowflake-id-worker:8088
+      - SNOWFLAKE_EPOCH=1420070400000
+      - OSPREY_RULES_PATH=./example_rules
+      - OSPREY_DISABLE_VALIDATION_EXPORTER=true
+      - POSTGRES_HOSTS={"osprey_db":"postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/osprey","ozone_db":"postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/ozone_db"}
+      - TESTING=true
+    volumes:
+      - ./osprey_worker:/osprey/osprey_worker
+      - ./osprey_rpc:/osprey/osprey_rpc
+      - ./skywatch_plugins:/osprey/skywatch_plugins
+      - ./example_rules:/osprey/example_rules
+      - ./entrypoint.sh:/osprey/entrypoint.sh
+      - /tmp/test-results:/tmp/test-results
+    command: ["run-tests"]

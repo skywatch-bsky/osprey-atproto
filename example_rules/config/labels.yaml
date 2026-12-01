@@ -1,0 +1,65 @@
+# Every label name the example rules emit, declared before the rules
+# reference them (the engine validates label declarations against rule
+# effects; keep this file and the rule files in sync).
+
+labels:
+  example-bulk-following:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted by the follow velocity rule when an account follows 5 accounts in 5 minutes.
+  example-french:
+    valid_for: [AtUri]
+    connotation: neutral
+    description: Example label emitted by the language-detection rule on unambiguous French posts (detection is active by default).
+  example-grain-profile-pattern:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted when a social.grain.actor.profile display name matches the fictional example spam pattern.
+  example-hate:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted by the local hate-speech scorer rule (inert until the model checkpoint is staged and OSPREY_HATE_LOCAL_MODEL_DIR is set).
+  example-impersonation:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted when an identity event registers an impersonation-style handle matching the fictional pattern.
+  example-like-flood:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted by the like burst rule when an account likes 10 posts in 5 minutes.
+  example-list-name-match:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted when a list name contains a fictional spam term (list-backed matching).
+  example-listitem-flood:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted when an account adds 10 list items in 5 minutes.
+  example-mass-block:
+    valid_for: [UserId]
+    connotation: neutral
+    description: Example label emitted when an account blocks 10 accounts in 5 minutes.
+  example-post-flood:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted by the post velocity rule when an account creates 5 posts in 10 minutes.
+  example-profile-list-match:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted when a profile display name contains a fictional impersonation term and the account carries a skywatch.blue-issued example-impersonation label.
+  example-repost-flood:
+    valid_for: [UserId]
+    connotation: negative
+    description: Example label emitted by the repost velocity rule when an account reposts 5 posts in 5 minutes.
+  example-shield-intolerance:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted by the remote Shield safety scorer rule (inert until OSPREY_SHIELD_ENDPOINT is set).
+  example-spam:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted by the canonical pattern rule when a post matches the fictional examplecoin pattern or a fictional example domain.
+  example-spammy-starterpack:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted by the local spam-title scorer rule on starterpack names (inert until the checkpoint is staged and OSPREY_SPAM_LOCAL_CHECKPOINT_DIR is set).
