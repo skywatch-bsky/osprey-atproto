@@ -38,7 +38,7 @@ common = [
     "google-crc32c==1.7.1",
     "google-resumable-media==2.7.2",
     "googleapis-common-protos==1.70.0",
-    "graphviz==0.20",
+    "graphviz==0.21",
     "grpc-google-iam-v1==0.14.2",
     "grpcio==1.75.1",
     "grpcio-health-checking==1.75.1",
