@@ -131,7 +131,7 @@ common = [
     "tink==1.14.0",
     "tld==0.12.7",
     "torch>=2.6,<3",
-    "traitlets==5.14.3",
+    "traitlets==5.16.1",
     "transformers>=5.0,<5.1",
     "types-cachetools==6.1.0.20250717",
     "types-click==7.1.8",
