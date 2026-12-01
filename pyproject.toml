@@ -7,7 +7,7 @@ common = [
     "absl-py==2.3.1",
     "asttokens==3.0.0",
     "blinker==1.9.0",
-    "bytecode==0.17.0",
+    "bytecode==0.19.2",
     "cachetools==5.5.2",
     "certifi==2025.8.3",
     "charset-normalizer==3.4.2",
