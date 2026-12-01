@@ -46,7 +46,7 @@ common = [
     "grpcio-status==1.75.1",
     "grpcio-tools==1.75.1",
     "hash-ring",
-    "httplib2==0.22.0",
+    "httplib2==0.32.1",
     "humanize==4.12.3",
     "idna==3.10",
     "imagehash==4.3.2",
