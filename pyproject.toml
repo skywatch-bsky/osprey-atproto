@@ -73,7 +73,7 @@ common = [
     "memray==1.18.0",
     "minio>=7.2.16",
     "mmh3==3.0.0",
-    "msgpack==1.0.8",
+    "msgpack==1.2.4",
     "nostril",
     "numpy==2.3.2",
     "opentelemetry-api==1.36.0",
