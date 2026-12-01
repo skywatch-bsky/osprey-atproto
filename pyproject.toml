@@ -129,7 +129,7 @@ common = [
     "text-unidecode==1.3",
     "textual==5.2.0",
     "tink==1.14.0",
-    "tld==0.12.7",
+    "tld==0.13.2",
     "torch>=2.6,<3",
     "traitlets==5.14.3",
     "transformers>=5.0,<5.1",
