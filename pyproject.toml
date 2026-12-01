@@ -10,7 +10,7 @@ common = [
     "bytecode==0.17.0",
     "cachetools==5.5.2",
     "certifi==2025.8.3",
-    "charset-normalizer==3.4.2",
+    "charset-normalizer==3.5.3",
     "click==7.1.2",
     "datadog==0.51.0",
     "ddtrace==3.16.0",
