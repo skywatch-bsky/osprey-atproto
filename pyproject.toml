@@ -62,7 +62,7 @@ common = [
     "jedi==0.19.2",
     "jinja2==2.11.3",
     "jsonpath-rw",
-    "kafka-python==2.0.3",
+    "kafka-python==3.0.13",
     "linkify-it-py==2.0.3",
     "markdown-it-py==3.0.0",
     "markupsafe==2.0.1",
