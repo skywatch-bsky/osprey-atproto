@@ -72,7 +72,7 @@ common = [
     "mdurl==0.1.2",
     "memray==1.18.0",
     "minio>=7.2.16",
-    "mmh3==3.0.0",
+    "mmh3==5.3.1",
     "msgpack==1.0.8",
     "nostril",
     "numpy==2.3.2",
