@@ -1,0 +1,70 @@
+name: Integration Tests
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Public ruleset for every host-side rules resolution (the compose stack
+  # carries its own OSPREY_RULES_PATH for the in-container test_runner).
+  OSPREY_RULES_PATH: example_rules
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Non-recursive: initializes only the public sidecars submodule the
+      # compose project builds from (./sidecars/*). The private ruleset
+      # submodule is never initialized in public CI; the stack runs on
+      # example_rules instead.
+      - name: Initialize sidecars submodule
+        run: git submodule update --init sidecars
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # compose reads .env (not .env.example) from the project directory;
+      # the postgres image refuses to initialize without POSTGRES_PASSWORD.
+      # The public .env.example carries working dev-local values.
+      - name: Provision .env from .env.example
+        run: cp .env.example .env
+
+      - name: Assert compose config renders without unset-variable warnings
+        run: |
+          docker compose -f docker-compose.yaml --env-file .env config > /tmp/rendered.yaml 2> /tmp/stderr.yaml
+          docker compose -f docker-compose.yaml -f docker-compose.test.yaml --env-file .env config > /tmp/rendered-test.yaml 2>> /tmp/stderr.yaml
+          if grep -q 'variable is not set' /tmp/stderr.yaml; then
+            cat /tmp/stderr.yaml
+            exit 1
+          fi
+
+      - name: Create temp directory for test results
+        run: mkdir -p /tmp/test-results
+
+      - name: Pull and build Docker images
+        run: |
+          docker compose -f docker-compose.yaml -f docker-compose.test.yaml --profile test pull
+          docker compose -f docker-compose.yaml -f docker-compose.test.yaml --profile test build
+
+      - name: Run integration tests
+        run: ./run-tests.sh --junitxml=/tmp/test-results/junit-pytest.xml
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pytest-results
+          path: /tmp/test-results/junit-pytest.xml
+          retention-days: 30

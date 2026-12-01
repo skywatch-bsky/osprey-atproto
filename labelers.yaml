@@ -1,0 +1,5 @@
+# Labeler DIDs ingested by labeler-tail (the label-consumer service).
+# One YAML sequence of DID strings; endpoints come from the
+# relay.labeler.community registry, not this file.
+- did:plc:e4elbtctnfqocyfcml6h2lf7   # skywatch.blue (ozone.skywatch.blue)
+- did:plc:6ebfnuunfngxfw3rth3ewojw   # label.haus (tools.mozzius.dev)

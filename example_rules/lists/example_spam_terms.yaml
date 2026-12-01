@@ -1,0 +1,6 @@
+# Fictional example spam terms for the CensorizedListContains rules (post
+# text and list-name matching). Every term is invented vocabulary reserved
+# for this exemplar so no real content can match by accident.
+- freeexamplecoins
+- examplecoins
+- examplecrypto

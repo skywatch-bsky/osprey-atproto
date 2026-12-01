@@ -1,0 +1,6 @@
+[submodule "skywatch_rules"]
+	path = skywatch_rules
+	url = https://github.com/skywatch-bsky/osprey-ruleset.git
+[submodule "sidecars"]
+	path = sidecars
+	url = https://github.com/skywatch-bsky/osprey-sidecars.git

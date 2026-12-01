@@ -1,0 +1,41 @@
+# pattern: Imperative Shell
+"""Resolve read-source trust independently from the label emission identity."""
+
+import json
+import re
+
+from osprey.worker.lib.config import Config
+from osprey.worker.lib.osprey_shared.logging import get_logger
+
+logger = get_logger(__name__)
+
+_FALLBACK_LABELER_DID = 'did:plc:e4elbtctnfqocyfcml6h2lf7'
+_DID_PATTERN = re.compile(r'^did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]+)*$')
+
+
+def resolve_labeler_dids(config: Config) -> list[str]:
+    """Return a nonempty trusted read set, falling back on invalid configuration."""
+    raw: str | None = None
+    try:
+        raw = config.get_str('LABEL_VALUE_SOURCE_DIDS', '')
+        if raw:
+            dids = json.loads(raw)
+            if (
+                not isinstance(dids, list)
+                or not dids
+                or not all(isinstance(did, str) and _DID_PATTERN.fullmatch(did) for did in dids)
+            ):
+                raise ValueError('expected a nonempty JSON array of labeler DIDs')
+            resolved = list(dict.fromkeys(dids))
+            logger.info(f'Label read-source trust: {resolved}')
+            return resolved
+    except Exception as error:
+        logger.error(f'Invalid LABEL_VALUE_SOURCE_DIDS {raw!r}: {error}')
+
+    try:
+        emission_did = config.get_str('OSPREY_BLUESKY_LABELER_DID', '')
+        if isinstance(emission_did, str) and _DID_PATTERN.fullmatch(emission_did):
+            return [emission_did]
+    except Exception as error:
+        logger.error(f'Failed to read OSPREY_BLUESKY_LABELER_DID: {error}')
+    return [_FALLBACK_LABELER_DID]
