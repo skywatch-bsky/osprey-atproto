@@ -48,7 +48,7 @@ common = [
     "hash-ring",
     "httplib2==0.22.0",
     "humanize==4.12.3",
-    "idna==3.10",
+    "idna==3.20",
     "imagehash==4.3.2",
     "importlib-metadata==8.7.0",
     "infinity==1.5",
