@@ -66,7 +66,7 @@ common = [
     "linkify-it-py==2.0.3",
     "markdown-it-py==3.0.0",
     "markupsafe==2.0.1",
-    "matplotlib-inline==0.1.7",
+    "matplotlib-inline==0.2.2",
     "maxminddb==1.5.4",
     "mdit-py-plugins==0.4.2",
     "mdurl==0.1.2",
