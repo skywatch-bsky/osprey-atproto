@@ -58,7 +58,7 @@ common = [
     "ipython==9.4.0",
     "ipython-pygments-lexers==1.1.1",
     "iso8601==2.1.0",
-    "itsdangerous==1.1.0",
+    "itsdangerous==2.2.0",
     "jedi==0.19.2",
     "jinja2==2.11.3",
     "jsonpath-rw",
