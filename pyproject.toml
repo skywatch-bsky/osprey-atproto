@@ -79,7 +79,7 @@ common = [
     "opentelemetry-api==1.36.0",
     "packaging==25.0",
     "parso==0.8.4",
-    "pdqhash==0.2.5",
+    "pdqhash==0.2.9",
     "pexpect==4.9.0",
     "phone-iso3166==0.3.8",
     "pillow==11.3.0",

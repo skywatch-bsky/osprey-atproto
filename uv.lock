@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "platform_machine == 'x86_64'",
@@ -13,6 +13,7 @@ members = [
     "osprey-worker",
     "skywatch-plugins",
 ]
+default-groups = ["common", "dev"]
 overrides = [{ name = "ddtrace", specifier = "==3.16.0" }]
 
 [manifest.dependency-groups]
@@ -92,7 +93,7 @@ common = [
     { name = "opentelemetry-api", specifier = "==1.36.0" },
     { name = "packaging", specifier = "==25.0" },
     { name = "parso", specifier = "==0.8.4" },
-    { name = "pdqhash", specifier = "==0.2.5" },
+    { name = "pdqhash", specifier = "==0.2.9" },
     { name = "pexpect", specifier = "==4.9.0" },
     { name = "phone-iso3166", specifier = "==0.3.8" },
     { name = "pillow", specifier = "==11.3.0" },
@@ -2084,9 +2085,17 @@ wheels = [
 
 [[package]]
 name = "pdqhash"
-version = "0.2.5"
+version = "0.2.9"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/98/c1/29cd086b7f7472771fb4b207ed857aae71dc183b88f1f3471ec888faa911/pdqhash-0.2.5.tar.gz", hash = "sha256:c688f3f6ea65debb6213577f46ba2be9ebb7db7d23f96ad6ed2df05832de93c3", size = 666496, upload-time = "2023-08-22T20:51:51.126Z" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4b/85/c6203892f04853eebfb4fd26e8f5c720ddc387b34d161da555e287d335ba/pdqhash-0.2.9.tar.gz", hash = "sha256:03c34829a45911b0d084db76d1a63fe55cfb633e7cefb8ec6c4feda304850560", size = 698302, upload-time = "2026-11-27T20:24:14.924Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d0/2f/cc95b034151afeae4ab63ae36b7f505a7269d41fa9a35bae5a38b7ec30fe/pdqhash-0.2.9-cp314-cp314-macosx_10_15_universal2.whl", hash = "sha256:577628afbae0e9dd06e21091c4b2df367405d24a59044b7a369cabab11226676", size = 117820, upload-time = "2026-11-27T20:24:12.202Z" },
+    { url = "https://files.pythonhosted.org/packages/72/f7/646ce0d3d113c3f15ac0e6418ea47fda0bda1d05d2fe25cb6b2c1fed17de/pdqhash-0.2.9-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:275bf72085919063716eb864beeeb58166ec0cee63e91d77eaa8b0fdfe60a2c9", size = 339560, upload-time = "2026-11-27T20:24:13.222Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/d2/fa81d17c0e2bd12270a1beee474da153db25c1f51de4661def816d18ca29/pdqhash-0.2.9-cp314-cp314-win_amd64.whl", hash = "sha256:5e583ec59b2cc230f11d751066bf1effe6612586f1927bc8ede7c8e00e2623c8", size = 47141, upload-time = "2026-11-27T20:24:14.147Z" },
+]
 
 [[package]]
 name = "pexpect"
@@ -3225,13 +3234,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "fsspec", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "jinja2", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "networkx", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "setuptools", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "sympy", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:17b32fd68abe9429d936c643579e24465e7174a06c168bbfcc01395a881bc8af", upload-time = "2026-09-30T19:50:45Z" },
@@ -3249,13 +3258,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform != 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "fsspec", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "jinja2", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "networkx", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "setuptools", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "sympy", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp314-cp314-linux_s390x.whl", hash = "sha256:a7a580e3d92467516c9247a22bc805ae4f79c7b1b9a2052f92849f34e89720f5", upload-time = "2026-09-30T19:48:32Z" },
