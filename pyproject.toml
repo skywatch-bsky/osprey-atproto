@@ -67,7 +67,7 @@ common = [
     "markdown-it-py==3.0.0",
     "markupsafe==2.0.1",
     "matplotlib-inline==0.1.7",
-    "maxminddb==1.5.4",
+    "maxminddb==3.3.0",
     "mdit-py-plugins==0.4.2",
     "mdurl==0.1.2",
     "memray==1.18.0",
