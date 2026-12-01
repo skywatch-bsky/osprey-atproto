@@ -81,7 +81,7 @@ common = [
     "parso==0.8.4",
     "pdqhash==0.2.5",
     "pexpect==4.9.0",
-    "phone-iso3166==0.3.8",
+    "phone-iso3166==0.4.1",
     "pillow==11.3.0",
     "plac==1.4.5",
     "platformdirs==4.3.8",

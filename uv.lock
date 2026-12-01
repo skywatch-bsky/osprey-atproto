@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 resolution-markers = [
     "platform_machine == 'x86_64'",
@@ -13,6 +13,7 @@ members = [
     "osprey-worker",
     "skywatch-plugins",
 ]
+default-groups = ["common", "dev"]
 overrides = [{ name = "ddtrace", specifier = "==3.16.0" }]
 
 [manifest.dependency-groups]
@@ -94,7 +95,7 @@ common = [
     { name = "parso", specifier = "==0.8.4" },
     { name = "pdqhash", specifier = "==0.2.5" },
     { name = "pexpect", specifier = "==4.9.0" },
-    { name = "phone-iso3166", specifier = "==0.3.8" },
+    { name = "phone-iso3166", specifier = "==0.4.1" },
     { name = "pillow", specifier = "==11.3.0" },
     { name = "plac", specifier = "==1.4.5" },
     { name = "platformdirs", specifier = "==4.3.8" },
@@ -2102,9 +2103,12 @@ wheels = [
 
 [[package]]
 name = "phone-iso3166"
-version = "0.3.8"
+version = "0.4.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/5f/eb/d3fe2c10189f5b3beabc095e9112177096c807cfb6ce6880f75b08125408/phone-iso3166-0.3.8.tar.gz", hash = "sha256:0a220e13bdf1aee53bd95f235f09e7931d758240223bd4c69b6764af8b4e4cb6", size = 40067, upload-time = "2021-12-01T09:13:23.468Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/6c/9f94f31368363bcca51302d796ea663495419820ad0bff88db549912c9a4/phone-iso3166-0.4.1.tar.gz", hash = "sha256:3cb78cb6dc7a5b2ddae8c7afad9b5056cf924d32fc51481c2f1c83846c2a72b1", size = 45364, upload-time = "2022-08-18T12:09:31.965Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/fb/21dfd194553ab73fa05d29166625ba3467dbad4fed3025ff5f73344f0a24/phone_iso3166-0.4.1-py3-none-any.whl", hash = "sha256:ce73e939ab9ed3045df70ce5603ebbd514a0c514073513e7eae6b56494a9edf4", size = 45594, upload-time = "2022-08-18T12:09:29.702Z" },
+]
 
 [[package]]
 name = "pillow"
@@ -3225,13 +3229,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "fsspec", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "jinja2", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "networkx", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "setuptools", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "sympy", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine != 'x86_64' and sys_platform == 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:17b32fd68abe9429d936c643579e24465e7174a06c168bbfcc01395a881bc8af", upload-time = "2026-09-30T19:50:45Z" },
@@ -3249,13 +3253,13 @@ resolution-markers = [
     "platform_machine != 'x86_64' and sys_platform != 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "fsspec", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "jinja2", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "networkx", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "setuptools", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "sympy", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
-    { name = "typing-extensions", marker = "platform_machine == 'x86_64' or sys_platform != 'darwin'" },
+    { name = "filelock" },
+    { name = "fsspec" },
+    { name = "jinja2" },
+    { name = "networkx" },
+    { name = "setuptools" },
+    { name = "sympy" },
+    { name = "typing-extensions" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.14.1%2Bcpu-cp314-cp314-linux_s390x.whl", hash = "sha256:a7a580e3d92467516c9247a22bc805ae4f79c7b1b9a2052f92849f34e89720f5", upload-time = "2026-09-30T19:48:32Z" },
