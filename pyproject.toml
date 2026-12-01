@@ -23,7 +23,7 @@ common = [
     "faker==4.18.0",
     "google-api-core==2.24.2",
     "google-api-python-client==2.105.0",
-    "google-auth==2.40.3",
+    "google-auth==2.63.1",
     "google-auth-httplib2==0.2.0",
     "google-cloud-appengine-logging==1.6.2",
     "google-cloud-audit-log==0.3.2",
