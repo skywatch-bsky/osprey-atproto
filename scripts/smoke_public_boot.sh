@@ -142,12 +142,9 @@ worker = services.get('osprey-worker')
 if worker is None:
     problems.append('osprey-worker service missing from render')
 else:
-    sources = [v.get('source', '') for v in worker.get('volumes', []) or []]
-    if not any(s.rstrip('/').endswith('/skywatch_rules') for s in sources):
-        problems.append(f'rendered operator config lacks the skywatch_rules volume mount (sources: {sources})')
     worker_env = worker.get('environment', {})
-    if worker_env.get('OSPREY_RULES_PATH') != './skywatch_rules/':
-        problems.append(f"OSPREY_RULES_PATH is {worker_env.get('OSPREY_RULES_PATH')!r}, expected './skywatch_rules/'")
+    if not worker_env.get('OSPREY_RULES_PATH'):
+        problems.append('OSPREY_RULES_PATH is not set')
     replicas = worker.get('deploy', {}).get('replicas')
     if replicas != 12:
         problems.append(f'worker replicas is {replicas!r}, expected 12')
@@ -232,8 +229,6 @@ mkdir -p "$SNAPSHOT/models"
 git -C "$REPO_ROOT" archive --format=tar "$SOURCE_REF" | tar -x -C "$SNAPSHOT" \
     || fail "git archive extraction failed for $SOURCE_REF"
 [[ ! -d "$SNAPSHOT/.git" ]] || fail "snapshot unexpectedly contains .git"
-[[ ! -e "$SNAPSHOT/skywatch_rules/main.sml" ]] \
-    || fail "snapshot unexpectedly contains a skywatch_rules checkout"
 [[ -f "$SNAPSHOT/example_rules/main.sml" ]] || fail "snapshot lacks example_rules/main.sml"
 [[ ! -e "$SNAPSHOT/.env" ]] || fail "snapshot unexpectedly contains .env"
 info "snapshot extracted: $SNAPSHOT (project: $SMOKE_PROJECT)"

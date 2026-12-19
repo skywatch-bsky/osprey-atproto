@@ -29,8 +29,9 @@ under ~23 ms against a 50 ms budget.
 
 ## SML usage pattern
 
-The recipes below follow the `skywatch_rules` model-file conventions:
-PascalCase, no `_` prefix in shared model files (the `_` prefix is
+The recipes below follow the ruleset model-file conventions shared by
+`example_rules/` (the public exemplar) and operator rulesets: PascalCase,
+no `_` prefix in shared model files (the `_` prefix is
 file-local). Detection is deterministic, so these variables behave like any
 other derived model field. **Every fenced `sml` block on this page is
 extracted and compiled against the real engine by
@@ -191,7 +192,8 @@ liveness probe on the RAW result —
 
 ## Recipes for the motivating fixes
 
-These are rule edits in the `skywatch_rules` submodule — deliberately not
+These are rule edits in an operator ruleset — production rules live in the
+separate private `skywatch-bsky/osprey-ruleset` repository — deliberately not
 applied by the plugin package; they are the integration work this UDF
 enables. All blocks below reference ruleset-internal variables.
 

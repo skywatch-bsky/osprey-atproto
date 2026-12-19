@@ -1,8 +1,6 @@
 import dataclasses
 import json
-import re
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 import osprey.engine.stdlib.udfs.rules as rules_module
@@ -638,18 +636,16 @@ def _compare_effects(
 
 
 # ---------------------------------------------------------------------------
-# bulk-following dedup guard regression (ruleset commit 8625614)
+# bulk-following dedup guard regression (private-ruleset commit 8625614)
 #
-# Mirrors EstablishedFollowEffectGate in skywatch_rules
-# rules/record/follow/follow_velocity.sml: the EstablishedMicroBurstFollowRule
-# / EstablishedSustainedFollowRule AtprotoLabel effects must not re-apply the
-# 24h bulk-following label while the subject already carries it
-# (incident did:plc:wceu42no3rogognhbm2yxdql, labeled 7x in 15s).
+# Mirrors the combined gate + apply_if pattern of the production fix
+# (EstablishedFollowEffectGate in the private rules repository's
+# follow_velocity.sml): established-effect AtprotoLabel emissions must not
+# re-apply the 24h bulk-following label while the subject already carries it
+# (incident did:plc:wceu42no3rogognhbm2yxdql, labeled 7x in 15s). The
+# fixtures below re-express that pattern inline so the regression stays
+# covered without reading the private repository.
 # ---------------------------------------------------------------------------
-
-_PRODUCTION_FOLLOW_RULES_SML = (
-    Path(__file__).resolve().parents[7] / 'skywatch_rules' / 'rules' / 'record' / 'follow' / 'follow_velocity.sml'
-)
 
 
 class _StaticLabelProvider(LabelsProvider):
@@ -688,27 +684,6 @@ def _bulk_follow_dedup_sources() -> Dict[str, str]:
         """,
         'config.yaml': json.dumps({'labels': {'bulk-following': {'valid_for': ['MyEntity']}}}),
     }
-
-
-def test_production_gate_guards_both_established_effects() -> None:
-    """Production-linked structural check: the real follow_velocity.sml gate must
-    include the bulk-following dedup condition, and both Established effects must
-    reference the gate via apply_if. Fails if the fix is absent or regressed."""
-    if not _PRODUCTION_FOLLOW_RULES_SML.exists():
-        pytest.skip(f'{_PRODUCTION_FOLLOW_RULES_SML} not found (skywatch_rules submodule not checked out)')
-    text = _PRODUCTION_FOLLOW_RULES_SML.read_text()
-
-    gate = re.search(r'^EstablishedFollowEffectGate = Rule\((.*?)^\)$', text, re.MULTILINE | re.DOTALL)
-    assert gate is not None, 'EstablishedFollowEffectGate rule not found in follow_velocity.sml'
-    assert 'not _IsNewOrDormantAccount' in gate.group(1), 'gate lost the established/dormant condition'
-    assert 'not HasBulkFollowingLabel' in gate.group(1), 'gate lost the bulk-following dedup condition'
-
-    for trigger in ('EstablishedMicroBurstFollowRule', 'EstablishedSustainedFollowRule'):
-        effect = re.search(rf'^WhenRules\(\s*rules_any=\[{trigger}\],.*?^\)$', text, re.MULTILINE | re.DOTALL)
-        assert effect is not None, f'WhenRules block for {trigger} not found in follow_velocity.sml'
-        assert 'apply_if=EstablishedFollowEffectGate' in effect.group(0), (
-            f'{trigger} effect is not gated by EstablishedFollowEffectGate'
-        )
 
 
 def test_combined_gate_suppresses_when_labeled(execute_with_result: ExecuteWithResultFunction) -> None:

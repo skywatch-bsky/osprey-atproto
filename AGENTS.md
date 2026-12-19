@@ -2,7 +2,7 @@
 
 YOU MUST IGNORE SUBMODULES WHEN DEVELOPING. THEY ARE TO BE DEVELOPED IN THEIR OWN REPOS
 
-Last verified: 2026-12-01
+Last verified: 2026-12-19
 
 ## Tech Stack
 - Language: Python 3.14+ (GIL build)
@@ -25,9 +25,7 @@ Last verified: 2026-12-01
 ## Project Structure
 - `osprey_worker/` - Osprey rules engine, worker libraries, and asyncio runtime via `osprey-async-cli`
 - `osprey_rpc/` - RPC / protobuf definitions
-- `osprey_coordinator/` - Coordinator service
 - `skywatch_plugins/` - SkyWatch AT Protocol plugin implementation (UDFs, services, sinks)
-- `skywatch_rules/` - SML rule files for Bluesky moderation (git submodule → `skywatch-bsky/osprey-ruleset`, a PRIVATE repo: public clones leave the directory empty and run on `example_rules/` instead; `.gitmodules` uses the HTTPS URL so public users get a clean 404 rather than an SSH-only failure)
 - `example_rules/` - the default public ruleset: a full-capability exemplar of the rule system with fictional patterns; `docker-compose.yaml` mounts it and sets `OSPREY_RULES_PATH=./example_rules/`
 - `models/` - gitignored local model checkpoints for in-process scorer UDFs (staging + provenance in `models/README.md`)
 - `sidecars/` - statistical sidecars (git submodule → `skywatch-bsky/osprey-sidecars`), each a standalone project (not uv workspace members): `signup_anomaly/`, `url_overdispersion/`, `account_entropy/`, `url_cosharing/`, `quote_overdispersion/`, `quote_cosharing/`
@@ -37,11 +35,11 @@ Last verified: 2026-12-01
 
 ## Public/private configuration boundary
 - `.env` (gitignored, real values) is what `docker compose` reads; `.env.example` is the tracked template. The compose files carry NO literal credentials — every `${VAR}` they reference must have a key in `.env.example` (enforced by `tests/test_compose_secrets.py`).
-- `docker-compose.override.yaml` (gitignored, operator topology: 12 replicas, `skywatch_rules` mount, tailnet ClickHouse bindings, scorer checkpoints) auto-merges into plain `docker compose` invocations but NOT into explicit `-f` chains; `docker-compose.override.yaml.example` is the tracked, documented counterpart.
-- The worker resolves rules from `OSPREY_RULES_PATH` (default `./example_rules/`; the override points operators at `./skywatch_rules/`). The worker Dockerfile bakes `example_rules`, never the private submodule, so a clean public clone builds the image.
+- `docker-compose.override.yaml` (gitignored, operator topology: custom ruleset mount, 12 replicas, tailnet ClickHouse bindings, scorer checkpoints) auto-merges into plain `docker compose` invocations but NOT into explicit `-f` chains; `docker-compose.override.yaml.example` is the tracked, documented counterpart.
+- The worker resolves rules from `OSPREY_RULES_PATH` (default `./example_rules/`). The worker Dockerfile bakes `example_rules`, so a clean public clone builds the image. Custom or production rulesets live outside this fork; the operator override mounts their directory and points `OSPREY_RULES_PATH` at it.
 
 ## Implementation rule while the live stack runs from this checkout
-The live deployment bind-mounts `./osprey_worker`, `./skywatch_plugins`, `./entrypoint.sh`, and `./skywatch_rules` from this directory. Implementation work happens in a detached git worktree (branch created inside the worktree, never in the live checkout); `docker compose up`/`down` is NEVER run from the worktree against unmodified compose files (the fixed `container_name` values and host ports belong to the live stack) — worktree verification is `config`/`build`/`pull` plus the isolated generated-compose smoke in `scripts/smoke_public_boot.sh`.
+The live deployment bind-mounts `./osprey_worker`, `./skywatch_plugins`, and `./entrypoint.sh` from this directory. Implementation work happens in a detached git worktree (branch created inside the worktree, never in the live checkout); `docker compose up`/`down` is NEVER run from the worktree against unmodified compose files (the fixed `container_name` values and host ports belong to the live stack) — worktree verification is `config`/`build`/`pull` plus the isolated generated-compose smoke in `scripts/smoke_public_boot.sh`.
 
 ## Architecture: Label Flow
 The label system has two paths:
@@ -52,7 +50,7 @@ The label system has two paths:
 
 **Write path:** Ozone sinks emit as the single `OSPREY_BLUESKY_LABELER_DID`. After a successful API call, they attempt a local upsert for additions or a source-scoped delete for negations. Async mutations invalidate the URI cache after commit. If Redis invalidation fails, own-write visibility becomes TTL-bounded instead of immediate. See `skywatch_plugins/src/services/AGENTS.md` for cache configuration and guarantees.
 
-**Rules follow-up:** Declare labels in the selected ruleset's `config/labels.yaml` before rules reference them. Public exemplar labels belong in `example_rules/config/labels.yaml`; production label.haus label changes belong in `skywatch_rules/config/labels.yaml` in the separate private rules repository.
+**Rules follow-up:** Declare labels in the selected ruleset's `config/labels.yaml` before rules reference them. Public exemplar labels belong in `example_rules/config/labels.yaml`; production label.haus label changes belong in `config/labels.yaml` in the separate private rules repository.
 
 ## Architecture: Statistical Sidecars
 Standalone Python projects (`sidecars/signup_anomaly/`, `sidecars/url_overdispersion/`, `sidecars/account_entropy/`, `sidecars/url_cosharing/`, `sidecars/quote_overdispersion/`, `sidecars/quote_cosharing/`) that run outside the Osprey worker. Each follows the same Functional Core / Imperative Shell pattern: `config.py`, `queries.py`, `analyzer.py` (core); `db.py`, `main.py` (shell). They depend only on ClickHouse (read from `osprey_execution_results`, write to their own results table) and have no imports from `osprey_worker` or each other. Not uv workspace members.
@@ -61,5 +59,5 @@ Standalone Python projects (`sidecars/signup_anomaly/`, `sidecars/url_overdisper
 - Plugin registration via `register_plugins.py` hookimpls
 - Domain AGENTS.md files exist in `skywatch_plugins/src/services/`, `skywatch_plugins/src/output_sinks/`, `skywatch_plugins/src/udfs/`, and its `standard/` and `atproto/` subdirectories
 - Statistical sidecars live in the `sidecars/` git submodule and follow the Functional Core / Imperative Shell pattern documented in each sidecar's CLAUDE.md there
-- See `example_rules/README.md` for the public ruleset layout and capability examples. For private rules work, consult `skywatch_rules/CLAUDE.md` in the separate rules repository.
-- Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exception: `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, so it carries no PEP 723 block and runs with `uv run python scripts/smoke_clickhouse_async_sink.py` in the workspace environment. Submodules (`sidecars/`, `skywatch_rules/`) are out of scope. Details: `docs/development/tools.md`
+- See `example_rules/README.md` for the public ruleset layout and capability examples. Production rules work happens in the separate private rules repository (`skywatch-bsky/osprey-ruleset`).
+- Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exception: `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, so it carries no PEP 723 block and runs with `uv run python scripts/smoke_clickhouse_async_sink.py` in the workspace environment. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`

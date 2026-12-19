@@ -12,7 +12,7 @@ from udfs.censorize import censor_cache
 
 logger = get_logger('list')
 
-RULES_PATH = os.getenv('OSPREY_RULES_PATH', 'skywatch_rules/')
+RULES_PATH = os.getenv('OSPREY_RULES_PATH', 'example_rules/')
 
 
 class ListCache:

@@ -23,8 +23,9 @@ Two layers of defense, both in subprocess scripts:
 
 What the audited window covers: configure_from_env with compose-shaped env,
 the real ``osprey_async_plugin`` group (fork glue), the REAL output-sink
-constructors, compile of the production ``skywatch_rules`` ruleset (read-only
-submodule init, same as the compose smoke), Kafka input-stream construction,
+constructors, compile of the configured ruleset (``OSPREY_RULES_PATH``;
+default ``example_rules``, the exemplar the compose stack boots by default),
+Kafka input-stream construction,
 and one action executed end-to-end through the configured UDFs and pushed
 through the output sinks — so lazy imports fired by the first
 classify/poll-equivalent path are inside the window too.
@@ -61,9 +62,9 @@ _WORKSPACE_ROOT = _TESTS_DIR.parents[4]
 
 # Rules entry point selection: OSPREY_RULES_PATH (same variable the compose
 # stack and entrypoint.sh use) resolved against the workspace root, default
-# 'skywatch_rules' (the private submodule in operator checkouts).
+# 'example_rules' (the tracked public exemplar the worker itself defaults to).
 _RULES_PATH_ENV = 'OSPREY_RULES_PATH'
-_DEFAULT_RULES_DIR = 'skywatch_rules'
+_DEFAULT_RULES_DIR = 'example_rules'
 
 
 def _resolve_rules_path() -> Path:
@@ -78,9 +79,8 @@ def _resolve_rules_path() -> Path:
 def _rules_path_is_usable(path: Path) -> bool:
     """A rules directory is usable when its main.sml entry point exists and is non-empty.
 
-    An uninitialized submodule leaves an existing-but-empty directory, so a
-    directory-existence check would wrongly pass; the entry point is the
-    contract Require chains hang off.
+    An existing-but-empty directory must not pass a directory-existence
+    check; the entry point is the contract Require chains hang off.
     """
     entry_point = path / 'main.sml'
     try:
@@ -433,7 +433,7 @@ def test_production_startup_is_gevent_free() -> None:
                 'configured rules must compile, not silently degrade'
             )
         pytest.skip(
-            f'default rules directory {rules_path} has no non-empty main.sml (skywatch_rules submodule not checked out)'
+            f'default rules directory {rules_path} has no non-empty main.sml (ruleset not checked out)'
         )
     result = _run_audit_script()
 
@@ -522,7 +522,7 @@ def test_rules_path_missing_directory_is_unusable(tmp_path: Path) -> None:
 
 
 def test_rules_path_empty_directory_is_unusable(tmp_path: Path) -> None:
-    """An existing-but-empty directory — the uninitialized-submodule condition — is unusable."""
+    """An existing-but-empty directory — e.g. a stale or wiped rules checkout — is unusable."""
     empty_dir = tmp_path / 'empty-rules'
     empty_dir.mkdir()
     assert empty_dir.is_dir()
@@ -540,7 +540,14 @@ def test_rules_path_usable_example_rules_selection(monkeypatch: pytest.MonkeyPat
     )
 
 
-def test_rules_path_defaults_to_skywatch_rules(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Without OSPREY_RULES_PATH the private submodule path is the default."""
+def test_rules_path_defaults_to_example_rules(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without OSPREY_RULES_PATH the tracked public exemplar is the default,
+    matching the compose stack and entrypoint.sh. The exemplar is tracked, so
+    it must be usable — a missing entry point would silently skip the audit."""
     monkeypatch.delenv(_RULES_PATH_ENV, raising=False)
-    assert _resolve_rules_path() == _WORKSPACE_ROOT / _DEFAULT_RULES_DIR
+    resolved = _resolve_rules_path()
+    assert resolved == _WORKSPACE_ROOT / _DEFAULT_RULES_DIR
+    assert _rules_path_is_usable(resolved), (
+        f'{resolved} must carry a non-empty main.sml — the audit runs against '
+        'the tracked exemplar by default instead of skipping'
+    )

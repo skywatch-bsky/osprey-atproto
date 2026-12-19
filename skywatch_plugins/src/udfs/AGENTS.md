@@ -60,7 +60,10 @@ post can evaluate a UDF thousands of times per minute.
 - **Uses**: `shared.cache` owns cache clients, singletons, and TTL constants.
   `udfs.cache` re-exports these names for existing imports and keeps the `Cache*` UDF classes.
   UDFs also use the osprey engine's `udf.arguments` / `udf.base`.
-- **Used by**: SML rules in the public default `example_rules/` and operator-provided rulesets such as the private `skywatch_rules/` submodule, via registered names; `register_async_plugins.py` wires registration.
+- **Used by**: SML rules in the public default `example_rules/` and
+  operator-provided rulesets (production rules live in the separate private
+  `skywatch-bsky/osprey-ruleset` repository), via registered names;
+  `register_async_plugins.py` wires registration.
 - **Boundary**: Consume Redis exclusively through the shared `cache_client` —
   a second Redis client would bypass its sentinel/cluster support and its
   silent-degradation posture. Do not import from `services/` or

@@ -85,8 +85,6 @@ This starts up many services, including:
 - **Kafka** (KRaft mode): Message streaming for user generated events
 - **Postgres**: A database that the Worker uses for various reasons, such as the Postgres-backed Labels Service (in the example plugins)
 
-Alternatively, you can start Osprey with `osprey-coordinator`, refer to the [Coordinator README](../example_docker_compose/run_osprey_with_coordinator/README.md) for more information
-
 ### 6. Access the Application
 
 - Worker Service: [localhost:5001](http://localhost:5001)
@@ -112,11 +110,7 @@ def register_ast_validators() -> None:
 
 ## Rules
 
-Rules are written in SML, the SkyWatch ruleset lives in the `skywatch_rules/` submodule (`skywatch-bsky/osprey-ruleset`) with YAML config, the rules are mounted to the worker processes when the containers start via environment variables. ex:
-
-```bash
-OSPREY_RULES=./skywatch_rules uv run python3.14 osprey_worker/src/osprey/worker/cli/sinks.py run-rules-sink
-```
+Rules are written in SML with YAML config inside a ruleset directory. This repository ships `example_rules/`, the default public ruleset used by the compose stack. The worker resolves rules from `OSPREY_RULES_PATH`, which [entrypoint.sh](../entrypoint.sh) passes to `osprey-async-cli run` as `--rules-path` (default `./example_rules/`). To run your own ruleset, mount its directory and set `OSPREY_RULES_PATH` in the compose override; see [Substituting your own ruleset](../README.md#substituting-your-own-ruleset). The private production ruleset lives in its own repository, not in this fork.
 
 [More about rules →](rules.md)
 
@@ -153,7 +147,6 @@ Before cutting a release:
 Publishing the release triggers existing automation:
 
 - **osprey-rpc**: build and attach sdist (and zip) to the release ([release-osprey-rpc](https://github.com/roostorg/osprey/blob/main/.github/workflows/release-osprey-rpc.yml)).
-- **Osprey Coordinator**: build and push Docker image to GHCR with version tags ([publish-coordinator-image](https://github.com/roostorg/osprey/blob/main/.github/workflows/publish-coordinator-image.yml)).
 
 Downstreams can depend on version tags (e.g. `1.0.1`) instead of commit SHAs.
 
