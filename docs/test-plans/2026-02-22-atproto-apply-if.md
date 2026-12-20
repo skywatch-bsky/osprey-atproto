@@ -1,5 +1,7 @@
 # Human Test Plan: atproto-apply-if
 
+> Paths in this plan reflect the repository tree at its date. `example_plugins/` has since been renamed to `skywatch_plugins/`.
+
 **Feature:** Conditional gating for AtprotoLabel and AtprotoList UDFs via `apply_if` parameter
 **Implementation Plan:** `docs/implementation-plans/2026-02-22-atproto-apply-if/`
 **Automated Tests:** 14 tests, 16/16 acceptance criteria covered

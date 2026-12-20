@@ -28,8 +28,7 @@ class AtprotoLabelArguments(ArgumentsBase):
 
 @dataclass
 class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
-    """Stores a label effect of a WhenRules(...) invocation, which stores the label mutations that should occur once
-    a given action has finished classification."""
+    """Effect emitted by WhenRules(...) to apply a label mutation after classification."""
 
     entity: str
     """The entity that the effect will be applied on."""

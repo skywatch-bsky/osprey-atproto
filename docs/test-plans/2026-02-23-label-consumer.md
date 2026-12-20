@@ -1,5 +1,7 @@
 # Human Test Plan: Label Consumer
 
+> Paths in this plan reflect the repository tree at its date. `example_plugins/` has since been renamed to `skywatch_plugins/`.
+
 **Implementation Plan:** `docs/implementation-plans/2026-02-23-label-consumer/`
 **Date Generated:** 2026-02-23
 
@@ -42,7 +44,7 @@ cd example_plugins && python -m pytest tests/ -v
 **Phase:** 2 | **Priority:** Critical
 
 **Steps:**
-1. From `/Users/scarndp/dev/label-consumer/`, run: `go run .`
+1. From the `label-consumer` checkout, run: `go run .`
 2. Observe log output for a `connected` message
 3. Wait for incoming label events (should appear within seconds)
 4. Verify each event log line contains: `seq` (integer), `src` (DID string starting with `did:`), `uri` (AT URI), `val` (label string), `neg` (boolean)

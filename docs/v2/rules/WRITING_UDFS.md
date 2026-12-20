@@ -1,6 +1,6 @@
 # Writing UDFs
 
-Since Osprey UDFs are written in SML, you may find yourself wanting to write some rule logic that doesn't work very well - or simply isn't possible - with the existing functions
+Since Osprey rules are written in SML, you may find yourself wanting to write some rule logic that doesn't work very well - or simply isn't possible - with the existing functions
 that are provided to you. For example, maybe you want to make an external API request, or perhaps you want to look up the DNS records for a given domain. Or, perhaps you have
 some complex string parsing that you want to write that would be very complicated to implement.
 
@@ -20,7 +20,6 @@ def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
         MyCustomUdf,
     ]
 ```
-]
 
 ## Basic UDFs
 
@@ -57,7 +56,7 @@ class StringContains(UDFBase[StringContainsArguments, bool]):
         return bool(regex.search(arguments.haystack))
 ```
 
-At it's simplest level, this does what we want: searches a given string for another specific string. If the string we are searching for is found, we return true and otherwise we return false.
+At its simplest level, this does what we want: searches a given string for another specific string. If the string we are searching for is found, we return true and otherwise we return false.
 We can now register this within `register_plugins.py` and use it within a SML rule.
 
 ```py
@@ -169,7 +168,7 @@ WhenRules(
 
 For the majority of use cases, letting your UDFs execute synchronously is the way to go. However, there will be occasions where you instead for example want to write a rule that performs some sort of
 network request. There is, of course, no sense letting that network request block the rest of your UDFs from executing. In those cases, we can use the `execute_async` class variable to tell the
-Osprey engine that the given UDF should be - if possible - executed asynchronouosly from the rest of the UDF executions.
+Osprey engine that the given UDF should be - if possible - executed asynchronously from the rest of the UDF executions.
 
 > [!NOTE]
 > Setting `execute_async` to `True` is _not_ a guarantee that it will be ran asynchronously, but rather an indicator that it is a good candidate for asynchronous execution.

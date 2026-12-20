@@ -1,5 +1,7 @@
 # Quote Post Anomaly Detection — Human Test Plan
 
+> Paths in this plan reflect the repository tree at its date. The statistical sidecars have since moved into the `sidecars/` git submodule.
+
 ## Prerequisites
 
 - Docker Compose stack accessible (`docker compose up -d clickhouse clickhouse-init`)

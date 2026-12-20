@@ -68,7 +68,7 @@ class BaseAckingContext(abc.ABC, Generic[_T]):
 
 
 class NoopAckingContext(BaseAckingContext[_T]):
-    """A context manager for handling single actions require no acking operations from input streams."""
+    """A context manager for handling single actions that require no acking operations from input streams."""
 
     def _ack(self) -> None:
         return

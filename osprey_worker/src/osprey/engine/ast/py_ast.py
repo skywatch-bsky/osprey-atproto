@@ -70,7 +70,7 @@ V = TypeVar('V')
 
 def transform(source: Source) -> Root:
     """Given a source file which is in the limited Python syntax, transform it
-    into a osprey_ast node tree, given the specification in osprey_ast.grammar.
+    into an osprey_ast node tree, given the specification in osprey_ast.grammar.
 
     Will throw an OspreySyntaxError if the source file contents are
     invalid.
@@ -93,7 +93,7 @@ def transform(source: Source) -> Root:
 
 
 class OspreyAstNodeTransformer:
-    """Given a python ast node tree, transform it into a osprey_ast node
+    """Given a python ast node tree, transform it into an osprey_ast node
     tree."""
 
     def __init__(self, source: Source):
@@ -413,7 +413,7 @@ def pyast_unaryop_to_osprey_unary_operator(
 
 
 def pyast_cmp_to_osprey_comparator(transformer: OspreyAstNodeTransformer, op: ast.cmpop, span: Span) -> Comparator:
-    """Given a python ast comparator, convert it to a osprey_ast comparator."""
+    """Given a python ast comparator, convert it to an osprey_ast comparator."""
     if isinstance(op, ast.Eq):
         return Equals(span)
     elif isinstance(op, ast.NotEq):
@@ -437,7 +437,7 @@ def pyast_cmp_to_osprey_comparator(transformer: OspreyAstNodeTransformer, op: as
 def pyast_context_to_osprey_context(
     transformer: OspreyAstNodeTransformer, ctx: ast.expr_context, span: Span
 ) -> Context:
-    """Given a python ast variable context, convert it to a osprey_ast
+    """Given a python ast variable context, convert it to an osprey_ast
     Context."""
     if isinstance(ctx, ast.Store):
         return Store()

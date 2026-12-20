@@ -30,6 +30,9 @@ def tokenize_text_with_regex(text: str, non_token_chars_regex: re.Pattern[str]) 
 
     The intent is for this to work similarly to an NLP tokenizer, as might be used in a fulltext search engine,
     and enable fast matching to a list of known tokens.
+
+    Matched characters become word separators. A second pass strips any
+    remaining non-token characters.
     """
     split = non_token_chars_regex.sub(' ', text).lower()
     bare = non_token_chars_regex.sub('', split).lower()
@@ -60,7 +63,6 @@ def tokenize_text_skipping_censor_chars(text: str) -> List[str]:
 def slugify(text: str) -> str:
     """
     Creates a slug from text - lowercase, normalized, alphanumeric only.
-    This is a helper function for tokenize_identifier.
     """
     text = text.lower()
     text = normalize_unicode(text)
@@ -70,8 +72,13 @@ def slugify(text: str) -> str:
 
 class TokenizeArguments(ArgumentsBase):
     s: str
+    """The free-form text to split into tokens"""
+
     skip_censor_chars: bool = False
+    """Preserve the censor characters (#, *, _, -) instead of treating them as separators"""
+
     skip_regex: Optional[str] = None
+    """Regex matching the characters to treat as non-token characters, replacing the standard pattern"""
 
 
 class Tokenize(UDFBase[TokenizeArguments, List[str]]):

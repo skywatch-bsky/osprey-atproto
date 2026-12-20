@@ -1,11 +1,12 @@
 """Async executor for Osprey rules engine.
 
-Two execution paths:
+Three execution paths:
 - Sync UDFs (execute_async=False): pure computation, run inline on the event loop
 - Async UDFs (AsyncUDFBase): native async I/O, awaited as tasks with semaphore
+- Legacy sync UDFs with execute_async=True: thread pool fallback via run_in_executor
 
-No thread pool. No run_in_executor. Sync UDFs that block on cooperative
-runtime primitives will NOT work here — they must be ported to AsyncUDFBase.
+Pure-sync UDFs that block on cooperative runtime primitives will not work —
+they must be ported to AsyncUDFBase.
 """
 
 import asyncio

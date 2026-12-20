@@ -467,7 +467,7 @@ class SkywatchSpamTitleScore(AsyncUDFBase[SkywatchSpamTitleScoreArguments, Optio
     def __init__(self, validation_context: 'ValidationContext', arguments: SkywatchSpamTitleScoreArguments):
         super().__init__(validation_context, arguments)
 
-        # Pre-initialise defaults so execute() doesn't crash if CONFIG.instance() throws
+        # Pre-initialize defaults so execute() doesn't crash if CONFIG.instance() throws
         self.checkpoint_dir: Optional[str] = None
         self.encoder_dir: Optional[str] = None
         self.expected_sha256: Optional[str] = None
@@ -499,8 +499,8 @@ class SkywatchSpamTitleScore(AsyncUDFBase[SkywatchSpamTitleScoreArguments, Optio
 
     def _observe_score(self, score: float, duration: Optional[float]) -> None:
         """Record success observability. Guarded so a metrics failure can
-        never discard a valid score (the evaluation counter is deliberately
-        incremented first-adjacent, and exactly once per execution)."""
+        never discard a valid score. The evaluation counter is incremented
+        immediately before the histograms, exactly once per execution."""
         try:
             prom_metrics.spam_title_evaluations.labels(outcome=OUTCOME_SCORE).inc()
             prom_metrics.spam_title_score.observe(score)

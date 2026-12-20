@@ -1,6 +1,6 @@
 # Writing Rules
 
-Osprey rules are written in SML, a sort of subset of Python (think Starlark). You can write rules that are specific to certain types of events that happen on a network or rules that take effect regardless of event type, depending on the type of behavior or patterns you are looking for.
+Osprey rules are written in SML, a Python subset (think Starlark). You can write rules that are specific to certain types of events that happen on a network or rules that take effect regardless of event type, depending on the type of behavior or patterns you are looking for.
 
 ## Structuring Rules
 
@@ -123,7 +123,7 @@ This type of hierarchy prevents duplication (which Osprey does not allow) and en
 
 ## Rules
 
-More in-depth documentation on rule writing can be found in `docs/WRITING-RULES.md`, however we’ll offer a brief overview here. 
+More in-depth documentation on rule writing can be found in [docs/rules.md](../../rules.md), however we’ll offer a brief overview here.
 
 Let's imagine we want to flag accounts whose first post mentions at least one user and includes a link. We’ll create a `.sml` file at `rules/record/post/first_post_link.sml` for our rules logic. This file will include both the conditions which will result in the rule evaluating to `True`, as well as the actions that we want to take if that rule does indeed evaluate to `True`.
 

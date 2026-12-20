@@ -1,18 +1,19 @@
 # Statistical Analysis Sidecars: Methods and Rationale
 
-This document describes the statistical methods behind Osprey's two anomaly detection sidecars. It assumes basic familiarity with probability distributions, hypothesis testing, and information theory. Where epidemiological or graph-theoretic analogies are useful, we use them.
+This document describes the statistical methods behind a subset of the Osprey statistical sidecars — the four listed below. It assumes basic familiarity with probability distributions, hypothesis testing, and information theory. Where epidemiological or graph-theoretic analogies are useful, we use them.
 
 ## Overview
 
-Both sidecars address a common problem in social network moderation: distinguishing organic behaviour from coordinated or automated activity using only observable event data (post timestamps, URLs, account identifiers). Each sidecar operates on the same input — the `osprey_execution_results` table of processed AT Protocol events — and produces scored output rows in its own ClickHouse table.
+The sidecars described in this document address a common problem in social network moderation: distinguishing organic behaviour from coordinated or automated activity using only observable event data (post timestamps, URLs, account identifiers). Each sidecar operates on the same input — the `osprey_execution_results` table of processed AT Protocol events — and produces scored output rows in its own ClickHouse table.
 
-Neither sidecar makes moderation decisions. They produce scores and flags that investigators use as starting points.
+The sidecars described in this document do not make moderation decisions. They produce scores and flags that investigators use as starting points.
 
 | Sidecar | Signal | Method | Output |
 |---------|--------|--------|--------|
 | `signup_anomaly` | Anomalous PDS signup volume | Poisson p-values + dispersion diagnostics | Per-PDS anomaly scores |
 | `url_overdispersion` | Coordinated domain sharing | Poisson + normal-approximation p-values | Per-domain anomaly scores |
 | `account_entropy` | Automated posting patterns | Shannon entropy over temporal distributions | Per-account bot-likelihood scores |
+| `url_cosharing` | Coordinated URL co-sharing | Pairwise co-sharing graph + Leiden community detection | Per-day account clusters |
 
 ---
 
@@ -169,7 +170,7 @@ This is structurally identical to outbreak detection in epidemiology. A disease 
 
 ### Two independent signals
 
-The sidecar computes two signals for each domain in each time bucket. Both must be independently significant (disjunction — either signal alone can flag a domain as anomalous) because they capture different coordination patterns:
+The sidecar computes two signals for each domain in each time bucket. The two tests are combined as a disjunction — either signal alone can flag a domain as anomalous — because they capture different coordination patterns:
 
 **1. Volume anomaly (Poisson model)**
 
@@ -324,7 +325,7 @@ Requiring both signals means the account must post uniformly across hours AND wi
 
 ## Interpreting Results
 
-Neither sidecar produces definitive verdicts. The outputs are screening tools — they identify accounts and domains that warrant human review.
+The sidecars described in this document do not produce definitive verdicts. The outputs are screening tools — they identify accounts and domains that warrant human review.
 
 ### URL Overdispersion: Reading the Output
 
@@ -534,9 +535,7 @@ This table is independently queryable for investigations — you don't need the 
 
 ---
 
-## Interpreting Results
-
-Neither sidecar produces definitive verdicts. The outputs are screening tools — they identify accounts and domains that warrant human review.
+## Cross-Sidecar Limitations
 
 ### Limitations
 

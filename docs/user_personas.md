@@ -12,7 +12,7 @@ Most engineers who are interested in potentially using Osprey are like Alice –
 
 - When I manage rules, I want a flexible and intuitive developer experience (including intuitive logic and easy to learn programming syntax) so that I can make changes quickly and without being reliant on third party tools
 
-- When I assess new tools, I clear info on ease of deployment and integration with common tools (e.g., Splunk), so that I know if the tool will work within our stack
+- When I assess new tools, I want clear info on ease of deployment and integration with common tools (e.g., Splunk), so that I know if the tool will work within our stack
 
 - When I deploy changes, I want to ensure they will be as effective as possible, to avoid future duplication of work
 
@@ -24,7 +24,7 @@ Most engineers who are interested in potentially using Osprey are like Alice –
 
 - Limited flexibility in adapting rules (e.g., online to offline toggle) or initiating non T&S workflows
 
-- Immediate enforcement of preset rules enables bad actors to iterate approaches until successful
+- Preset rules are enforced immediately, so bad actors can iterate approaches until one succeeds
 
 *Desired capabilities from Osprey include:*
 

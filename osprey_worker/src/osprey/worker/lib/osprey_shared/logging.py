@@ -12,7 +12,7 @@ class RollingCounter:
     defines the interval at which the buffer index is incremented. Multiply the two together
     to get the total time window that the rolling counter covers.
 
-    This class has tests written over in `osprey/osprey_lib/tests/test_logging.py`.
+    This class has tests written in `osprey/worker/lib/tests/test_logging.py`.
     """
 
     index = 0

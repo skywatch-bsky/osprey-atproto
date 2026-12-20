@@ -98,9 +98,9 @@ class Span:
     def parent_ast_node(self, n: int = 1) -> Optional['ASTNode']:
         """Helper for node traversal, gets the parent value off the n^th generation ast_node.
 
-        >>> self.get_parent_ast_node(n=0) == self.ast_node
-        >>> self.get_parent_ast_node(n=1) == self.ast_node.parent
-        >>> self.get_parent_ast_node(n=2) == self.ast_node.parent.parent
+        >>> self.parent_ast_node(n=0) == self.ast_node
+        >>> self.parent_ast_node(n=1) == self.ast_node.parent
+        >>> self.parent_ast_node(n=2) == self.ast_node.parent.parent
         """
         node: Optional[ASTNode] = self.ast_node
         while n > 0 and node is not None:
@@ -140,7 +140,6 @@ class IsExtractable:
         Can the target node be extracted?
 
         A false value for can_extract will percolate through dependent features like fstrings.
-        is this node actually a single or assembly of secret nodes
         """
         raise NotImplementedError(f"'can_extract' must be implemented by '{self.__class__.__name__}'")
 
@@ -219,8 +218,6 @@ class Store(Context):
 class Load(Context):
     """The Name is being loaded, generally meaning it is NOT the target of an
     assign, and may be used as a value in a general expression.
-
-    The Name is being stored, generally meaning it's the target of an `Assign`.
 
     X = Y
         ^ Name(identifier='Y', context=Load())
@@ -346,7 +343,7 @@ class Assign(Statement, IsConstant, IsExtractable):
     @cached_property
     def should_extract(self) -> bool:
         """
-        Should the target node should be extracted?
+        Should the target node be extracted?
 
         A false value for should_extract only applies to the current feature. An fstring using a feature with
         `should_extract == False` would be extractable.

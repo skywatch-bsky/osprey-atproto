@@ -266,7 +266,7 @@ class GraphData:
     def delete_node_and_preserve_edges(self, id: int) -> Any:
         """
         Deletes a node from the graph by ID;
-        This method also reattaches the parents of the node to it's children (to compact the graph)
+        This method also reattaches the parents of the node to its children (to compact the graph)
         """
 
         def get_average_hex(color_a: Optional[str], color_b: Optional[str]) -> Optional[str]:

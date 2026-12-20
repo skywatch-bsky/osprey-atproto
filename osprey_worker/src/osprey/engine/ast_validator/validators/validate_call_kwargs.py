@@ -38,7 +38,6 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
         self._identifier_to_resolved_literal_mapping: IdentifierIndex = context.get_validator_result(UniqueStoredNames)
 
     def validate_source(self, source: Source) -> None:
-        # self._identifier_to_resolved_literal_mapping = self._resolve_literals(source)
         self._identifier_to_resolved_local_literals_mapping = self._resolve_local_literals(source)
         for call_node in filter_nodes(source.ast_root, Call):
             self.validate_call_node(call_node)

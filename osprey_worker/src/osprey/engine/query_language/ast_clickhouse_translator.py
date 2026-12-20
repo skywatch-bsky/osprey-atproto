@@ -59,7 +59,7 @@ class ClickhouseTranslator(BaseAstTranslator):
         except KeyError:
             self._name_types = {}
 
-        # we'll use this to keep track of what paramter we are currently working on
+        # we'll use this to keep track of what parameter we are currently working on
         # and give it a unique name
         self._param_counter = 0
         self._params: Dict[str, Any] = {}  # TODO: we might be able to type this better, idk yet
@@ -191,7 +191,7 @@ class ClickhouseTranslator(BaseAstTranslator):
                 # TODO: do we want this to be case-insensitive?
                 return f'LOWER({dim}) LIKE LOWER({param})'
         elif isinstance(val, list):
-            # if the guy is empty, then it is obviously false
+            # if the list is empty, the comparison is false
             if not val:
                 return 'FALSE'
 
@@ -203,7 +203,7 @@ class ClickhouseTranslator(BaseAstTranslator):
             raise ClickhouseTransformException(node, 'Invalid "IN" comparison value type, must be string or list')
 
     def transform_UnaryOperation(self, node: grammar.UnaryOperation) -> str:
-        """Trnsform unary operations into a SQL where"""
+        """Transform unary operations into a SQL where"""
         if isinstance(node.operator, grammar.Not):
             operand_sql = self._transform(node.operand)
             return f'NOT ({operand_sql})'

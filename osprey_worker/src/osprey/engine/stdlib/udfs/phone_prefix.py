@@ -9,12 +9,9 @@ class Arguments(ArgumentsBase):
 
 
 class PhonePrefix(UDFBase[Arguments, str]):
-    """
-    Returns all but the last 4 numbers of a phone number, roughly corresponding
-    to a single block of 1000 telephone numbers.
+    """Return the phone-number string without its final four characters.
 
-    Example usage:
-      PhonePrefix(phone_number="5558675309")
+    Raise an expected UDF exception if no characters remain.
     """
 
     category = UdfCategories.PHONE

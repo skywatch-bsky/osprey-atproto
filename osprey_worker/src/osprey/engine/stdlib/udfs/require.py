@@ -12,9 +12,9 @@ class Arguments(ArgumentsBase):
 
 
 class Require(UDFBase[Arguments, None]):
-    """Requires a single rule file to be included in the execution path of the current event.
+    """Include one rule file in the current event's execution path.
 
-    The output of any Required files are not accessible in the file they are Required in."""
+    Outputs from the included file are not available in the file that includes it."""
 
     category = UdfCategories.ENGINE
 

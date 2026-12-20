@@ -1,6 +1,7 @@
 # URL Co-Sharing Graph — Skill & MCP Tool Briefing
 
 > llms.txt for a Claude agent implementing a skill and MCP tool to query the URL co-sharing cluster data.
+> Paths in this briefing reflect the repository tree when it was written. The sidecar implementation now lives in the `sidecars/url_cosharing/` git submodule.
 
 ## What This System Does
 

@@ -1,5 +1,7 @@
 # Statistical Analysis Sidecars — Human Test Plan
 
+> Paths in this plan reflect the repository tree at its date. The statistical sidecars have since moved into the `sidecars/` git submodule.
+
 ## Prerequisites
 
 - Docker Compose environment running (`docker compose up -d clickhouse`)

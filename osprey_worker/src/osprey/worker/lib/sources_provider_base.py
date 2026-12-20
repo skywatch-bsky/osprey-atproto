@@ -13,8 +13,8 @@ SourcesWatcherCallback = Callable[[], None]
 
 
 class BaseSourcesProvider(abc.ABC):
-    """Provides an interface to get the and be informed of current sources of rules which the rules engine should
-    evaluate"""
+    """Provides an interface to get the current sources of rules which the rules engine should evaluate, and to
+    be informed when they change"""
 
     @abc.abstractmethod
     def get_current_sources(self) -> Sources:

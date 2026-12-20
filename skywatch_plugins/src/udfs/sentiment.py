@@ -1,3 +1,14 @@
+"""Sentiment UDF: POSTs ``{"text": ...}`` to ``OSPREY_SENTIMENT_ENDPOINT`` and
+expects JSON with ``very_negative``/``negative``/``neutral``/``positive``/
+``very_positive`` floats. Each score is recorded as a custom extracted
+feature; the UDF returns the weighted polarity (very_positive x2 ...
+very_negative x-2) divided by 2.
+
+Returns None when the endpoint is unset, the text is empty, any ``when_all``
+value is False, or the body is not a JSON object. Non-2xx responses raise
+(``raise_for_status``).
+"""
+
 from dataclasses import dataclass
 from typing import List, Optional
 

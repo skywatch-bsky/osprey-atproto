@@ -158,7 +158,7 @@ class ValidationContext:
         # There were no parse errors, so we can run the validators.
         if not self._errors:
             # Iterate over all the validator classes and run them in no particular order.
-            # their ordering is implicitly defined by their runtime requirements.
+            # Their ordering is implicitly defined by their runtime requirements.
             for validator_class in self._validator_registry.get_validators():
                 try:
                     self.run_validator(validator_class)
@@ -183,7 +183,7 @@ class ValidationContext:
     def run_validator(self, validator_class: Type[BaseValidator]) -> None:
         """Gets the validation result of a given validator class"""
 
-        # If the validator has not run yet, we'll need to run it, and then store it's result.
+        # If the validator has not run yet, we'll need to run it, and then store its result.
         if validator_class in self._validation_results:
             return
 
@@ -222,7 +222,7 @@ class ValidationContext:
             self.run_validator(validator_class)
 
         result = self._validation_results[validator_class]
-        # The result was actually a failure! Let's re-throw it it!
+        # The result was actually a failure! Let's re-throw it!
         if isinstance(result, ValidatorFailed):
             raise result
 

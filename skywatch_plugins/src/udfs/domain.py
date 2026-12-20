@@ -13,6 +13,11 @@ class RootDomain(UDFBase[DomainBaseArguments, str]):
 
 
 def get_root_domain(domain: str) -> str:
+    """Return the last two dot-separated labels joined by '.' (for example,
+    ``a.b.example.com`` -> ``example.com``). Single-label inputs pass through.
+    There is no public-suffix awareness, so a multi-label suffix like
+    ``foo.bar.co.uk`` reads as ``co.uk``.
+    """
     pts = domain.split('.')
     if len(pts) == 1:
         return pts[0]

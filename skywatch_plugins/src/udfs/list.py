@@ -35,9 +35,9 @@ class ListCache:
 
     def _load_list_data(self, list_name: str):
         """
-        Load list data from sources or fall back to disk.
-
-        If no source is defined, we will only load the lists that are present at runtime
+        Load list data from the etcd-delivered ruleset sources, falling back
+        to disk. When no sources are set (or a source load fails), the list
+        is read from ``lists/<name>.yaml`` under the rules path on disk.
         """
         if self._sources:
             try:
@@ -233,7 +233,7 @@ class ListContains(UDFBase[ListContainsArguments, Optional[str]]):
 
 class ListContainsCount(UDFBase[ListContainsArguments, int]):
     """
-    The number of "hits" found in the list for the given input string
+    The number of "hits" found in the list for the given input strings
     """
 
     def execute(self, execution_context: ExecutionContext, arguments: ListContainsArguments) -> int:
@@ -290,8 +290,13 @@ class SimpleListContains(UDFBase[SimpleListContainsArguments, Optional[str]]):
 
 class RegexListContainsArguments(ArgumentsBase):
     list: str
+    """Name of the list, which is the name of the YAML file minus the extension. I.e. toxic_words.yaml would be named toxic_words"""
+
     phrases: List[str]
+    """Strings checked against the compiled regex patterns from the list"""
+
     case_sensitive = False
+    """Whether the patterns should be matched with exact casing or not"""
 
 
 class RegexListContains(UDFBase[RegexListContainsArguments, Optional[str]]):
@@ -313,7 +318,7 @@ class RegexListContains(UDFBase[RegexListContainsArguments, Optional[str]]):
 
 class CensorizedListContainsArguments(ListContainsArguments):
     plurals: bool = False
-    """Whether the censorized regex that are created should include plural matches or not"""
+    """Whether the censorized regex patterns should include plural matches or not"""
 
     must_be_censorized: bool = False
     """
@@ -362,7 +367,7 @@ class ConcatStringListsArguments(ArgumentsBase):
 
 class ConcatStringLists(UDFBase[ConcatStringListsArguments, List[str]]):
     """
-    Combines two lists of strings to create a single list, which can then be passed to one of the ListContains `phrase` parameters.
+    Combines the given lists of strings into a single list, which can then be passed as the `phrases` argument of a ListContains-family UDF.
     """
 
     def execute(self, execution_context: ExecutionContext, arguments: ConcatStringListsArguments) -> List[str]:

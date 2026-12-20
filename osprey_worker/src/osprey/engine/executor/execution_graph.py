@@ -51,7 +51,7 @@ class ExecutionGraph:
     """A dict of sources to sorted dependency chains."""
 
     _nodes_to_unwrap: Set[int]
-    """ID's for nodes that need to be unwrapped to its inner type when used."""
+    """ID's for nodes that need to be unwrapped to their inner type when used."""
 
     def __init__(
         self, node_executor_registry: 'NodeExecutorRegistry', sources: 'ValidatedSources', nodes_to_unwrap: Set[int]
@@ -84,7 +84,7 @@ class ExecutionGraph:
         return self._validated_sources.sources.get_entry_point()
 
     def get_assignment_dependency_chain(self, name: Name) -> DependencyChain:
-        """Gets the dependency chain that will be resolving the value of an stored name."""
+        """Gets the dependency chain that will be resolving the value of a stored name."""
         return self._assignment_executor_mapping[name.identifier_key]
 
     def get_sorted_dependency_chain(self, source: Source) -> Sequence[DependencyChain]:

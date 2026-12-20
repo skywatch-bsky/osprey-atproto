@@ -21,14 +21,13 @@ class AtprotoListArguments(ArgumentsBase):
 
 @dataclass
 class AtprotoListEffect(EffectToCustomExtractedFeatureBase[List[str]]):
-    """Stores a list effect of a WhenRules(...) invocation, which stores the label mutations that should occur once
-    a given action has finished classification."""
+    """Effect emitted by WhenRules(...) to add a DID to a list after classification."""
 
     did: str
-    """The entity that the effect will be applied on."""
+    """The DID to add to the list."""
 
     list_uri: str
-    """The AT-URI of the list that the entity is being added to."""
+    """The AT-URI of the list to which this DID is added."""
 
     dependent_rule: Optional[RuleT] = None
     """If set, the effect will only be applied if the dependent rule evaluates to true."""

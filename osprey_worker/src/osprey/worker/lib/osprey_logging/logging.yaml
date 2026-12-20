@@ -2,7 +2,7 @@
 version: 1
 
 # Setting this to False (the default) means that we will clear all existing
-# filters, formatters and handlers. Therefore whis will re-configure to match
+# filters, formatters and handlers. Therefore this will re-configure to match
 # the configuration specified here. If this is True, the handlers etc. will
 # be added to the existing configuration (effectively layering on top)
 incremental: false

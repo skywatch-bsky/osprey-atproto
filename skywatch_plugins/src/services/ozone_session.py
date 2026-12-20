@@ -49,6 +49,12 @@ def rate_limit_wait_seconds(headers: Mapping[str, str], now: float) -> float:
 
 
 class OzoneSession:
+    """Auth-token lifecycle for the sync ``OzoneClient``: session creation
+    retries indefinitely on 429 and transient failures; refresh retries up to
+    three transient failures (429 waits excluded), then falls back to full
+    creation.
+    """
+
     _instance: Optional['OzoneSession'] = None
     _init_lock = threading.Lock()
 
@@ -284,8 +290,9 @@ class AsyncOzoneSession:
 
     Deliberate deviation from the sync session: the constructor does not
     authenticate. Sinks are constructed inside the sync hookimpl before the
-    event loop exists, so the first ``await get_headers()``/``get_headers_with_
-    moderation()`` performs the (re)authentication instead of ``__init__``.
+    event loop exists, so the first ``await get_headers()`` or
+    ``await get_headers_with_moderation()`` performs the (re)authentication
+    instead of ``__init__``.
     One loop per process (issue #44 runtime) keeps the singleton safe; the
     auth/refresh critical section is an ``asyncio.Lock`` created lazily so
     construction never needs a running loop.

@@ -145,7 +145,7 @@ class _DogStatsd(DogStatsd):
         """
         Distributions are a metric type that aggregate values sent from multiple hosts
         during a flush interval to measure statistical distributions across your entire
-        infrastructure.Unlike histograms which aggregate on the Agent-side, global
+        infrastructure. Unlike histograms which aggregate on the Agent-side, global
         distributions send all raw data collected during the flush interval and the
         aggregation occurs server-side
 

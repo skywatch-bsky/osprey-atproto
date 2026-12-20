@@ -1,5 +1,7 @@
 # URL Co-Sharing Graph Sidecar — Human Test Plan
 
+> Paths in this plan reflect the repository tree at its date. The statistical sidecars have since moved into the `sidecars/` git submodule.
+
 ## Prerequisites
 - Docker and Docker Compose installed
 - `uv` installed

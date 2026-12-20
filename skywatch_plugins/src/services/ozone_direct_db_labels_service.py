@@ -56,7 +56,7 @@ class OzoneDirectDbLabelsService(LabelsServiceBase):
             if row.neg:
                 continue
 
-            # Check expiration
+            # Expired labels are skipped on read, not deleted from the database.
             if row.exp is not None:
                 try:
                     exp_dt = datetime.fromisoformat(row.exp)
@@ -74,6 +74,11 @@ class OzoneDirectDbLabelsService(LabelsServiceBase):
 
     @contextmanager
     def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+        """Yield the current labels; on exit emit an Ozone negation for each
+        removed label and an addition for each added label (action_id=0).
+        Emit failures are not handled: unregistered legacy implementation,
+        see services/AGENTS.md before reuse.
+        """
         entity_key = unquote(str(entity.id))
 
         if not entity_key.startswith('did:'):

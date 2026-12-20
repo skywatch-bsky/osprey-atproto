@@ -281,15 +281,17 @@ class SkywatchPiiScore(AsyncUDFBase[SkywatchPiiScoreArguments, Optional[float]])
             scores = await self._fetch_scores(text)
         except asyncio.CancelledError:
             # External cancellation propagates to the caller; awaiting
-            # siblings fail open instead of hanging on a resolved-less future.
+            # siblings fail open instead of hanging on a future that
+            # never resolves.
             if not future.done():
                 future.set_result(None)
             _INFLIGHT.pop(key, None)
             raise
         except Exception as exc:
             # _fetch_scores is fail-open by contract; this is a
-            # belt-and-braces guard for infrastructure surprises. Type only —
-            # exception text could embed the endpoint URL or payload paths.
+            # belt-and-braces guard for infrastructure surprises. Only the
+            # exception type is logged — its text could embed the endpoint
+            # URL or payload paths.
             _safe_log(
                 logging.WARNING,
                 'SkywatchPiiScore: inference failed, failing open (exception=%s)',

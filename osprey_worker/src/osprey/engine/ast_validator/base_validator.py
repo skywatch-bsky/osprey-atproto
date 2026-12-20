@@ -27,8 +27,8 @@ class BaseValidator(ABC):
 
     def run(self) -> None:
         """Runs the validation, generally this involves introspecting the sources AST, and emitting
-        errors via `self.context.add_error(...), if something is wrong, or warnings via
-        `self.context.add_warning(...)"""
+        errors via `self.context.add_error(...)`, if something is wrong, or warnings via
+        `self.context.add_warning(...)`"""
         raise NotImplementedError
 
 

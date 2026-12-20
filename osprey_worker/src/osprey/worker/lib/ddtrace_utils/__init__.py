@@ -56,7 +56,7 @@ else:
 
 
 def with_tracing_context(ctx=None):
-    """Decoractor to wraps a function with a new tracing context (defaults to None)"""
+    """Decorator to wrap a function with a new tracing context (defaults to None)"""
 
     def tracing_context_wrapper(func):
         @functools.wraps(func)

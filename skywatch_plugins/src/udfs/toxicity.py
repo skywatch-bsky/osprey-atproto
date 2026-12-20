@@ -1,3 +1,12 @@
+"""Toxicity UDF: POSTs ``{"text": ...}`` to ``OSPREY_TOXICITY_ENDPOINT`` and
+expects JSON with ``toxic``/``neutral`` floats. Each score is recorded as a
+custom extracted feature; the UDF returns ``neutral - toxic``.
+
+Returns None when the endpoint is unset, the text is empty, any ``when_all``
+value is False, or the body is not a JSON object. Non-2xx responses raise
+(``raise_for_status``).
+"""
+
 from dataclasses import dataclass
 from typing import List, Optional
 

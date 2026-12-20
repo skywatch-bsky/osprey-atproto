@@ -90,5 +90,5 @@ observes the drain.
 - The liveliness metric keeps the name `gevent_tick_duration` for dashboard
   continuity, produced by a daemon thread instead of the gevent watcher.
 - The ClickHouse sink's `stop()` now flushes the buffered batch through the
-  sink stop chain (wired in this issue; the pre-existing missing-argument
-  latent bug in that call is fixed).
+  sink stop chain (wired during the async runtime migration; the pre-existing
+  missing-argument latent bug in that call is fixed).

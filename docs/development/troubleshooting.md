@@ -19,7 +19,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 uv run pre-commit run --all-files
 ```
 
-### MyPy errors on protobuf files
+### Type-check errors on protobuf files
 
 **Solution**: Protobuf generated files are excluded in configuration. If you see errors, check that files match the exclusion patterns in `pyproject.toml`.
 

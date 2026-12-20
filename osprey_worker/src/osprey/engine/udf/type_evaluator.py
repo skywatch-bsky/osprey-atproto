@@ -32,7 +32,7 @@ def is_compatible_type(
 ) -> Result[Optional[CompatibleTypeInfo], UnsupportedTypeError]:
     """Determines whether the given `type_t` is compatible with `accepted_by_t`.
 
-    This assumes that the given type relationship is *covaraint*, aka type_t is allowed to be a subtype of
+    This assumes that the given type relationship is *covariant*, aka type_t is allowed to be a subtype of
     accepted_by_t. For more on different types of variance see:
         https://mypy.readthedocs.io/en/stable/generics.html#variance-of-generic-types
 

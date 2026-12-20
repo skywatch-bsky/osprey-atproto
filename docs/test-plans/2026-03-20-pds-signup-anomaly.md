@@ -1,5 +1,7 @@
 # PDS Signup Anomaly Detection — Human Test Plan
 
+> Paths in this plan reflect the repository tree at its date. The statistical sidecars have since moved into the `sidecars/` git submodule.
+
 ## Prerequisites
 - Docker Compose stack running: `docker compose up` from project root
 - All automated tests passing: `cd signup_anomaly && uv run pytest` (63 tests)

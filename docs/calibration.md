@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This playbook validates flag rates and baseline health immediately after deploying the statistical methodology (Phases 1–6) to production. It is not intended for execution during development; instead, run these queries in your ClickHouse environment once all sidecars have populated results for at least one full cycle.
+This playbook validates flag rates and baseline health immediately after deploying the statistical methodology to production. It is not intended for execution during development; instead, run these queries in your ClickHouse environment once all sidecars have populated results for at least one full cycle.
 
 **Key context:**
 - Threshold env vars (e.g., `SIGNUP_ANOMALY_DAILY_P_THRESHOLD`) are **FDR targets**, not raw p-value cutoffs. See the "q-value vs p-value" section below.
@@ -542,7 +542,7 @@ ORDER BY run_date DESC;
 ```
 
 **Healthy ranges:**
-- **Denominator caveat:** the paper's observed 0.4–1.5% coordinated-account band is relative to full dataset populations (6k–178k accounts), which corresponds to our `accounts_raw`, not `accounts_eligible`. `flagged_accounts / accounts_raw` in the 0.05–0.5% range is consistent with the paper; `flagged_pct` against `accounts_eligible` runs much higher (2–5%) because the ≥10-unique-URLs eligibility filter shrinks the denominator ~50×.
+- **Denominator caveat:** the Cinus et al. paper's observed 0.4–1.5% coordinated-account band is relative to full dataset populations (6k–178k accounts), which corresponds to our `accounts_raw`, not `accounts_eligible`. `flagged_accounts / accounts_raw` in the 0.05–0.5% range is consistent with the paper; `flagged_pct` against `accounts_eligible` runs much higher (2–5%) because the ≥10-unique-URLs eligibility filter shrinks the denominator ~50×.
 - Absolute `flagged_accounts` should sit in the low hundreds (paper observed 25–764). Investigate sustained values near the `MAX_FLAGGED_ACCOUNTS` ceiling (default 750).
 - `knee_found = false` days are **correct behaviour**: they indicate no sharp phase transition in the density grid (no obvious knee = low confidence in a single optimal point). Alert only if paired with consecutive false runs and rising `accounts_eligible`.
 - Frequent `guardrail_triggered = true` paired with rising `flagged_pct` signals the knee rule is being overridden: inspect the density surface (see "Density-Surface Calibration" below) before loosening `MAX_FLAGGED_FRACTION`.
@@ -754,6 +754,6 @@ Same as URL cosharing (see above). Run the procedure independently for `QUOTE_CO
 
 ## References
 
-- Phase 1–6 implementation: `/Users/scarndp/dev/skywatch/osprey-sidecars/src`
-- Schema definitions: `/Users/scarndp/dev/skywatch/skywatch-osprey/clickhouse-init/`
-- Design documentation: `/Users/scarndp/dev/skywatch/skywatch-osprey/docs/statistical-sidecars.md`
+- Phase 1–6 implementation: `sidecars/` (git submodule `skywatch-bsky/osprey-sidecars`)
+- Schema definitions: `clickhouse-init/`
+- Design documentation: `docs/statistical-sidecars.md`

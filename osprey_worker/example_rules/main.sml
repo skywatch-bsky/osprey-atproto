@@ -1,7 +1,5 @@
-# Example rules for the EXPERIMENTAL asyncio worker.
+# Example rules for the asyncio worker.
 #
-# These use only stdlib UDFs, so they compile with `osprey-async-cli run`
-# (the Phase-0 stdlib engine, no plugins required). The top-level ./example_rules
-# is for the gevent worker and depends on plugin UDFs (TextContains, BanUser),
-# which the stdlib async engine does not provide.
+# These use only stdlib UDFs, so they run with `osprey-async-cli run`
+# (no plugins required).
 Require(rule='rules/long_message.sml')

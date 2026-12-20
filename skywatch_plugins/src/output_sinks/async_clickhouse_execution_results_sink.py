@@ -7,7 +7,7 @@ Async port of ``ClickhouseExecutionResultsSink``: the native aiohttp-backed
 schema fetch (``__init__`` cannot await, so the DESCRIBE runs on first push).
 
 Documented divergence from the sync sink: a flush failure re-queues the batch
-and reports metrics but does NOT raise. Under ``AsyncMultiOutputSink`` a raise
+and reports metrics but does not raise. Under ``AsyncMultiOutputSink`` a raise
 would retry-push the same ExecutionResult after these rows were already
 re-queued internally, duplicating them. Re-queueing preserves the no-silent-
 data-loss invariant (rows stay in memory until a later flush succeeds).
@@ -112,7 +112,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         """Flush remaining rows and drain deferred inserts before closing.
 
         Shutdown ownership policy (issue #45 final round): a deferred insert
-        task owns its rows until it ACTUALLY completes. The drain waits for
+        task owns its rows until it actually completes. The drain waits for
         pending tasks without ever cancelling them (``asyncio.wait`` does not
         cancel on timeout); a task that does not finish within the drain
         budget keeps its rows and stays running — ambiguity resolves toward
@@ -142,7 +142,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                     f'{drain_budget}s drain; their rows will NOT be re-queued '
                     '(owned by the tasks — shutdown trade)'
                 )
-                break  # no progress possible while they run; honest single wait
+                break  # shutdown performs a single bounded wait; remaining tasks keep their rows and stay running
         if self._batch:
             logger.error(f'Shutdown drain left {len(self._batch)} unflushed rows after retries')
         if self._inflight:
@@ -224,8 +224,8 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                 logger.warning(f'Flush cancelled before insert started; re-queued {len(batch)} rows')
             else:
                 # The task exists: it owns the rows and its done-callback
-                # EXCLUSIVELY reconciles the outcome (pending or done — done()
-                # is NOT proof the caller's cancellation preceded delivery).
+                # alone reconciles the outcome (pending or done — done()
+                # is not proof the caller's cancellation preceded delivery).
                 logger.warning(
                     'Flush cancelled while insert task exists; row ownership '
                     'retained by the in-flight task (no re-queue from this sink)'

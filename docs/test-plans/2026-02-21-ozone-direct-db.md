@@ -1,5 +1,7 @@
 # Human Test Plan: Ozone Direct Database Labels Integration
 
+> Paths in this plan reflect the repository tree at its date. `example_plugins/` has since been renamed to `skywatch_plugins/`.
+
 ## Prerequisites
 
 - Docker Compose environment running (`docker-compose.yaml` + `docker-compose.test.yaml`)

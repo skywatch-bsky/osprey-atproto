@@ -3,7 +3,7 @@ from . import grammar
 
 # noinspection PyUnusedLocal
 class ASTPrinter:
-    """Given a osprey_ast node tree, transform it back to the source representation."""
+    """Given an osprey_ast node tree, transform it back to the source representation."""
 
     def transform(self, node: grammar.ASTNode) -> str:
         method = 'transform_' + node.__class__.__name__

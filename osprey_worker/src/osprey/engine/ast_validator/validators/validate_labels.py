@@ -10,8 +10,6 @@ from ..validation_context import ValidationContext
 from .feature_name_to_entity_type_mapping import FeatureNameToEntityTypeMapping
 from .validate_call_kwargs import UDFNodeMapping, ValidateCallKwargs
 
-### meow
-
 
 class ValidateLabels(SourceValidator):
     # This needs to be a separate validator, as opposed to in the constructor of the `Label*` UDFs, since it relies on

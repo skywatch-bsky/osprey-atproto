@@ -32,9 +32,6 @@ class ValidateExperimentsResult:
         return self._experiments
 
 
-# NEED FOR MVP (not really but no harm !)
-
-
 class ValidateExperiments(BaseValidator, HasInput[Dict[str, grammar.Call]], HasResult[ValidateExperimentsResult]):
     def __init__(self, context: 'ValidationContext'):
         super().__init__(context)

@@ -13,8 +13,10 @@ class DomainChopperArguments(ArgumentsBase):
 
 
 class DomainChopper(UDFBase[DomainChopperArguments, List[str]]):
-    """Parses an list of valid URLs or Domains and returns a requested
-    formatting of the Domains or URLs within, chopping the rest."""
+    """When `fld` is true, returns the registered domain for each input URL or domain.
+
+    When `fld` is false, returns an empty list.
+    """
 
     category = UdfCategories.DNS
 

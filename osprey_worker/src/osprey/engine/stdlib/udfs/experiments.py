@@ -173,15 +173,9 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
         execution_context: ExecutionContext,
         arguments: ExperimentArguments,
     ) -> str:
-        """
-        Gets the bucket the entity should be placed in for experiment `experiment_name`.
+        """Hash the entity ID to a bucket position for `experiment_name`.
 
-        Each bucket reserves EXPERIMENT_GRANULARITY/(# of buckets) "bucket units".
-        If our hash falls within the defined size range for a bucket, return the bucket name
-        Otherwise, return `NOT_IN_EXPERIMENT_BUCKET`
-
-        If `local_bucketing` is False AND the `entity.type` is of "user" or "guild", then proceed to call experiments
-        API to fetch bucket assignment instead of using local methods.
+        Return the bucket name if the position falls within its configured size. Otherwise, return `NOT_IN_EXPERIMENT_BUCKET`.
         """
 
         bucket_unit_index = Experiment.hash_mod(experiment_name, arguments.entity.id)
@@ -199,7 +193,7 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
 
     @classmethod
     def build_cls(cls, key: str) -> Type[Experiment]:
-        """Build a subclasss of Experiment keyed off TODO"""
+        """Create the UDF class used for experiment bucket assignment."""
         new_udf_cls = type('ExperimentsBucketAssignment', (cls,), {})
         assert issubclass(new_udf_cls, cls), 'help mypy out a little'
 
@@ -212,8 +206,9 @@ class ExperimentWhenArguments(ArgumentsBase):
 
 
 class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
-    """
-    Takes in an experiment and returns the List of bools for the specific bucket
+    """Return the boolean values configured for the experiment's resolved bucket.
+
+    For an entity outside all experiment buckets, return the control bucket's values.
     """
 
     category = UdfCategories.ENGINE

@@ -13,12 +13,9 @@ class CounterInfo(BaseModel):
 
 @register_config_subkey(ANALYTICS_CONFIG_SUBKEY)
 class AnalyticsConfig(BaseModel):
-    """
-    hold the `analytics` config.
+    """Represents the `analytics` configuration.
 
-    Validates that the config is valid on being loaded
-
-    Currently validation is done in osprey_ast_validator because we need access to `labels` config.
+    Cross-config validation runs in `osprey_ast_validator`, which can access the `labels` configuration.
     """
 
     filtered_labels: Set[str] = set()

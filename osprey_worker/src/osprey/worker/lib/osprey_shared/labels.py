@@ -80,7 +80,7 @@ class LabelStatus(IntEnum):
         return not self.is_manual()
 
 
-#  If you change this also change osprey/osprey_engine/packages/osprey_stdlib/configs/labels_config.py
+#  If you change this also change osprey/engine/stdlib/configs/labels_config.py
 class LabelConnotation(Enum):
     POSITIVE = 'positive'
     NEGATIVE = 'negative'
@@ -283,7 +283,7 @@ class LabelState:
         this field is a convenience value to save users time on computing the effective expiration time from the reasons.
 
         expiration defines when future label states can be applied. if the current label state is not expired,
-        then then upon a new label state change attempt, the current and new statuses have their weights' compared.
+        then upon a new label state change attempt, the current and new statuses have their weights' compared.
         whichever has the higher weight will take precedence, and the lower weight(s) will be dropped.
         if the weights are the *same*, then a merge of reasons is performed, which can also cause the expiration to be delayed.
         """

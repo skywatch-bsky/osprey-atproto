@@ -1,5 +1,7 @@
 # Human Test Plan: OzoneSession Rate Limit Resilience
 
+> Paths in this plan reflect the repository tree at its date. `example_plugins/` has since been renamed to `skywatch_plugins/`.
+
 ## Prerequisites
 - Working development environment with `uv` installed
 - All tests passing: `cd /path/to/worktree && uv run pytest example_plugins/tests/services/test_ozone_session.py example_plugins/tests/services/test_ozone_client.py osprey_worker/src/osprey/engine/udf/tests/test_arguments.py -v`

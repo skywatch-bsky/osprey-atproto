@@ -21,7 +21,7 @@ Rules currently support the following concepts through the `Rule(...)` function 
 
     `when_all=[]`
 
-    The actual logic that will be used to evaluate Osprey rules is all encompassed as single comma-delimited list of signals within the `when_all` parameter of the `Rule(...)` function and supports the use of Labels, Plugins, UDFs and other values to help enrich heuristics.
+    All rule logic lives in the single comma-delimited list of signals within the `when_all` parameter of the `Rule(...)` function and supports the use of Labels, Plugins, UDFs and other values to help enrich heuristics.
 
     At present, when evaluating UDFs or abstracted variables, any `NULL` evaluations in the series will cause the entire rule function to evaluate as `NULL`, which may be undesirable.
 
@@ -29,9 +29,9 @@ Rules currently support the following concepts through the `Rule(...)` function 
 
     `description=f''`
 
-    There is an additional string description field that is able to be emitted alongside the rule itself to external systems such as logging and ticketing systems to help enrich work-streams that may benefit from plain-language context on what the rule criteria is and what the rule may intend to do.
+    There is an additional string description field that can be emitted alongside the rule itself to external systems such as logging and ticketing systems, so downstream systems get plain-language context about what the rule checks and does.
 
-    It may be helpful to include dynamic variables as well to help enrich operational workflows that may need to identify specific values related to the trigger criteria.
+    It can be helpful to include dynamic variables when operational workflows need the specific values that triggered the rule.
 
 
 An example is below of a simple rule using various signal evaluations and out-of-the-box UDFs.
@@ -180,7 +180,7 @@ The `WhenRules()` function allows for creating effects that trigger external ser
 `rules_any` parameter of `WhenRules()`. By default, operators and designers may utilize UDFs with predefined effects such as `DeclareVerdict()`, `LabelAdd()`, or `LabelRemove()` upon
 positive rule evaluation.
 
-Below is an example of the use of a WhenRules() block to verify and email and reject a request.
+Below is an example of the use of a WhenRules() block to verify an email and reject a request.
 
 ```python
 WhenRules(
@@ -299,7 +299,7 @@ WhenRules(
 )
 ```
 
-UDF outputs can also implement the `CustomExtractedFeature` interface - which get persisted in the outputs for the UI. `EffectToCustomExtractedFeatureBase` can also be used when effects need additional processing for use in the UI.
+UDF outputs can also implement the `CustomExtractedFeature` interface - which is persisted in the outputs for the UI. `EffectToCustomExtractedFeatureBase` can also be used when effects need additional processing for use in the UI.
 
 ## Labels
 
@@ -359,7 +359,7 @@ DidAddLabel(entity_type="UserId", label_name="likely_spammer")
 
 ### Nulls
 
-Nulls are the case where a rule or variable in SML does not exist. This can occur for many reasons - either a piece of data is missing or a rule didn't run. Unlike many programming languages, generally rules with null valued variables will not evaluate that rule (and thus, downstream rules will not evaluate either). The exception cases are when nulls are explicitly checked in a rule. For example:
+Nulls are the case where a rule or variable in SML does not exist. This can occur for many reasons - either a piece of data is missing or a rule didn't run. Unlike in many programming languages, a rule whose variables evaluate to null is not evaluated, and downstream rules that depend on it do not run either. The exception cases are when nulls are explicitly checked in a rule. For example:
 
 ```python
 Thing: int = JsonData(path='$.property_that_doesnt_exist')

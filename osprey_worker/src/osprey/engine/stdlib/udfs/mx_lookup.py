@@ -13,7 +13,7 @@ class Arguments(ArgumentsBase):
 
 
 class MXLookup(UDFBase[Arguments, str]):
-    """Performs an asynchronous MX Record Lookup for a Domain."""
+    """Look up the domain's MX record and return the selected mail exchanger's lexicographically smallest A record."""
 
     category = UdfCategories.EMAIL
 
