@@ -392,7 +392,7 @@ services:
     restart: unless-stopped
 
   clickhouse:
-    image: clickhouse/clickhouse-server:24.1
+    image: clickhouse/clickhouse-server:26.8
     hostname: clickhouse
     container_name: clickhouse
     restart: unless-stopped
@@ -418,7 +418,7 @@ services:
       retries: 5
 
   clickhouse-init:
-    image: clickhouse/clickhouse-server:24.1
+    image: clickhouse/clickhouse-server:26.8
     depends_on:
       clickhouse:
         condition: service_healthy
