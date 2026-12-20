@@ -30,9 +30,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKER_PATH = REPO_ROOT / 'scripts' / 'check_proto_codegen.py'
 
-# Editable-install build artifacts (setuptools drops osprey_rpc.egg-info/
-# into src/) and bytecode caches (__pycache__) — gitignored, not part of
-# the source inventory.
 ARTIFACT_PARTS = ('__pycache__',)
 ARTIFACT_SUFFIXES = ('.egg-info',)
 
@@ -66,7 +63,6 @@ def _load_checker():
 
 
 def test_tree_is_fresh() -> None:
-    """The committed tree passes the checker end to end, as pre-commit runs it."""
     result = subprocess.run(
         ['uv', 'run', 'python', 'scripts/check_proto_codegen.py'],
         cwd=REPO_ROOT,
@@ -86,7 +82,6 @@ def _write_files(root: Path, files: dict[str, bytes]) -> None:
 
 
 def test_detects_byte_drift(tmp_path: Path) -> None:
-    """A committed binding that differs from a clean regeneration is reported."""
     checker = _load_checker()
     generated = {'pkg/a_pb2.py': b'original\n', 'pkg/a_pb2_grpc.py': b'stub\n'}
     committed = {'pkg/a_pb2.py': b'hand-edited\n', 'pkg/a_pb2_grpc.py': b'stub\n'}
@@ -103,11 +98,6 @@ def test_detects_byte_drift(tmp_path: Path) -> None:
 
 
 def test_detects_missing_and_unexpected_files(tmp_path: Path) -> None:
-    """Deleted bindings are 'missing'; stale committed bindings are 'unexpected'.
-
-    Hand-maintained files (``__init__.py``, ``py.typed``) stay outside the
-    comparison domain: they are committed but never generated.
-    """
     checker = _load_checker()
     generated = {'pkg/a_pb2.py': b'a\n', 'pkg/b_pb2.py': b'b\n'}
     committed = {
@@ -129,7 +119,6 @@ def test_detects_missing_and_unexpected_files(tmp_path: Path) -> None:
 
 
 def test_proto_inventory() -> None:
-    """``proto/`` and ``osprey_rpc/src`` hold exactly the kept file sets."""
     proto_root = REPO_ROOT / 'proto'
     actual_protos = sorted(p.relative_to(proto_root).as_posix() for p in proto_root.rglob('*.proto'))
     assert actual_protos == sorted(KEPT_PROTOS), f'pruned proto tree regressed: {actual_protos}'

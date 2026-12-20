@@ -30,18 +30,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GEN_SCRIPT = REPO_ROOT / 'gen-protos.sh'
 COMMITTED_SRC = REPO_ROOT / 'osprey_rpc' / 'src'
 
-# Generated bindings always carry the protoc naming convention; hand-maintained
-# files (__init__.py, py.typed) are outside the comparison domain.
 GENERATED_PATTERN = '*_pb2*.py'
 
 
 def collect_generated(root: Path) -> dict[str, bytes]:
-    """Map every file protoc wrote (relative path -> bytes)."""
     return collect_files(root)
 
 
 def collect_committed(root: Path) -> dict[str, bytes]:
-    """Map the committed generated bindings (relative path -> bytes)."""
     return collect_files(root, lambda rel: fnmatch.fnmatch(Path(rel).name, GENERATED_PATTERN))
 
 
@@ -57,11 +53,6 @@ def collect_files(root: Path, predicate: Callable[[str], bool] | None = None) ->
 
 
 def compare_trees(generated: dict[str, bytes], committed: dict[str, bytes]) -> dict[str, list[str]]:
-    """Classify drift between a clean generation and the committed tree.
-
-    Returns ``{"modified": [...], "missing": [...], "unexpected": [...]}``;
-    every list is sorted and empty when the trees agree byte-for-byte.
-    """
     modified = sorted(rel for rel, content in generated.items() if rel in committed and committed[rel] != content)
     missing = sorted(rel for rel in generated if rel not in committed)
     unexpected = sorted(rel for rel in committed if rel not in generated)
@@ -69,7 +60,6 @@ def compare_trees(generated: dict[str, bytes], committed: dict[str, bytes]) -> d
 
 
 def generate_into(out_dir: Path) -> None:
-    """Run gen-protos.sh with OSPREY_PROTO_OUT pointed at out_dir."""
     env = {**os.environ, 'OSPREY_PROTO_OUT': str(out_dir)}
     result = subprocess.run(['bash', str(GEN_SCRIPT)], cwd=REPO_ROOT, env=env)
     if result.returncode != 0:

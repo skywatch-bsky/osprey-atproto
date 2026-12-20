@@ -22,7 +22,6 @@ EXPECTED_TYPES_PROTOBUF = '6.32.1.20260221'
 
 
 def test_pyproject_pins_types_protobuf() -> None:
-    """The common group pins types-protobuf on the 6.x stub line."""
     with (REPO_ROOT / 'pyproject.toml').open('rb') as fh:
         pyproject = tomllib.load(fh)
     common_group = pyproject['dependency-groups']['common']
@@ -31,7 +30,6 @@ def test_pyproject_pins_types_protobuf() -> None:
 
 
 def test_lock_resolves_types_protobuf_to_the_pin() -> None:
-    """uv.lock resolves types-protobuf to the exact pinned version."""
     with (REPO_ROOT / 'uv.lock').open('rb') as fh:
         lock = tomllib.load(fh)
     packages = [p for p in lock['package'] if p['name'] == 'types-protobuf']

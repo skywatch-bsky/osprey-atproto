@@ -12,8 +12,6 @@ shopt -s globstar 2>/dev/null || true
 cd "$(dirname "$0")"
 
 glob=(./proto/osprey/**/*.proto)
-# Regeneration target directory; the freshness guard overrides it to compare
-# a clean generation against the committed tree. Default behavior is unchanged.
 out_dir="${OSPREY_PROTO_OUT:-osprey_rpc/src}"
 # Generate protobuf files
 uv run -m grpc_tools.protoc --proto_path=proto --python_out="$out_dir" --grpc_python_out="$out_dir" "${glob[@]}"

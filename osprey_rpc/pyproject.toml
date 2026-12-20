@@ -6,9 +6,6 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = ["protobuf>=6.31.1,<7", "grpcio>=1.75.1,<2"]
 
-# Explicit backend: src/osprey/ is a PEP 420 namespace (osprey_worker and
-# skywatch_plugins contribute sibling subtrees), so deterministic package
-# discovery beats auto-discovery guessing.
 [build-system]
 requires = ["setuptools>=80"]
 build-backend = "setuptools.build_meta"

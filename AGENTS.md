@@ -16,7 +16,7 @@ Last verified: 2026-12-20
 
 ## Commands
 - `uv run pytest` - Run all workspace member suites, including the asyncio worker runtime
-- `uv run pytest tests/test_compose_secrets.py tests/test_example_rules.py` - Run the public-release contract tests (root `tests/` is outside testpaths by design; explicit path required)
+- `uv run pytest tests/test_compose_secrets.py tests/test_example_rules.py tests/test_proto_codegen_fresh.py tests/test_osprey_rpc_package.py tests/test_dependency_pins.py` - Run the public-release contract tests — the same five files the Release Contract workflow runs (root `tests/` is outside testpaths by design; explicit path required)
 - `docker compose up` - Start the full stack after provisioning `.env` from `.env.example` and initializing the public `sidecars` submodule as described in `README.md`; use the isolated smoke script instead when verifying from a worktree beside the live deployment
 - `docker compose --profile test_data up kafka-test-data-producer -d` - Generate test data
 - `./scripts/smoke_public_boot.sh` - Boot the public default stack in full Docker isolation and assert the example-rules fixture outcomes (AC.5)
@@ -31,7 +31,7 @@ Last verified: 2026-12-20
 - `sidecars/` - statistical sidecars (git submodule → `skywatch-bsky/osprey-sidecars`), each a standalone project (not uv workspace members): `signup_anomaly/`, `url_overdispersion/`, `account_entropy/`, `url_cosharing/`, `quote_overdispersion/`, `quote_cosharing/`
 - `example_data/` - Test data generation scripts (`atproto_fixtures.py` emits the ATProto-shaped fixture set for the example ruleset)
 - `clickhouse-init/` - ClickHouse schema for the worker's `osprey_execution_results` table; sidecar schema lives in the sidecars repo at `clickhouse-init/` (`skywatch-bsky/osprey-sidecars`, opt-in install)
-- `tests/` - public-release contract tests (compose secrets, example rules); outside pytest testpaths on purpose — the in-container suite has no Docker socket or `.git`
+- `tests/` - public-release contract tests (compose secrets, example rules, protobuf codegen freshness + inventory, osprey-rpc packaging, dependency pin alignment); outside pytest testpaths on purpose — the in-container suite has no Docker socket or `.git`
 
 ## Public/private configuration boundary
 - `.env` (gitignored, real values) is what `docker compose` reads; `.env.example` is the tracked template. The compose files carry NO literal credentials — every `${VAR}` they reference must have a key in `.env.example` (enforced by `tests/test_compose_secrets.py`).
@@ -61,4 +61,4 @@ Standalone Python projects (`sidecars/signup_anomaly/`, `sidecars/url_overdisper
 - Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` lists the topics
 - Statistical sidecars live in the `sidecars/` git submodule and follow the Functional Core / Imperative Shell pattern documented in each sidecar's CLAUDE.md there
 - See `example_rules/README.md` for the public ruleset layout and capability examples. Production rules work happens in the separate private rules repository (`skywatch-bsky/osprey-ruleset`).
-- Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exception: `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, so it carries no PEP 723 block and runs with `uv run python scripts/smoke_clickhouse_async_sink.py` in the workspace environment. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`
+- Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exceptions (workspace-run, no PEP 723 block, `uv run python scripts/<script>.py`): `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, and `scripts/check_proto_codegen.py` must generate its comparison bytes with the workspace-pinned `grpcio-tools` via `gen-protos.sh`. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`

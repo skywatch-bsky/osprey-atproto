@@ -44,7 +44,6 @@ EXPECTED_REQUIRES = (
 
 
 def _build(output_dir: Path, *flags: str) -> Path:
-    """Build the package member like the release workflow does, return the artifact."""
     result = subprocess.run(
         ['uv', 'build', *flags, '--out-dir', str(output_dir)],
         cwd=PACKAGE_DIR,
@@ -58,22 +57,17 @@ def _build(output_dir: Path, *flags: str) -> Path:
 
 
 def test_sdist_builds(tmp_path: Path) -> None:
-    """Release-workflow parity: `uv build --sdist` produces an sdist."""
     artifact = _build(tmp_path, '--sdist')
     assert artifact.name.endswith('.tar.gz'), f'expected an sdist, got {artifact.name}'
 
 
 def test_wheel_installs_and_imports(tmp_path: Path) -> None:
-    """The wheel installed alone into a clean venv imports every kept module."""
     wheel = _build(tmp_path, '--wheel')
 
     with zipfile.ZipFile(wheel) as zf:
         names = zf.namelist()
         metadata_name = next(n for n in names if n.endswith('.dist-info/METADATA'))
         metadata = zf.read(metadata_name).decode()
-        # setuptools normalizes Requires-Dist specifier order (e.g.
-        # 'protobuf>=6.31.1,<7' is stored as 'protobuf<7,>=6.31.1'), so
-        # compare parsed requirements, not raw strings.
         requires = {
             Requirement(line.split(':', 1)[1].strip())
             for line in metadata.splitlines()
