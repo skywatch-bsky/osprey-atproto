@@ -388,7 +388,7 @@ Same as URL overdispersion. Additionally, if population fallback dominates:
 
 Validates bot-like flag rates and entropy signal distributions.
 
-> **Version note (unreconciled).** This playbook describes the bot-like decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds (`ACCOUNT_ENTROPY_HOURLY_NORM_THRESHOLD` 0.85, `ACCOUNT_ENTROPY_INTERVAL_NORM_THRESHOLD` 0.53, `ACCOUNT_ENTROPY_CV_THRESHOLD` 0.5). `docs/statistical-sidecars.md` describes a two-signal decision (`hourly_flag AND interval_flag`) with raw-bit thresholds (3.9 and 1.5 bits), and the tracked `docker-compose.yaml` pins those raw-bit env vars (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The deployed schema (`clickhouse-init/04-account-entropy.sql`) carries both raw and normalized entropy columns plus `cv_flag`, which matches the signal set described here but does not confirm the conjunction logic — the sidecar implementation is a git submodule and was not consulted. Verify against your deployment before relying on either account.
+> **Version note (unreconciled).** This playbook describes the bot-like decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds (`ACCOUNT_ENTROPY_HOURLY_NORM_THRESHOLD` 0.85, `ACCOUNT_ENTROPY_INTERVAL_NORM_THRESHOLD` 0.53, `ACCOUNT_ENTROPY_CV_THRESHOLD` 0.5). `docs/statistical-sidecars.md` describes a two-signal decision (`hourly_flag AND interval_flag`) with raw-bit thresholds (3.9 and 1.5 bits), and the tracked `docker-compose.yaml` pins those raw-bit env vars (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The deployed schema (`sidecars/clickhouse-init/04-account-entropy.sql` in `skywatch-bsky/osprey-sidecars`) carries both raw and normalized entropy columns plus `cv_flag`, which matches the signal set described here but does not confirm the conjunction logic — the sidecar implementation is a git submodule and was not consulted. Verify against your deployment before relying on either account.
 
 #### Query 1: Bot-like flag rate over time
 
@@ -779,6 +779,6 @@ Quote co-sharing has no detector-specific escalation steps in this playbook. Use
 ## References
 
 - Phase 1–6 implementation: `sidecars/` (git submodule `skywatch-bsky/osprey-sidecars`)
-- Schema definitions: `clickhouse-init/`
+- Schema definitions: `sidecars/clickhouse-init/` (sidecars repo)
 - Design documentation: `docs/statistical-sidecars.md`
 - Paper-derived comparison band quoted in the URL co-sharing section (Cinus et al.: 0.4–1.5% of full populations of 6k–178k accounts, core sizes 25–764): the full bibliographic citation is not recorded in this repository. The figures are inline context only.

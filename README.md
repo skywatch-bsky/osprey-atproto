@@ -85,9 +85,9 @@ The root [pyproject.toml](pyproject.toml) defines three uv workspace members: `o
 Compose starts the worker and these supporting services:
 
 - Kafka, PostgreSQL (`postgresosprey`), ClickHouse, and Redis.
-- `clickhouse-init`, which applies SQL migrations from [clickhouse-init/](clickhouse-init/) in filename order.
+- `clickhouse-init`, which applies the execution-result schema from [clickhouse-init/](clickhouse-init/).
 - `snowflake-id-worker`, `at-kafka` for the public firehose, and `label-consumer`.
-- Six statistical services from `sidecars/`.
+- Six statistical services from `sidecars/` (their schema applies from `sidecars/clickhouse-init/` in the submodule; opt-in install).
 
 Compose supplies these services for development. You do not need separate local installations. The stack does not include MinIO or another S3-compatible storage service.
 
@@ -179,8 +179,8 @@ The producer uses [example_data/](example_data/). The separate [atproto_fixtures
 | [osprey_worker/](osprey_worker/) | Async worker runtime, rules engine, compiler, and shared worker libraries. |
 | [skywatch_plugins/](skywatch_plugins/) | AT Protocol functions, services, and output sinks. |
 | [example_rules/](example_rules/) | Default public ruleset with fictional patterns and capability examples. |
-| `sidecars/` | Six statistical services in a public submodule, outside the uv workspace. |
-| [clickhouse-init/](clickhouse-init/) | Execution-result and statistical-analysis schemas. |
+| `sidecars/` | Six statistical services in a public submodule, outside the uv workspace; their ClickHouse schema lives in `sidecars/clickhouse-init/`. |
+| [clickhouse-init/](clickhouse-init/) | Execution-result schema for the worker. |
 | [example_data/](example_data/) | Sample events, data producers, and deterministic AT Protocol fixtures. |
 | [scripts/](scripts/) | Calibration and verification scripts. |
 | [models/README.md](models/README.md) | Local checkpoint provenance and preparation. |
