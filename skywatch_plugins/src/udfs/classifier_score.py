@@ -192,7 +192,7 @@ class ClassifierScoreArguments(ArgumentsBase):
     """The text to score"""
 
     score_kind: Optional[str] = None
-    """Which score to return; unset returns the classifier's primary kind"""
+    """Which score to return; unset (None) returns the classifier's primary kind. Any other value — including an empty string — must name a configured kind, or the invocation fails open (returns None)"""
 
     when_all: List[bool]
     """The classifier is only called when all values in this list are True"""
@@ -205,8 +205,10 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
 
     Returns the requested kind's score in 0.0-1.0, or ``None`` (fail-open)
     on any skip, misconfiguration, load failure, overload, timeout, breaker
-    trip, or inference error. The classifier's primary kind is used unless
-    ``score_kind`` names another configured kind.
+    trip, or inference error. The classifier's primary kind is used only
+    for an unset ``score_kind`` (``None``); an explicit value — including
+    an empty string — must name a configured kind, and an unknown one skips
+    as an invalid kind without inference.
     """
 
     timeout = _CLASS_TIMEOUT
@@ -305,8 +307,11 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
         # Guard 4 (unknown kind) is enforced by the backend against its
         # configured/loaded kinds — including the local family whose kinds
         # derive from the checkpoint at load — and flows back as a
-        # skipped_invalid_kind result below.
-        kind = arguments.score_kind or primary_kind(spec)
+        # skipped_invalid_kind result below. Only an unset score_kind (None)
+        # resolves to the primary kind: an explicit value — including an
+        # empty string — is handed to the backend verbatim, so an unknown
+        # one (e.g. '') skips as an invalid kind without any inference.
+        kind = primary_kind(spec) if arguments.score_kind is None else arguments.score_kind
         backend = get_backend(classifier_id)
         if backend is None:
             # Known spec but construction failed (marked inert by the

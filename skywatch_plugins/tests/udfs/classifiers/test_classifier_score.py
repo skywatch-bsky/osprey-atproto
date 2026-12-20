@@ -304,13 +304,113 @@ async def test_explicit_kind_dispatch(tmp_path, monkeypatch):
     assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 0
 
 
-async def test_empty_score_kind_string_falls_back_to_primary(tmp_path, monkeypatch):
+async def test_explicit_empty_score_kind_passes_through_and_skips_invalid_kind(tmp_path, monkeypatch):
+    """Regression: ONLY an unset (``None``) ``score_kind`` resolves to the
+    primary kind. An explicit empty string names no kind — the UDF hands it
+    to the backend verbatim, whose invalid-kind guard then skips the
+    invocation without any score or classified inference attempt."""
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'http-c1': dict(HTTP_SPEC)}})
-    backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('score', 0.1, None)))
+    backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
+    result = await _make_udf('http-c1', score_kind='').async_execute(
+        None, _make_args('http-c1', score_kind='')
+    )
 
-    assert backend.calls == [('some post text', 'asking')]
+    assert result is None
+    # The empty string reached the backend verbatim — never substituted with
+    # the primary 'asking' (that substitution is what dispatched an
+    # inference under the old ``or`` fallback).
+    assert backend.calls == [('some post text', '')]
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
+        == 1
+    )
+    # No score was returned or published under any kind label...
+    assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
+    assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': ''}) == 0
+    # ...and the skip is evaluations-only: no inference attempt classified.
+    assert (
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'},
+        )
+        == 0
+    )
+
+
+async def test_empty_score_kind_real_http_backend_skips_without_any_request(tmp_path, monkeypatch):
+    """End-to-end through the REAL ``http`` backend (real registry parsing,
+    real factory — no fake): the declared endpoint is deliberately
+    unroutable, so a dispatched request could only ever classify as a
+    transport failure. The backend's invalid-kind guard fires first,
+    proving '' never became a request: no inference, no latency, no score."""
+    _write_classifiers_yaml(
+        tmp_path,
+        monkeypatch,
+        {
+            'classifiers': {
+                'http-c1': {
+                    'backend': 'http',
+                    'url': 'http://127.0.0.1:1/score',
+                    'primary': 'asking',
+                    'kinds': {'asking': 'asking_pii', 'giving': 'giving_pii'},
+                }
+            }
+        },
+    )
+
+    result = await _make_udf('http-c1', score_kind='').async_execute(
+        None, _make_args('http-c1', score_kind='')
+    )
+
+    assert result is None
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
+        == 1
+    )
+    # The transport classifications a real dispatch would have produced on
+    # this unroutable endpoint are absent...
+    for outcome in ('connection_error', 'connect_timeout', 'read_timeout'):
+        assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': outcome}) == 0
+    # ...along with any request latency, score, or classified inference.
+    assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 0
+    assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
+    assert (
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'http-c1', 'outcome': 'connection_error'},
+        )
+        == 0
+    )
+
+
+async def test_explicit_empty_score_kind_on_local_classifier_passes_through_and_skips_invalid_kind(
+    tmp_path, monkeypatch
+):
+    """The same None-only default against a declared local classifier: an
+    explicit '' must reach the backend verbatim — never the spec's
+    primary_label — so the loaded-model kind check skips without scoring."""
+    _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'local-c1': dict(LOCAL_SEQ_SPEC)}})
+    backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
+
+    result = await _make_udf('local-c1', score_kind='').async_execute(
+        None, _make_args('local-c1', score_kind='')
+    )
+
+    assert result is None
+    assert backend.calls == [('some post text', '')]
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'local-c1', 'outcome': 'skipped_invalid_kind'})
+        == 1
+    )
+    assert _sample('osprey_classifier_score_count', {'classifier': 'local-c1', 'kind': 'hate'}) == 0
+    assert (
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'local-c1', 'outcome': 'skipped_invalid_kind'},
+        )
+        == 0
+    )
 
 
 async def test_two_kinds_populate_distinct_series(tmp_path, monkeypatch):
