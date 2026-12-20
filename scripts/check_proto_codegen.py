@@ -68,9 +68,8 @@ def compare_trees(generated: dict[str, bytes], committed: dict[str, bytes]) -> d
     return {'modified': modified, 'missing': missing, 'unexpected': unexpected}
 
 
-def generate_to_temp() -> Path:
-    """Run gen-protos.sh into a fresh temp directory and return it."""
-    out_dir = Path(tempfile.mkdtemp(prefix='osprey-proto-check-'))
+def generate_into(out_dir: Path) -> None:
+    """Run gen-protos.sh with OSPREY_PROTO_OUT pointed at out_dir."""
     env = {**os.environ, 'OSPREY_PROTO_OUT': str(out_dir)}
     result = subprocess.run(['bash', str(GEN_SCRIPT)], cwd=REPO_ROOT, env=env)
     if result.returncode != 0:
@@ -80,13 +79,14 @@ def generate_to_temp() -> Path:
             file=sys.stderr,
         )
         sys.exit(result.returncode)
-    return out_dir
 
 
 def main() -> None:
-    out_dir = generate_to_temp()
-    generated = collect_generated(out_dir)
-    drift = compare_trees(generated, collect_committed(COMMITTED_SRC))
+    with tempfile.TemporaryDirectory(prefix='osprey-proto-check-') as raw_dir:
+        out_dir = Path(raw_dir)
+        generate_into(out_dir)
+        generated = collect_generated(out_dir)
+        drift = compare_trees(generated, collect_committed(COMMITTED_SRC))
 
     if not any(drift.values()):
         print(f'proto codegen is fresh: {len(generated)} generated file(s) match osprey_rpc/src byte-for-byte.')
