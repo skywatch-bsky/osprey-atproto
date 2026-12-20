@@ -1,3 +1,0 @@
-[submodule "sidecars"]
-	path = sidecars
-	url = https://github.com/skywatch-bsky/osprey-sidecars.git
