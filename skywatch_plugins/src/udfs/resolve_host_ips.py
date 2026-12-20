@@ -3,8 +3,8 @@
 ``ResolveHostIps`` turns a bare hostname (e.g. ``$.eventMetadata.pdsHost``, like
 ``shimeji.us-east.host.bsky.network``) into the sorted, deduplicated list of its
 A + AAAA addresses so SML rules can gate on infrastructure: exact IPs, CIDR
-prefixes, or shared-VPS ranges (e.g. the ``aidgaza.site`` wildcard zone in
-``skywatch_rules/models/monitored_pds.sml``).
+prefixes, or shared-VPS ranges (rules encode them in YAML/regex lists —
+see the SML usage below).
 
 Resolution layers, checked in order:
 

@@ -1536,9 +1536,10 @@ class TestHeartbeat:
 # Rules-integration guide: engine-validated examples (AC.7)
 # ---------------------------------------------------------------------------
 
-# The minimal fixture tree mirrors the skywatch_rules shape: main.sml →
-# rules/index.sml → rule file + models/ stubs + config/. Nothing in
-# skywatch_rules/ is written; the submodule is shape reference only.
+# The minimal fixture tree mirrors the ruleset shape of `example_rules/`
+# (the tracked public exemplar): main.sml → rules/index.sml → rule file +
+# models/ stubs + config/. Nothing in example_rules/ is written; the
+# exemplar is shape reference only.
 _FIXTURE_MAIN_SML = "Import(rules=['models/base.sml'])\n\nRequire(rule='rules/index.sml')\n"
 
 _FIXTURE_RULES_INDEX_SML = """Import(
@@ -1691,7 +1692,7 @@ class TestGuideExamplesCompile:
 
     def test_guide_sml_blocks_compile_against_the_real_engine(self, tmp_path):
         """The guide's ```sml blocks are extracted from the doc (single
-        source of truth), materialized into a minimal skywatch_rules-shaped
+        source of truth), materialized into a minimal example_rules-shaped
         fixture, and validated by the real engine: the production
         ``validate_and_push`` bootstraps the real async plugin UDF registry,
         so argument names/types, Optional[str]/ResolveOptional usage, and

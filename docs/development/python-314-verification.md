@@ -36,11 +36,11 @@ export POSTGRES_HOSTS='{"osprey_db":"postgresql://osprey:${POSTGRES_PASSWORD}@12
 uv run pytest -q
 ```
 
-The production rules submodule was initialized read-only because the startup audit compiles its rules.
-This corrects the original dispatch's no-initialization instruction. No submodule contents or pointers changed.
+The fork still carried the private production-rules submodule at verification time (removed in #8).
+It was initialized read-only because the startup audit compiles its rules.
+This corrected the original dispatch's no-initialization instruction. No submodule contents or pointers changed.
 
 - `sidecars`: `8e22ab0d2118d5bcdb85f0c2e00f53cb47267c19`, uninitialized.
-- `skywatch_rules`: `1454cef0d54fed39f1c808aa51965cc1b4cec35a`, initialized.
 
 ## Dependency changes
 

@@ -29,7 +29,7 @@ You need Git, Docker with the Compose plugin, and an internet connection. You do
    git submodule update --init sidecars
    ```
 
-   This submodule supplies six statistical services. The separate `skywatch_rules/` submodule is private. Do not initialize it for public setup.
+   This submodule supplies six statistical services. Custom rulesets live outside this repository; see [Substituting your own ruleset](#substituting-your-own-ruleset).
 
 5. Copy the environment template:
 
@@ -179,14 +179,12 @@ The producer uses [example_data/](example_data/). The separate [atproto_fixtures
 | [osprey_worker/](osprey_worker/) | Async worker runtime, rules engine, compiler, and shared worker libraries. |
 | [skywatch_plugins/](skywatch_plugins/) | AT Protocol functions, services, and output sinks. |
 | [example_rules/](example_rules/) | Default public ruleset with fictional patterns and capability examples. |
-| `skywatch_rules/` | Private ruleset submodule. Public clones leave it empty. |
 | `sidecars/` | Six statistical services in a public submodule, outside the uv workspace. |
 | [clickhouse-init/](clickhouse-init/) | Execution-result and statistical-analysis schemas. |
 | [example_data/](example_data/) | Sample events, data producers, and deterministic AT Protocol fixtures. |
 | [scripts/](scripts/) | Calibration and verification scripts. |
 | [models/README.md](models/README.md) | Local checkpoint provenance and preparation. |
 | [proto/](proto/) and [osprey_rpc/](osprey_rpc/) | Protobuf definitions and generated Python RPC modules. |
-| [osprey_coordinator/](osprey_coordinator/) | Separate Rust coordinator. The default stack does not start it. |
 
 ## Substituting your own ruleset
 
@@ -216,7 +214,7 @@ Before deployment, prepare `.env` and `docker-compose.override.yaml` for the ope
 To update that deployment from its repository root, run:
 
 ```sh
-git pull && git submodule update --init skywatch_rules sidecars && docker compose up -d --build
+git pull && git submodule update --init sidecars && docker compose up -d --build
 ```
 
 For configuration checks without starting services, run:

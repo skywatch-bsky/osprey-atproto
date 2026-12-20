@@ -1,6 +1,6 @@
 # Osprey Engine and Worker Runtime
 
-Last verified: 2026-12-01
+Last verified: 2026-12-19
 
 ## Purpose and layout
 This member contains the rules engine, shared worker infrastructure, and the sole deployed worker runtime.
@@ -10,7 +10,7 @@ This member contains the rules engine, shared worker infrastructure, and the sol
 - `src/osprey/worker/` contains shared compatibility and infrastructure code: configuration, storage, instrumentation, data types, sink interfaces, and acknowledgement contracts imported by `osprey.async_worker`. It is not an alternate production execution implementation.
 - Preserve the `osprey.engine`, `osprey.worker`, and `osprey.async_worker` import paths. SkyWatch plugins and the async runtime depend on these interfaces.
 - `osprey-cli` publishes rules; it does not run the deployed worker.
-- Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and the operator override selects `./skywatch_rules/`.
+- Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and an operator override selects a different ruleset through `OSPREY_RULES_PATH`.
 - Kafka consumption uses a thread bridge for the blocking kafka-python consumer.
 - Keep fork-specific plugin behavior in `skywatch_plugins/` where the extension hooks permit it.
 - Do not add new execution behavior to the legacy non-async worker path. Change `osprey.worker` only when the async runtime directly consumes the shared contract.
@@ -19,5 +19,5 @@ This member contains the rules engine, shared worker infrastructure, and the sol
 The engine and async runtime form one workspace member. Upstream changes use ordinary cherry-picks without a separate vendoring boundary.
 
 ## Verification
-From the repository root, `OSPREY_RULES_PATH=example_rules uv run pytest osprey_worker -q` tests this member, including the production-startup import audit, without the private rules submodule. The audit resolves relative rules paths against the workspace root; an explicitly configured path must contain a nonempty `main.sml` or the audit fails. Without `OSPREY_RULES_PATH`, the audit defaults to `skywatch_rules/` and skips when its entry point is absent.
+From the repository root, `uv run pytest osprey_worker -q` tests this member, including the production-startup import audit against `example_rules/` by default. The audit resolves relative rules paths against the workspace root; an explicitly configured `OSPREY_RULES_PATH` must contain a nonempty `main.sml` or the audit fails. Database-backed tests require a disposable PostgreSQL instance configured through `POSTGRES_HOSTS`.
 Run worker properties with `HYPOTHESIS_PROFILE=routine uv run pytest osprey_worker/tests/property -m property -q` or substitute `discovery` for a 500-example search.

@@ -7,7 +7,8 @@ The `osprey-worker` compose service runs the asyncio runtime in
 ## What runs now
 
 - `entrypoint.sh osprey-worker` execs `osprey-async-cli run` with the
-  skywatch ruleset, `--with-plugins`, and Kafka input.
+  configured ruleset (`OSPREY_RULES_PATH`, default `./example_rules/`),
+  `--with-plugins`, and Kafka input.
 - `--with-plugins` loads only the `osprey_async_plugin` entry-point group.
   Skywatch's glue lives in `skywatch_plugins/src/async_register.py`: it
   registers the same UDFs as the sync plugin, wraps the three sync output
@@ -31,7 +32,7 @@ The `osprey-worker` compose service runs the asyncio runtime in
 | `OSPREY_KAFKA_GROUP_ID` (required) | `--kafka-group-id` | consumer group / offsets |
 | `OSPREY_KAFKA_OFFSET_RESET` (unset ⇒ `latest`) | `--kafka-offset-reset` | first poll position for a new group |
 | `OSPREY_ASYNC_MAX_CONCURRENT` (unset ⇒ 12) | `--max-concurrent` | async UDF semaphore |
-| `./skywatch_rules/` | `--rules-path` | `StaticSourcesProvider` |
+| `OSPREY_RULES_PATH` (unset ⇒ `./example_rules/`) | `--rules-path` | `StaticSourcesProvider` |
 
 All other `OSPREY_*` envs (ClickHouse, Redis, Postgres, Bluesky/Ozone,
 Shield, spam-local models, snowflake, metrics) are read by the shared

@@ -22,14 +22,11 @@ services:
       replicas: 12
 
     # Point the worker at your own ruleset instead of ./example_rules.
-    # The volume mounts your ruleset where OSPREY_RULES_PATH expects it.
-    # skywatch_rules (this repo's private submodule) works as-is; for your
-    # own ruleset, mount it at any container path and set OSPREY_RULES_PATH
-    # to that path.
-    volumes:
-      - ./skywatch_rules:/osprey/skywatch_rules
+    # Uncomment and replace the host path with your own ruleset directory.
+    # volumes:
+    #   - ./my_rules:/osprey/my_rules:ro
     environment:
-      - OSPREY_RULES_PATH=./skywatch_rules/
+      # - OSPREY_RULES_PATH=./my_rules/
 
       # Local spam title scorer (SkywatchSpamTitleScore UDF, standard_site
       # title rule). Checkpoints are gitignored under ./models (see

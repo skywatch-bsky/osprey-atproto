@@ -135,4 +135,4 @@ uv add --script path/to/script.py package-name
 
 **Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and a bash script. `example_data/` holds bash scripts and a JSON template. The convention governs future standalone single-file scripts.
 
-**Out of scope**: Git submodules (`sidecars/`, `skywatch_rules/`). Each sidecar is a multi-file project with its own `pyproject.toml`. See `docs/statistical-sidecars.md`.
+**Out of scope**: Git submodules (`sidecars/`). Each sidecar is a multi-file project with its own `pyproject.toml`. See `docs/statistical-sidecars.md`.
