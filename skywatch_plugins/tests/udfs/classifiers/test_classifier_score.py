@@ -837,3 +837,93 @@ def _declared_example_classifier_ids(classifiers_yaml) -> set[str]:
     document = yaml.safe_load(classifiers_yaml.read_text(encoding='utf-8'))
     classifiers = document.get('classifiers') if isinstance(document, dict) else None
     return set(classifiers) if isinstance(classifiers, dict) else set()
+
+
+# ---------------------------------------------------------------------------
+# Engine config admission: malformed entries stay parser-judged, not engine-judged
+# ---------------------------------------------------------------------------
+
+
+def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(tmp_path, monkeypatch, caplog):
+    """Production-shaped engine validation of a ``config/classifiers.yaml``
+    that mixes a healthy entry with malformed ones (null, scalar, list).
+
+    The two-tier policy, both tiers under real production surfaces:
+
+    - Engine tier: ``ClassifiersSourcesConfig`` (registered for the
+      ``classifiers`` subkey by ``register_async_plugins``) admits ANY
+      classifier-id → entry mapping — its values are ``Any`` — so the whole
+      ruleset, including the classifier config with its malformed entries,
+      passes ``validate_sources``. A stricter engine-side shape would fail
+      the whole config (worker boot and ``push-rules``) over entries the
+      classifier framework is designed to fail open.
+    - Parser tier: pointing the classifier registry at the same rules tree
+      loads the healthy entry as a real spec and leaves every malformed
+      entry inert with a one-time ERROR log — the worker never crashes on
+      classifier config.
+    """
+    import re
+
+    import register_async_plugins
+    from osprey.engine.ast.sources import Sources
+    from osprey.engine.ast_validator import validate_sources
+    from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
+    from osprey.engine.udf.registry import UDFRegistry
+    from osprey.worker._stdlibplugin.udf_register import register_udfs as register_stdlib_udfs
+    from osprey.worker._stdlibplugin.validator_regsiter import register_ast_validators
+    from osprey.worker.lib.sources_config import get_config_registry
+
+    _write_classifiers_yaml(
+        tmp_path,
+        monkeypatch,
+        {
+            'classifiers': {
+                # Healthy production-shaped http entry (inert by empty url).
+                'engine-probe': dict(HTTP_SPEC),
+                # Malformed shapes the parser — not the engine — must judge.
+                'engine-null-entry': None,
+                'engine-scalar-entry': 'not-a-mapping',
+                'engine-list-entry': ['not', 'a', 'mapping'],
+            }
+        },
+    )
+    (tmp_path / 'main.sml').write_text(
+        '\n'.join(
+            [
+                '# ClassifierScore engine probe (stand-alone, inert by construction).',
+                "ProbeScore: Optional[float] = ClassifierScore(",
+                "  classifier_id='engine-probe',",
+                "  text='example post text',",
+                "  when_all=[True],",
+                ')',
+                '',
+            ]
+        ),
+        encoding='utf-8',
+    )
+
+    # Production-shaped surfaces (see the sibling probe test): stdlib
+    # validators plus the config validator from the worker registry, whose
+    # `classifiers` subkey this plugin module registered at import, and the
+    # merged stdlib+plugin UDF registry. Sources.from_path loads the tmp
+    # rules tree the same way worker boot does: main.sml + config/*.yaml.
+    sources = Sources.from_path(tmp_path)
+    validator_registry = ValidatorRegistry.from_validator_classes(
+        {*register_ast_validators(), get_config_registry().get_validator()}
+    )
+    udf_registry = UDFRegistry.with_udfs(*register_stdlib_udfs(), *register_async_plugins.register_udfs())
+
+    validated = validate_sources(sources, udf_registry=udf_registry, validator_registry=validator_registry)
+    assert validated is not None
+
+    with caplog.at_level(logging.ERROR, logger='udfs.classifiers.registry'):
+        specs = registry.all_specs()
+    assert set(specs) == {'engine-probe'}
+    assert isinstance(specs['engine-probe'], HttpClassifierSpec)
+
+    rejected_ids = set()
+    for record in caplog.records:
+        match = re.search(r"classifiers\.yaml entry '([^']+)' rejected and left inert", record.getMessage())
+        if match:
+            rejected_ids.add(match.group(1))
+    assert rejected_ids == {'engine-null-entry', 'engine-scalar-entry', 'engine-list-entry'}

@@ -18,6 +18,7 @@ No network: aiohttp sessions are mock objects routed by exact URL at the
 import asyncio
 import dataclasses
 import inspect
+import json
 import logging
 import math
 import types
@@ -1701,3 +1702,568 @@ class TestOutcomeContract:
         assert result.outcome == 'score'
         assert 0.0 <= result.score <= 1.0
         assert isinstance(result.duration, float)
+
+
+# ---------------------------------------------------------------------------
+# Per-key async label-token coordination (cold concurrent + cancellation)
+# ---------------------------------------------------------------------------
+
+
+async def _yielding_tokenize(url, json=None, **kwargs):
+    """Tokenize handler that yields to the event loop several times before
+    answering, so concurrent resolvers genuinely interleave on the loop."""
+    for _ in range(3):
+        await asyncio.sleep(0)
+    return _tokenize_handler()(url, json=json, **kwargs)
+
+
+class TestLabelTokenConcurrency:
+    async def test_cold_concurrent_yielding_requests_resolve_once(self):
+        """Cold cache + concurrent cold evaluations whose tokenize POSTs
+        yield to the loop: the per-endpoint+model async coordination resolves
+        the pair exactly once (2 tokenize POSTs total), every caller scores,
+        and the loop is never blocked. The pre-fix threading.Lock was held
+        ACROSS the awaited POSTs — the second contender's synchronous
+        acquire blocked the event-loop thread itself while the holder waited
+        on network I/O that could then never run (worker-wide deadlock)."""
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, _yielding_tokenize),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        tokens = llm_mod._LabelTokens()
+        backends = [_make_backend(session=session, label_tokens=tokens) for _ in range(8)]
+        results = await asyncio.wait_for(
+            asyncio.gather(*(b.evaluate(f'cold post {i}') for i, b in enumerate(backends))),
+            timeout=5.0,
+        )
+        assert all(r.score is not None for r in results)
+        assert len(_tokenize_calls(session)) == 2  # 'yes' + 'no', resolved once
+        assert len(_inference_calls(session)) == 8
+
+    async def test_distinct_endpoint_models_resolve_in_parallel(self):
+        """Coordination is PER (tokenize_url, model) key: two endpoint+model
+        pairs resolve simultaneously. Each key's first tokenize POST waits
+        at a shared barrier for the other key's first POST to be in flight —
+        cross-key serialization could never satisfy the barrier (deadlock →
+        wait_for timeout)."""
+        barrier = asyncio.Barrier(2)
+
+        async def tokenize_route(url, json=None, **kwargs):
+            payload = json or {}
+            model = payload.get('model')
+            prompt = payload.get('prompt')
+            if prompt == 'yes':
+                # Both keys' first POST must be in flight at the same time.
+                await barrier.wait()
+            await asyncio.sleep(0)
+            ids = {'model-a': {'yes': [YES_ID], 'no': [NO_ID]}, 'model-b': {'yes': [13060], 'no': [2651]}}
+            return _resp(200, {'tokens': list(ids[model][prompt])})
+
+        def completion_route(url, json=None, **kwargs):
+            if json['model'] == 'model-a':
+                return _exact_success_resp()
+            b_completion = _completion([_lp_entry('token_id:13060', -0.1), _lp_entry('token_id:2651', -5.0)])
+            return _resp(200, b_completion)
+
+        session = _routed_session([(TOKENIZE_URL, tokenize_route), (ENDPOINT, completion_route)])
+        tokens = llm_mod._LabelTokens()
+        backend_a = _make_backend(_spec(model='model-a'), session=session, label_tokens=tokens)
+        backend_b = _make_backend(_spec(model='model-b'), session=session, label_tokens=tokens)
+        result_a, result_b = await asyncio.wait_for(
+            asyncio.gather(backend_a.evaluate(DOCUMENT), backend_b.evaluate('other document')),
+            timeout=5.0,
+        )
+        assert result_a.score is not None
+        assert result_b.score is not None
+        # Each key resolved its own pair independently.
+        assert len(_tokenize_calls(session)) == 4
+
+    async def test_cancelled_waiter_leaves_the_key_lock_usable(self):
+        """A caller cancelled while QUEUED behind the holder must not wedge
+        the per-key lock: the holder completes and commits the pair, later
+        callers are served from the cache."""
+        gate = asyncio.Event()
+        prompts = []
+
+        async def gated_tokenize(url, json=None, **kwargs):
+            prompt = (json or {}).get('prompt')
+            prompts.append(prompt)
+            if len(prompts) == 1:  # the holder's 'yes' POST
+                await gate.wait()
+            await asyncio.sleep(0)
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session([(TOKENIZE_URL, gated_tokenize), (ENDPOINT, _exact_success_resp())])
+        tokens = llm_mod._LabelTokens()
+        backend = _make_backend(session=session, label_tokens=tokens)
+        holder = asyncio.create_task(backend.evaluate(DOCUMENT))
+        await asyncio.sleep(0.02)  # holder owns the key lock, awaiting its 'yes' POST
+        waiter = asyncio.create_task(backend.evaluate('second post'))
+        await asyncio.sleep(0.02)  # waiter queued on the same key's lock
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(waiter, 5.0)
+        gate.set()
+        assert (await asyncio.wait_for(holder, 5.0)).score is not None
+        # A later caller is served from the committed cache — no deadlock,
+        # no further tokenize I/O.
+        assert (await asyncio.wait_for(backend.evaluate('third post'), 5.0)).score is not None
+        assert len(_tokenize_calls(session)) == 2
+
+    async def test_cancelled_owner_releases_the_key_lock(self):
+        """Cancelling the resolution OWNER mid-POST releases the per-key
+        lock; the next caller resolves fresh instead of hanging on a holder
+        that will never finish. The cancelled owner committed nothing."""
+        gate = asyncio.Event()
+
+        async def gated_tokenize(url, json=None, **kwargs):
+            if (json or {}).get('prompt') == 'yes':
+                await gate.wait()
+            await asyncio.sleep(0)
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session([(TOKENIZE_URL, gated_tokenize), (ENDPOINT, _exact_success_resp())])
+        tokens = llm_mod._LabelTokens()
+        backend = _make_backend(session=session, label_tokens=tokens)
+        owner = asyncio.create_task(backend.evaluate(DOCUMENT))
+        await asyncio.sleep(0.02)  # owner holds the key lock, awaiting its 'yes' POST
+        owner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(owner, 5.0)
+        gate.set()
+        # A fresh caller takes over cleanly: resolves the pair, scores.
+        result = await asyncio.wait_for(backend.evaluate('fresh text'), 5.0)
+        assert result.score is not None
+        # The owner's aborted 'yes' POST + the fresh resolution's two POSTs.
+        assert len(_tokenize_calls(session)) == 3
+
+
+# ---------------------------------------------------------------------------
+# Aggregate exact-mode budget (strictly below the 60 s class backstop)
+# ---------------------------------------------------------------------------
+
+
+class TestAggregateExactBudget:
+    def _clock_backend(self, clock, session, **backend_kwargs):
+        return _make_backend(session=session, clock=clock, **backend_kwargs)
+
+    async def test_wire_totals_capped_by_remaining_aggregate_budget(self):
+        """Exact mode stacks three POSTs; each wire total is capped by the
+        remaining aggregate budget, so even calls that consume their FULL
+        budget cannot push an evaluation past the 60 s UDF backstop."""
+        clock = FakeClock(1000.0)
+
+        def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
+            clock.advance(timeout.total)  # the call consumes its whole budget
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        def budget_eating_completion(url, json=None, timeout=None, **kwargs):
+            clock.advance(timeout.total)
+            return _exact_success_resp()
+
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, budget_eating_tokenize),
+                (ENDPOINT, budget_eating_completion),
+            ]
+        )
+        backend = self._clock_backend(clock, session, read_timeout=25)
+        assert backend._request_budget == 58.0  # min(3 * 25, 58) — strictly < 60
+        result = await backend.evaluate(DOCUMENT)
+        assert result.score is not None
+        totals = [kwargs['timeout'].total for _, kwargs in session.post.call_log]
+        assert totals[0] == 25.0  # first two calls keep their full budget
+        assert totals[1] == 25.0
+        assert totals[2] == pytest.approx(8.0, abs=1e-6)  # capped by what remains: 58 - 50
+        assert all(total < 60.0 for total in totals)
+
+    async def test_default_budget_is_three_reads_capped_at_58(self):
+        backend = _make_backend(session=_routed_session([]))
+        assert backend._request_budget == pytest.approx(30.0)  # 3 * 10, under the cap
+        capped = _make_backend(session=_routed_session([]), read_timeout=59.9)
+        assert capped._request_budget == 58.0
+        assert capped._request_budget < 60.0
+        topk = _make_backend(session=_routed_session([]), scoring='topk')
+        assert topk._request_budget is None  # single call, already < 60
+
+    async def test_aggregate_expiry_before_inference_fails_open_without_breaker(self):
+        """When every wait plus full budget consumption exhausts the
+        aggregate deadline, the evaluation classifies its own read_timeout
+        outcome BEFORE the inference POST — and records NO breaker evidence,
+        because no transport failure was observed by this caller."""
+        clock = FakeClock(1000.0)
+
+        def wait_then_eat_tokenize(url, json=None, timeout=None, **kwargs):
+            # Each tokenize call queues for 5 s, then consumes its full
+            # wire budget — the "waits + full budgets" stack the aggregate
+            # bound exists for.
+            clock.advance(timeout.total + 5.0)
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        inference_seen = []
+
+        def completion(url, json=None, **kwargs):
+            inference_seen.append(True)
+            return _exact_success_resp()
+
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, wait_then_eat_tokenize),
+                (ENDPOINT, completion),
+            ]
+        )
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        backend = self._clock_backend(clock, session, breaker=breaker)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == 'read_timeout'
+        assert result.score is None
+        assert inference_seen == []  # no inference POST was ever issued
+        # Budget expiry is OUR scheduling constraint, not endpoint evidence:
+        # the breaker stays CLOSED.
+        assert breaker.allow_request() is not None
+
+    async def test_aggregate_expiry_mid_revalidation_fails_open_without_breaker(self):
+        """End to end: budget expiry during a due re-validation falls back to
+        the cached pair (expiry says nothing about cached ids' validity), but
+        with the deadline gone the inference gate then fails the evaluation
+        open as read_timeout — without breaker evidence and without an
+        inference POST."""
+        clock = FakeClock(1000.0)
+        tokens = llm_mod._LabelTokens(clock=clock)
+        ok_session = _routed_session(
+            [
+                (TOKENIZE_URL, _tokenize_handler()),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend = self._clock_backend(clock, ok_session, label_tokens=tokens)
+        assert (await backend.evaluate(DOCUMENT)).score is not None
+
+        def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
+            clock.advance(timeout.total + 20.0)  # wait + full budget: deadline gone
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        slow = _routed_session(
+            [
+                (TOKENIZE_URL, budget_eating_tokenize),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend._session_getter = _session_getter(slow)
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        backend._breaker = breaker
+        clock.advance(_TOKEN_ID_TTL_SECONDS)  # revalidation now due
+        result = await backend.evaluate('text two')
+        assert result.outcome == 'read_timeout'
+        assert result.score is None
+        assert len(_tokenize_calls(slow)) == 1  # expiry gated the 'no' POST
+        assert _inference_calls(slow) == []  # and the inference POST
+        # Still no endpoint evidence: the breaker stays CLOSED.
+        assert breaker.allow_request() is not None
+
+    async def test_resolve_budget_expiry_falls_back_and_keeps_retry_due(self):
+        """Unit contract of ``_LabelTokens.resolve``: a budget expiry between
+        the two tokenize POSTs returns the CACHED pair inside the revalidate
+        window, records NO failed attempt (the next evaluation must still
+        retry), and issues exactly one tokenize POST."""
+        clock = FakeClock(1000.0)
+        tokens = llm_mod._LabelTokens(clock=clock)
+        session = _routed_session([(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())])
+        backend = _make_backend(session=session, clock=clock, label_tokens=tokens)
+        assert (await backend.evaluate(DOCUMENT)).score is not None
+
+        clock.advance(_TOKEN_ID_TTL_SECONDS)  # revalidation now due
+        posted = []
+        original_post = session.post
+
+        async def counting_post(url, **kwargs):
+            posted.append(url)
+            return await original_post(url, **kwargs)
+
+        session.post = counting_post
+        # The early gate, the 'yes' gate, and the 'no' gate each consult the
+        # budget: 'yes' proceeds, 'no' finds the budget gone.
+        budgets = iter([10.0, 10.0, 0.0])
+
+        def call_budget():
+            return next(budgets)
+
+        yes_id, no_id = await tokens.resolve(
+            TOKENIZE_URL,
+            'mistralai/Shieldstral-1.0-3B',
+            session,
+            {},
+            10.0,
+            lambda: True,
+            lambda outcome: None,
+            call_budget=call_budget,
+        )
+        assert (yes_id, no_id) == (YES_ID, NO_ID)  # cached pair, not an error
+        assert len(posted) == 1  # only the 'yes' POST was issued
+        # No failed attempt was recorded: the successful-resolution
+        # timestamp is untouched, so the retry is still due next window.
+        cached = tokens._cache[(TOKENIZE_URL, 'mistralai/Shieldstral-1.0-3B')]
+        assert cached[2] == 1000.0 and cached[3] == 1000.0
+
+    async def test_clock_fault_degrades_to_per_call_budgets(self):
+        """A clock fault at deadline stamping must not prevent the request:
+        the evaluation degrades to plain per-call read_timeout budgets."""
+        class ExplodingClock:
+            def __call__(self):
+                raise RuntimeError('clock down')
+
+        backend, session = _exact_session(
+            _exact_success_resp(), clock=ExplodingClock(), memo=ScoreMemo()
+        )
+        result = await backend.evaluate(DOCUMENT)
+        assert result.score is not None
+        assert [kwargs['timeout'].total for _, kwargs in session.post.call_log] == [10.0, 10.0, 10.0]
+
+
+# ---------------------------------------------------------------------------
+# connect_timeout applied on the wire
+# ---------------------------------------------------------------------------
+
+
+class TestConnectTimeoutOnTheWire:
+    async def test_connect_budget_applied_to_all_posts(self):
+        backend, session = _exact_session(_exact_success_resp(), connect_timeout=3)
+        await backend.evaluate(DOCUMENT)
+        assert len(session.post.call_log) == 3
+        for _, kwargs in session.post.call_log:
+            assert kwargs['timeout'].total == 10.0
+            assert kwargs['timeout'].connect == 3.0
+
+    async def test_default_connect_budget_applied(self):
+        backend, session = _exact_session(_exact_success_resp())
+        await backend.evaluate(DOCUMENT)
+        for _, kwargs in session.post.call_log:
+            assert kwargs['timeout'].connect == 2.0
+
+    async def test_connect_budget_clamped_to_per_call_total(self):
+        """The connect budget never exceeds the POST's total — including the
+        total after the aggregate budget capped it (58 - 2*25 = 8 s)."""
+        clock = FakeClock(1000.0)
+
+        def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
+            clock.advance(timeout.total)
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, budget_eating_tokenize),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend = _make_backend(session=session, clock=clock, read_timeout=25, connect_timeout=25)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.score is not None
+        inference_kwargs = _inference_calls(session)[0]
+        assert inference_kwargs['timeout'].total == pytest.approx(8.0, abs=1e-6)
+        assert inference_kwargs['timeout'].connect == pytest.approx(8.0, abs=1e-6)
+
+
+# ---------------------------------------------------------------------------
+# Response release on every path (incl. real streaming HTTP)
+# ---------------------------------------------------------------------------
+
+
+def _tracked_handler(responses, inner):
+    """Wrap a route handler so every response it produces is captured."""
+
+    def handler(url, json=None, **kwargs):
+        response = inner(url, json=json, **kwargs)
+        responses.append(response)
+        return response
+
+    return handler
+
+
+class TestResponseRelease:
+    @pytest.mark.parametrize(
+        'status,expected_outcome',
+        [
+            (429, 'http_429'),
+            (500, 'http_5xx'),
+            (400, 'http_4xx'),
+            (307, 'malformed_response'),
+        ],
+    )
+    async def test_error_status_response_released(self, status, expected_outcome):
+        responses = []
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, _tracked_handler(responses, _tokenize_handler())),
+                (ENDPOINT, _tracked_handler(responses, lambda url, json=None, **kwargs: _resp(status, {}))),
+            ]
+        )
+        backend = _make_backend(session=session)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == expected_outcome
+        # Both tokenize responses and the failing inference response were
+        # released — no connection held past its request.
+        assert len(responses) == 3
+        assert all(r.release.called for r in responses)
+
+    @pytest.mark.parametrize(
+        'json_kwargs,expected_outcome',
+        [
+            ({'json_data': {}}, 'malformed_response'),
+            ({'json_data': [1, 2, 3]}, 'invalid_json'),
+            ({'json_exc': ValueError('not json')}, 'invalid_json'),
+        ],
+    )
+    async def test_unreadable_body_response_released(self, json_kwargs, expected_outcome):
+        responses = []
+        completion = _resp(200, **json_kwargs)
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, _tracked_handler(responses, _tokenize_handler())),
+                (ENDPOINT, _tracked_handler(responses, lambda url, json=None, **kwargs: completion)),
+            ]
+        )
+        backend = _make_backend(session=session)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == expected_outcome
+        assert len(responses) == 3
+        assert all(r.release.called for r in responses)
+
+    async def test_tokenize_error_response_released(self):
+        responses_tokenize = []
+        session = _routed_session(
+            [
+                (
+                    TOKENIZE_URL,
+                    _tracked_handler(responses_tokenize, lambda url, json=None, **kwargs: _resp(429, {})),
+                ),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend = _make_backend(session=session)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == 'http_429'
+        assert len(responses_tokenize) == 1
+        assert responses_tokenize[0].release.called
+
+    async def test_success_responses_released(self):
+        responses = []
+        responses_tokenize = []
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, _tracked_handler(responses_tokenize, _tokenize_handler())),
+                (ENDPOINT, _tracked_handler(responses, lambda url, json=None, **kwargs: _exact_success_resp())),
+            ]
+        )
+        backend = _make_backend(session=session)
+        assert (await backend.evaluate(DOCUMENT)).score is not None
+        assert all(r.release.called for r in responses + responses_tokenize)
+
+    async def test_response_released_on_cancellation_mid_body(self):
+        resp = MagicMock()
+        resp.status = 200
+
+        async def slow_json():
+            await asyncio.sleep(10.0)
+            return _completion([_lp_entry('yes', -0.1), _lp_entry('no', -5.0)])
+
+        resp.json = slow_json
+        session = _routed_session([(ENDPOINT, resp)])
+        backend = _make_backend(session=session, scoring='topk')
+        task = asyncio.create_task(backend.evaluate(DOCUMENT))
+        await asyncio.sleep(0.05)  # mid-body read
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert resp.release.called
+
+    async def test_real_streaming_response_scored_and_connection_released(self):
+        """A REAL loopback HTTP server streams the completion body in
+        chunks: the score is parsed, and the connection is returned to a
+        limit-1 pool — a leaked response would hold the only connection."""
+        from aiohttp import web
+        from aiohttp.test_utils import TestServer
+
+        completion_payload = _completion([_lp_entry(YES_KEY, -0.1), _lp_entry(NO_KEY, -5.0)])
+
+        async def tokenize(request):
+            data = await request.json()
+            ids = [YES_ID] if data['prompt'] == 'yes' else [NO_ID]
+            return web.json_response({'tokens': ids})
+
+        async def chat(request):
+            body = json.dumps(completion_payload)
+            resp = web.StreamResponse()
+            resp.content_type = 'application/json'
+            resp.enable_chunked_encoding()
+            await resp.prepare(request)
+            for i in range(0, len(body), 512):
+                await resp.write(body[i : i + 512].encode())
+                await asyncio.sleep(0.01)
+            await resp.write_eof()
+            return resp
+
+        app = web.Application()
+        app.router.add_post('/tokenize', tokenize)
+        app.router.add_post('/v1/chat/completions', chat)
+        server = TestServer(app)
+        await server.start_server()
+        connector = aiohttp.TCPConnector(limit=1)
+        session = aiohttp.ClientSession(connector=connector)
+        try:
+            backend = _make_backend(_spec(base_url=f'http://127.0.0.1:{server.port}/v1'), session=session)
+            result = await asyncio.wait_for(backend.evaluate(DOCUMENT), timeout=10.0)
+            assert result.score is not None
+            assert result.duration is not None
+            assert not connector._acquired  # every response released
+        finally:
+            await session.close()
+            await server.close()
+
+    async def test_cancelled_mid_stream_releases_connection(self):
+        """Cancelling a REAL streaming response mid-body releases the
+        connection; with a limit-1 pool a leaked response would wedge every
+        later request."""
+        from aiohttp import web
+        from aiohttp.test_utils import TestServer
+
+        completion_payload = _completion([_lp_entry('no', -5.0), _lp_entry('yes', -0.1)])
+        slow = {'on': True}
+
+        async def chat(request):
+            resp = web.StreamResponse()
+            resp.content_type = 'application/json'
+            resp.enable_chunked_encoding()
+            await resp.prepare(request)
+            if slow['on']:
+                await resp.write(b'{"choices":')
+                await asyncio.sleep(30.0)  # client cancels while mid-body
+            await resp.write(json.dumps(completion_payload).encode())
+            await resp.write_eof()
+            return resp
+
+        app = web.Application()
+        app.router.add_post('/v1/chat/completions', chat)
+        server = TestServer(app)
+        await server.start_server()
+        connector = aiohttp.TCPConnector(limit=1)
+        session = aiohttp.ClientSession(connector=connector)
+        try:
+            backend = _make_backend(
+                _spec(base_url=f'http://127.0.0.1:{server.port}/v1', scoring='topk'), session=session
+            )
+            task = asyncio.create_task(backend.evaluate(DOCUMENT))
+            await asyncio.sleep(0.3)  # POST + headers done, body read in flight
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert not connector._acquired
+            # The single pooled connection is free again: a fresh evaluation
+            # completes against a fast server.
+            slow['on'] = False
+            result = await asyncio.wait_for(backend.evaluate(DOCUMENT + ' v2'), timeout=5.0)
+            assert result.score is not None
+        finally:
+            await session.close()
+            await server.close()

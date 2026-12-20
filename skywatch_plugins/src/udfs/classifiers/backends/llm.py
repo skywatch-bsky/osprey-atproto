@@ -55,14 +55,27 @@ names only — never post text, endpoints, or keys. The ``Authorization``
 header is omitted when ``api_key_env`` resolves to nothing. The memo keys
 are ``sha256(text)`` digests, never raw text.
 
-**Timeouts**: ``read_timeout`` (default 10 s) is the single aiohttp total on
-every POST; ``connect_timeout`` (default 2 s, clamped to ``read_timeout``) is
-accepted for config parity but the per-request budget
-is the total. Values arrive raw from the spec and degrade independently with
+**Timeouts**: ``read_timeout`` (default 10 s) is each POST's aiohttp total;
+``connect_timeout`` (default 2 s, clamped to ``read_timeout`` and to the
+remaining aggregate budget) is applied as the aiohttp ``connect`` budget on
+every POST, so the connection-establishment phase fails fast into the
+``connect_timeout`` outcome while the overall request keeps the
+``read_timeout`` total. Values arrive raw from the spec and degrade independently with
 a warning (one malformed value never skips the others). Each is enforced
 independently to ``0 < value < 60``: a >= 60 s operator budget would let the
 ``ClassifierScore`` UDF's 60 s class backstop override the backend's own
 fail-open classification, so it degrades to the default instead.
+
+**Aggregate budget (exact mode)**: one evaluation issues up to THREE POSTs
+(two tokenize + one inference). Their individual budgets additionally share
+an aggregate deadline that starts at ``evaluate`` entry and covers every
+wait — including the per-key tokenize-resolution lock — capped at
+``min(3 * read_timeout, 58)`` seconds, strictly below the 60 s class
+backstop. Each POST's wire total is capped by the remaining budget, so the
+evaluation always classifies its own fail-open outcome before the UDF's
+backstop could cancel it. Budget expiry (``read_timeout`` outcome) is
+recorded WITHOUT breaker evidence: no transport failure was observed by the
+expiring caller, and whoever actually POSTed already recorded theirs.
 
 **Metric publication is caller-owned**: this module classifies outcomes into
 :class:`LlmScoreResult` values and publishes NO outcome counters — the
@@ -121,6 +134,25 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
 _now = time.monotonic
 
 
+def _release_response(response: Any) -> None:
+    """Best-effort synchronous release of an aiohttp client response.
+
+    Runs on EVERY exit from a response's lifetime — success, HTTP error
+    status, non-JSON or malformed body, transport error after the POST
+    returned, or cancellation mid-body — so no connection is ever held past
+    the request that opened it. ``release()`` returns the connection to the
+    pool when the payload was fully consumed and lets aiohttp close it
+    otherwise; being synchronous it is safe to run while a cancellation is
+    already propagating. Never raises: connection cleanup must not alter an
+    execution's classified outcome (and test doubles may not implement
+    ``release`` at all).
+    """
+    try:
+        response.release()
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
@@ -157,6 +189,23 @@ _DEFAULT_CONNECT_TIMEOUT = 2.0
 # reach); a >= 60 value would let the caller's outer timeout override the
 # backend's own fail-open classification, so it degrades to the default.
 _MAX_TIMEOUT = 60.0
+# Aggregate wall-clock budget for ONE evaluation's internal calls. Exact mode
+# stacks up to three POSTs (two tokenize + one inference); without a shared
+# bound their full budgets could sum to ~3x read_timeout and let the UDF's
+# 60 s backstop cancel the evaluation before this backend classified its own
+# fail-open outcome. The 58 s cap leaves headroom for aiohttp's whole-second
+# timer ceiling (a total >= ceil_threshold rounds its deadline up by up to
+# one second), so even a fully-consumed budget stays strictly below 60 s.
+_MAX_TOTAL_BUDGET = 58.0
+# Call count the aggregate budget covers: exact mode (two tokenize POSTs +
+# one inference POST). topk mode makes a single call already bounded by
+# read_timeout < 60 and tracks no aggregate deadline.
+_EXACT_MODE_CALLS = 3
+# Below this much remaining aggregate budget a further POST is never issued
+# (it could not complete meaningfully before the deadline); the evaluation
+# classifies its own read_timeout outcome instead. A 0-total aiohttp timer
+# would DISABLE the timeout, so expiry must gate the call itself.
+_MIN_CALL_SECONDS = 0.5
 
 # Result-outcome values for skips and non-request failures (the failure
 # outcomes are the ``breaker.Outcome`` enum values themselves).
@@ -378,6 +427,21 @@ class _PermitRevoked(Exception):
     """An admitted caller became stale while waiting for token resolution."""
 
 
+class _TokenizeBudgetExpired(Exception):
+    """The evaluation's aggregate internal budget expired before a tokenize
+    POST could be issued.
+
+    This is the backend's own scheduling constraint, NOT endpoint evidence:
+    no I/O was observed failing, so resolving must not record a failed
+    attempt (the next evaluation must still retry) and the backend
+    classifies the ``read_timeout`` fail-open outcome WITHOUT breaker
+    evidence — whichever caller's POSTs actually timed out already recorded
+    that. A cached pair inside the revalidate grace window still falls back,
+    exactly as a transport failure would: budget expiry says nothing about
+    cached ids' validity.
+    """
+
+
 class _LabelTokens:
     """Resolution and caching of the canonical yes/no token ids.
 
@@ -414,13 +478,48 @@ class _LabelTokens:
     """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic, log_name: str = 'ClassifierScore'):
-        self._lock = threading.Lock()
+        # Per-(tokenize_url, model) asyncio locks. Resolution awaits network
+        # I/O INSIDE its critical section, so the coordination primitive must
+        # be async: a threading.Lock held across an await blocks the event
+        # loop thread itself — the second contender's synchronous acquire
+        # would wedge the whole worker while the holder waits on network I/O
+        # that can now never run. asyncio.Lock is cancellation-safe: a waiter
+        # cancelled while queued never wedges the lock, and a holder
+        # cancelled mid-resolution releases it through the async-with exit.
+        # The guard below only ever protects synchronous dict operations
+        # (get-or-create has no await inside), the same single-loop-thread
+        # rationale shared_fetch.py records for its threading.Lock.
+        # Resolutions for DIFFERENT endpoint+model pairs proceed in parallel;
+        # the (loop, lock) pair lets a fresh loop in tests re-bind without
+        # reusing a lock bound to a closed loop.
+        self._key_locks: dict = {}
+        self._key_locks_guard = threading.Lock()
         self._clock = clock
         self._log_name = log_name
         # (tokenize_url, model) -> (yes_id, no_id, resolved_at, last_attempt_at);
         # timestamps are None only for a commit that happened during a clock
         # fault (re-anchored on the next reliable read).
         self._cache: dict = {}
+
+    def _key_lock(self, key: tuple) -> asyncio.Lock:
+        """Return the per-key resolution lock for THIS running loop.
+
+        One lock per (tokenize_url, model): concurrent callers for the same
+        endpoint+model serialize their resolution (the first resolves while
+        the rest queue on the async lock, then serve from the cache), while
+        different endpoint+model pairs never block each other. Locks bind to
+        the loop they were created under; if the instance is reused on a new
+        loop (tests), a fresh lock is minted rather than failing on the old
+        loop's binding.
+        """
+        loop = asyncio.get_running_loop()
+        with self._key_locks_guard:
+            entry = self._key_locks.get(key)
+            if entry is not None and entry[0] is loop:
+                return entry[1]
+            lock = asyncio.Lock()
+            self._key_locks[key] = (loop, lock)
+            return lock
 
     def _now_or_none(self) -> Optional[float]:
         """Clock read; ``None`` on a clock fault (never fails scoring)."""
@@ -473,25 +572,41 @@ class _LabelTokens:
         timeout_seconds: float,
         begin_io: Callable[[], bool],
         record_transport_failure: Callable[[Outcome], None],
+        *,
+        call_budget: Optional[Callable[[], float]] = None,
+        connect_timeout: float = 0.0,
     ) -> tuple[int, int]:
         """Return (yes_id, no_id), resolving and caching them if needed.
 
-        Raises ``_TokenizeTransportError``, ``_LabelCapabilityError``, or
-        ``_PermitRevoked`` — except when a failed re-validation can fall
-        back to a cached pair inside the max-stale grace window. Before each
-        tokenize POST, ``begin_io`` atomically commits the request-start
-        boundary under the breaker lock — the same ``begin_request``
-        primitive the inference POST uses — so a burst admitted before an
-        outage cannot issue queued tokenize I/O after another caller has
-        opened the breaker. A POST whose boundary was committed is an owned
-        request: its stale, generation-scoped result cannot mutate the newer
-        breaker state.
+        Raises ``_TokenizeTransportError``, ``_LabelCapabilityError``,
+        ``_TokenizeBudgetExpired``, or ``_PermitRevoked`` — except when a
+        failed re-validation can fall back to a cached pair inside the
+        max-stale grace window. Before each tokenize POST, ``begin_io``
+        atomically commits the request-start boundary under the breaker
+        lock — the same ``begin_request`` primitive the inference POST uses
+        — so a burst admitted before an outage cannot issue queued tokenize
+        I/O after another caller has opened the breaker. A POST whose
+        boundary was committed is an owned request: its stale,
+        generation-scoped result cannot mutate the newer breaker state.
+
+        ``call_budget`` (when provided) is consulted before every tokenize
+        POST and returns that POST's wire total in seconds — capped by the
+        caller's aggregate evaluation budget so tokenize I/O can never push
+        the evaluation past the UDF's class backstop; ``0.0`` means the
+        budget expired and the caller must fail open without I/O
+        (``_TokenizeBudgetExpired``). ``connect_timeout`` is applied as the
+        aiohttp ``connect`` budget on each POST.
         """
         key = (tokenize_url, model)
         cached = self._cache.get(key)
         if cached is not None and self._plan(cached) == 'serve':
             return cached[0], cached[1]
-        with self._lock:
+        if call_budget is not None and call_budget() <= 0:
+            # The aggregate budget expired before this caller even queued on
+            # the resolution lock: fail open without I/O and without waiting
+            # behind a holder that cannot improve the situation.
+            raise _TokenizeBudgetExpired
+        async with self._key_lock(key):
             cached = self._cache.get(key)
             if cached is not None and cached[2] is None:
                 # The pair resolved successfully moments ago but its commit
@@ -519,10 +634,20 @@ class _LabelTokens:
             try:
                 if not begin_io():
                     raise _PermitRevoked
-                yes_id = await self._tokenize_one(tokenize_url, model, session, headers, timeout_seconds, 'yes')
+                budget = call_budget() if call_budget is not None else timeout_seconds
+                if budget <= 0:
+                    raise _TokenizeBudgetExpired
+                yes_id = await self._tokenize_one(
+                    tokenize_url, model, session, headers, budget, connect_timeout, 'yes'
+                )
                 if not begin_io():
                     raise _PermitRevoked
-                no_id = await self._tokenize_one(tokenize_url, model, session, headers, timeout_seconds, 'no')
+                budget = call_budget() if call_budget is not None else timeout_seconds
+                if budget <= 0:
+                    raise _TokenizeBudgetExpired
+                no_id = await self._tokenize_one(
+                    tokenize_url, model, session, headers, budget, connect_timeout, 'no'
+                )
                 # The pair must be valid ATOMICALLY: equal ids would collapse
                 # the two token_id keys and (with the decoded-text fallback)
                 # could fabricate a score from a broken tokenizer. Handled
@@ -531,8 +656,9 @@ class _LabelTokens:
                 if yes_id == no_id:
                     raise _LabelCapabilityError("'yes' and 'no' resolved to the same token id")
             except _TokenizeTransportError as exc:
-                # Commit the breaker failure before releasing the single-flight
-                # lock, so the next waiter cannot race ahead of OPEN.
+                # Commit the breaker failure before releasing the per-key
+                # resolution lock, so the next waiter cannot race ahead of
+                # OPEN.
                 record_transport_failure(exc.outcome)
                 exc.breaker_recorded = True
                 if cached is not None and plan == 'revalidate':
@@ -540,6 +666,17 @@ class _LabelTokens:
                     return cached[0], cached[1]
                 if cached is not None and plan == 'expired':
                     self._record_failed_attempt(key, cached)
+                raise
+            except _TokenizeBudgetExpired:
+                # Budget expiry is not endpoint evidence: no POST was issued
+                # by THIS caller, so no failed attempt is recorded (the next
+                # evaluation must still retry) and the breaker stays
+                # untouched — the backend classifies the read_timeout
+                # outcome. A cached pair inside the revalidate grace window
+                # still falls back: the expiry says nothing about the cached
+                # ids' validity.
+                if cached is not None and plan == 'revalidate':
+                    return cached[0], cached[1]
                 raise
             except _LabelCapabilityError:
                 if cached is not None and plan == 'revalidate':
@@ -552,7 +689,7 @@ class _LabelTokens:
             # successful resolution moves the successful-resolution
             # timestamp. The tokenize URL is deliberately NOT logged (it may
             # carry userinfo or other secret-bearing components). Logging is
-            # DEFERRED until the single-flight lock is released: a
+            # DEFERRED until the per-key resolution lock is released: a
             # synchronous/re-entrant logging handler that re-enters the
             # backend must hit the lock-free serve path (the entry is already
             # committed), never block on the resolver lock — the lock is not
@@ -598,6 +735,7 @@ class _LabelTokens:
         session: aiohttp.ClientSession,
         headers: dict,
         timeout_seconds: float,
+        connect_timeout: float,
         text: str,
     ) -> int:
         """Tokenize one label and require exactly one integer token id.
@@ -607,14 +745,17 @@ class _LabelTokens:
         'no' -> [2649]). Uses the same auth headers as inference — an
         endpoint that protects chat completions usually protects /tokenize
         too. Redirects are refused so the credential is never replayed to
-        another origin.
+        another origin. ``timeout_seconds`` is the aiohttp total and
+        ``connect_timeout`` the connection-establishment budget; the
+        response's connection is released on every exit, including HTTP
+        errors, unparseable bodies, and cancellation mid-read.
         """
         try:
             resp = await session.post(
                 tokenize_url,
                 json={'model': model, 'prompt': text, 'add_special_tokens': False},
                 headers=headers,
-                timeout=aiohttp.ClientTimeout(total=timeout_seconds),
+                timeout=aiohttp.ClientTimeout(total=timeout_seconds, connect=connect_timeout or None),
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
@@ -630,51 +771,54 @@ class _LabelTokens:
             # map them to a transport outcome like the inference POST does.
             raise _TokenizeTransportError(Outcome.CONNECTION_ERROR) from exc
 
-        status = resp.status
-        if status == 429:
-            # Rate limiting is transient service pressure, not a missing
-            # capability — it must stay breaker-worthy.
-            raise _TokenizeTransportError(Outcome.HTTP_429)
-        if status >= 500:
-            raise _TokenizeTransportError(Outcome.HTTP_5XX)
-        if status >= 300:
-            # Redirects are disabled above; a 3xx here means a misconfigured
-            # endpoint URL — deterministic, not a health signal.
-            raise _LabelCapabilityError(f'/tokenize returned HTTP {status} (redirect)')
-        if status >= 400:
-            raise _LabelCapabilityError(f'/tokenize returned HTTP {status}')
-
         try:
-            data = await resp.json()
-        except (ValueError, aiohttp.ContentTypeError):
-            raise _LabelCapabilityError('/tokenize returned non-JSON') from None
+            status = resp.status
+            if status == 429:
+                # Rate limiting is transient service pressure, not a missing
+                # capability — it must stay breaker-worthy.
+                raise _TokenizeTransportError(Outcome.HTTP_429)
+            if status >= 500:
+                raise _TokenizeTransportError(Outcome.HTTP_5XX)
+            if status >= 300:
+                # Redirects are disabled above; a 3xx here means a misconfigured
+                # endpoint URL — deterministic, not a health signal.
+                raise _LabelCapabilityError(f'/tokenize returned HTTP {status} (redirect)')
+            if status >= 400:
+                raise _LabelCapabilityError(f'/tokenize returned HTTP {status}')
 
-        ids = None
-        if isinstance(data, dict):
-            id_values = [data[key] for key in ('prompt_token_ids', 'token_ids') if key in data]
-            if id_values:
-                if any(not isinstance(value, list) for value in id_values):
-                    raise _LabelCapabilityError('/tokenize returned a malformed token id field')
-                if any(value != id_values[0] for value in id_values[1:]):
-                    raise _LabelCapabilityError('/tokenize returned conflicting token id fields')
-                ids = id_values[0]
-            elif isinstance(data.get('tokens'), list):
-                # Some vLLM versions use ``tokens`` for integer IDs. It is a
-                # fallback only: decoded token strings must never shadow an
-                # explicit prompt_token_ids/token_ids list.
-                ids = data['tokens']
-        if ids is None:
-            raise _LabelCapabilityError('/tokenize response missing a token id list')
+            try:
+                data = await resp.json()
+            except (ValueError, aiohttp.ContentTypeError):
+                raise _LabelCapabilityError('/tokenize returned non-JSON') from None
 
-        if (
-            len(ids) != 1
-            or not isinstance(ids[0], int)
-            or isinstance(ids[0], bool)
-            or ids[0] < 0
-            or ids[0] > 1_000_000_000
-        ):
-            raise _LabelCapabilityError('/tokenize returned an invalid token id list for a single-word label')
-        return ids[0]
+            ids = None
+            if isinstance(data, dict):
+                id_values = [data[key] for key in ('prompt_token_ids', 'token_ids') if key in data]
+                if id_values:
+                    if any(not isinstance(value, list) for value in id_values):
+                        raise _LabelCapabilityError('/tokenize returned a malformed token id field')
+                    if any(value != id_values[0] for value in id_values[1:]):
+                        raise _LabelCapabilityError('/tokenize returned conflicting token id fields')
+                    ids = id_values[0]
+                elif isinstance(data.get('tokens'), list):
+                    # Some vLLM versions use ``tokens`` for integer IDs. It is a
+                    # fallback only: decoded token strings must never shadow an
+                    # explicit prompt_token_ids/token_ids list.
+                    ids = data['tokens']
+            if ids is None:
+                raise _LabelCapabilityError('/tokenize response missing a token id list')
+
+            if (
+                len(ids) != 1
+                or not isinstance(ids[0], int)
+                or isinstance(ids[0], bool)
+                or ids[0] < 0
+                or ids[0] > 1_000_000_000
+            ):
+                raise _LabelCapabilityError('/tokenize returned an invalid token id list for a single-word label')
+            return ids[0]
+        finally:
+            _release_response(resp)
 
 
 # One process-wide cache: keyed by (tokenize_url, model), so classifiers that
@@ -960,8 +1104,10 @@ class LlmBackend:
 
         # Two-tier validation, runtime tier: tuning values degrade
         # independently with warnings (one malformed value never skips the
-        # others). connect_timeout is accepted for config parity but the
-        # request budget is the single aiohttp total (clamped read value).
+        # others). read_timeout is each POST's aiohttp total; connect_timeout
+        # is applied as the aiohttp ``connect`` budget on every POST (the
+        # connection-establishment phase fails fast into the connect_timeout
+        # outcome), clamped to read_timeout so it can never exceed the total.
         self.read_timeout = _coerce_positive_float(
             spec.read_timeout, _DEFAULT_READ_TIMEOUT, 'read_timeout', self._log_name
         )
@@ -983,6 +1129,20 @@ class LlmBackend:
                 raw_scoring,
             )
             self.scoring = _SCORING_EXACT
+
+        # Aggregate wall-clock budget for one evaluation's internal calls,
+        # tracked as a deadline stamped at evaluate() entry. Exact mode
+        # stacks up to three POSTs (two tokenize + one inference) plus any
+        # per-key tokenize-lock wait; bounding their SUM keeps every
+        # evaluation's own fail-open classification strictly below the UDF's
+        # 60 s class backstop even when every call consumes its full budget.
+        # The 58 s cap absorbs aiohttp's whole-second timer ceiling. topk
+        # mode makes a single call already bounded by read_timeout < 60 and
+        # tracks no deadline (per-call totals stay exactly read_timeout).
+        if self.scoring == _SCORING_EXACT:
+            self._request_budget = min(self.read_timeout * _EXACT_MODE_CALLS, _MAX_TOTAL_BUDGET)
+        else:
+            self._request_budget = None
 
         # Credential resolution happens at CONSTRUCTION through CONFIG (never
         # at parse time; the ruleset only ever names the env var). Failure to
@@ -1064,6 +1224,32 @@ class LlmBackend:
             _safe_log(logging.DEBUG, '%s: exact scoring capability failure', self._log_name)
         return None
 
+    # -- aggregate request budget ---------------------------------------------
+
+    def _call_budget(self, deadline: Optional[float]) -> float:
+        """Per-call aiohttp total for the next POST, capped by the remaining
+        aggregate evaluation budget.
+
+        Returns ``self.read_timeout`` when no deadline is tracked (topk
+        mode, or a clock fault at deadline stamping — per-call budgets are
+        already strictly below the class backstop on their own). Returns
+        ``0.0`` once the aggregate budget is exhausted: the caller must then
+        classify its own ``read_timeout`` fail-open outcome instead of
+        issuing a POST (a total of 0 would DISABLE aiohttp's timer, and a
+        full-budget POST could push the evaluation past the UDF's 60 s
+        backstop). The connect budget is separately clamped to this value at
+        call sites so it can never exceed the total.
+        """
+        if deadline is None:
+            return self.read_timeout
+        try:
+            remaining = deadline - float(self._clock())
+        except Exception:
+            return self.read_timeout
+        if not _is_finite_number(remaining) or remaining <= _MIN_CALL_SECONDS:
+            return 0.0
+        return min(self.read_timeout, remaining)
+
     # -- async entry point ---------------------------------------------------
 
     async def evaluate(self, text: str, kind: Optional[str] = None) -> LlmScoreResult:
@@ -1089,7 +1275,20 @@ class LlmBackend:
 
             key = kind_specific_key(self.classifier_id, kind_name, text_sha256(text))
             cell: dict = {}
-            score = await self._single_flight.run(key, lambda: self._fetch_and_score(text, query, cell))
+            # Aggregate deadline for this evaluation's internal calls (exact
+            # mode): every POST and every tokenize-resolution wait counts
+            # against it. A clock fault degrades to per-call budgets only —
+            # it must not prevent the request.
+            deadline: Optional[float] = None
+            try:
+                deadline_start = float(self._clock())
+                if _is_finite_number(deadline_start):
+                    deadline = deadline_start + self._request_budget
+            except Exception:
+                deadline = None
+            score = await self._single_flight.run(
+                key, lambda: self._fetch_and_score(text, query, cell, deadline)
+            )
             if score is not None:
                 return LlmScoreResult(OUTCOME_SCORE, score, cell.get('duration'))
             return LlmScoreResult(cell.get('outcome') or OUTCOME_SCORE_UNAVAILABLE)
@@ -1107,9 +1306,13 @@ class LlmBackend:
             )
             return LlmScoreResult(OUTCOME_SCORE_UNAVAILABLE)
 
-    async def _fetch_and_score(self, text: str, query: str, cell: dict) -> Optional[float]:
+    async def _fetch_and_score(
+        self, text: str, query: str, cell: dict, deadline: Optional[float] = None
+    ) -> Optional[float]:
         """The single-flight owner path: acquire a permit, run the request,
-        resolve the probe. Never raises except on cancellation."""
+        resolve the probe. Never raises except on cancellation. ``deadline``
+        is the evaluation's aggregate internal budget (backend clock), or
+        None when not tracked."""
         permit = self._breaker.allow_request()
         if permit is None:
             cell['outcome'] = OUTCOME_SKIPPED_BREAKER_OPEN
@@ -1120,7 +1323,7 @@ class LlmBackend:
         # never double-resolve or resolve a probe that already reported.
         resolved = {'value': False}
         try:
-            score = await self._execute_request(text, query, permit, resolved, cell)
+            score = await self._execute_request(text, query, permit, resolved, cell, deadline)
             resolved['value'] = True
             return score
         except Exception as exc:
@@ -1155,12 +1358,15 @@ class LlmBackend:
         permit: int,
         resolved: dict,
         cell: dict,
+        deadline: Optional[float] = None,
     ) -> Optional[float]:
         """One classified request: tokenize resolution (exact mode), the
         inference POST, status/json/parse classification. Returns the score
         on success and None after writing the outcome into ``cell``;
         terminal paths flip ``resolved`` so the caller's boundaries never
-        double-resolve the permit."""
+        double-resolve the permit. ``deadline`` bounds the aggregate wall
+        time of ALL of this evaluation's calls (including tokenize-lock
+        waits) strictly below the UDF's class backstop."""
         session = await self._session_getter()
         headers = {'Content-Type': 'application/json'}
         if self.api_key:
@@ -1171,7 +1377,8 @@ class LlmBackend:
         # Exact mode: resolve the canonical label tokens (cached per
         # tokenize_url+model with a TTL re-validation bound on tokenizer
         # drift), then build the mode-specific payload. The tokenizer uses
-        # the same auth headers as inference.
+        # the same auth headers as inference; each tokenize POST's wire
+        # total is capped by the remaining aggregate budget.
         yes_id = no_id = None
         if self.scoring == _SCORING_EXACT:
             try:
@@ -1187,6 +1394,8 @@ class LlmBackend:
                         permit,
                         emit_transition_log=False,
                     ),
+                    call_budget=lambda: self._call_budget(deadline),
+                    connect_timeout=self.connect_timeout,
                 )
             except _PermitRevoked:
                 cell['outcome'] = OUTCOME_SKIPPED_BREAKER_OPEN
@@ -1196,6 +1405,15 @@ class LlmBackend:
                 # Transport failures are breaker-worthy: a fully-down host
                 # trips the breaker even in exact mode.
                 self._fail(exc.outcome, permit, cell, record_breaker=not exc.breaker_recorded)
+                resolved['value'] = True
+                return None
+            except _TokenizeBudgetExpired:
+                # The aggregate budget expired around the tokenize phase:
+                # fail open as read_timeout WITHOUT breaker evidence — this
+                # caller observed no failed transport (whoever actually
+                # POSTed already recorded theirs), and the budget is this
+                # backend's own scheduling constraint.
+                self._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
                 resolved['value'] = True
                 return None
             except _LabelCapabilityError:
@@ -1224,6 +1442,18 @@ class LlmBackend:
                 'logprobs': True,
                 'top_logprobs': 20,
             }
+
+        # Aggregate budget gate: a further POST could not complete before
+        # this evaluation's deadline (e.g. the tokenize lock wait consumed
+        # it). Classify read_timeout fail-open WITHOUT breaker evidence —
+        # no transport failure was observed by this caller; the caller whose
+        # POSTs actually timed out already recorded theirs. No admission is
+        # consumed for a call that is never issued.
+        per_call_budget = self._call_budget(deadline)
+        if per_call_budget <= 0:
+            self._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
+            resolved['value'] = True
+            return None
 
         # Atomically commit the request-start lease before issuing the POST.
         # A later OPEN transition does not retroactively cancel this started
@@ -1254,11 +1484,19 @@ class LlmBackend:
                 # Redirects are refused: a 307/308 would replay this POST
                 # (including any auth header and the document) to another
                 # origin, breaking the one-POST-per-evaluation contract.
+                # The total is capped by the remaining aggregate budget so
+                # this POST can never push the evaluation past the UDF's
+                # class backstop; the connect budget applies only to the
+                # connection-establishment phase and can never exceed the
+                # total.
                 response = await session.post(
                     self._chat_url,
                     json=payload,
                     headers=headers,
-                    timeout=aiohttp.ClientTimeout(total=self.read_timeout),
+                    timeout=aiohttp.ClientTimeout(
+                        total=per_call_budget,
+                        connect=min(self.connect_timeout, per_call_budget) or None,
+                    ),
                     allow_redirects=False,
                 )
             except aiohttp.ClientConnectorError as exc:
@@ -1275,67 +1513,75 @@ class LlmBackend:
                 transport_outcome = Outcome.CONNECTION_ERROR
 
             if transport_outcome is not None:
+                # The POST itself failed; no response object was produced, so
+                # there is nothing to release.
                 self._fail(transport_outcome, permit, cell)
                 resolved['value'] = True
                 return None
 
-            status = response.status
-            if status == 429:
-                self._fail(Outcome.HTTP_429, permit, cell)
-                resolved['value'] = True
-                return None
-            if status >= 500:
-                self._fail(Outcome.HTTP_5XX, permit, cell)
-                resolved['value'] = True
-                return None
-            if status >= 400:
-                self._fail(Outcome.HTTP_4XX, permit, cell)
-                resolved['value'] = True
-                return None
-            if status >= 300:
-                # 3xx (redirects refused above) or other unexpected statuses
-                # are unusable responses.
-                self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
-                resolved['value'] = True
-                return None
-
             try:
-                data = await response.json()
-            except (ValueError, aiohttp.ContentTypeError):
-                self._fail(Outcome.INVALID_JSON, permit, cell)
-                resolved['value'] = True
-                return None
-            if not isinstance(data, dict):
-                self._fail(Outcome.INVALID_JSON, permit, cell)
-                resolved['value'] = True
-                return None
+                status = response.status
+                if status == 429:
+                    self._fail(Outcome.HTTP_429, permit, cell)
+                    resolved['value'] = True
+                    return None
+                if status >= 500:
+                    self._fail(Outcome.HTTP_5XX, permit, cell)
+                    resolved['value'] = True
+                    return None
+                if status >= 400:
+                    self._fail(Outcome.HTTP_4XX, permit, cell)
+                    resolved['value'] = True
+                    return None
+                if status >= 300:
+                    # 3xx (redirects refused above) or other unexpected statuses
+                    # are unusable responses.
+                    self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
+                    resolved['value'] = True
+                    return None
 
-            try:
-                if self.scoring == _SCORING_EXACT:
-                    score = _parse_exact_response(data, yes_id, no_id)
-                else:
-                    score = _parse_topk_response(data)
-            except _ParseError as exc:
-                self._fail(exc.outcome, permit, cell)
-                resolved['value'] = True
-                return None
+                try:
+                    data = await response.json()
+                except (ValueError, aiohttp.ContentTypeError):
+                    self._fail(Outcome.INVALID_JSON, permit, cell)
+                    resolved['value'] = True
+                    return None
+                if not isinstance(data, dict):
+                    self._fail(Outcome.INVALID_JSON, permit, cell)
+                    resolved['value'] = True
+                    return None
 
-            # Success — recorded only after the score is fully validated.
-            # Duration (the caller-owned inference-latency signal) is set
-            # only alongside a fresh, fully-validated score; a clock fault
-            # leaves it unset rather than fabricating a value.
-            self._breaker.record_success(permit)
-            resolved['value'] = True
-            try:
-                if start is not None:
-                    end = _now()
-                    if _is_finite_number(end):
-                        duration = end - start
-                        if math.isfinite(duration) and duration >= 0:
-                            cell['duration'] = duration
-            except Exception:
-                pass
-            return score
+                try:
+                    if self.scoring == _SCORING_EXACT:
+                        score = _parse_exact_response(data, yes_id, no_id)
+                    else:
+                        score = _parse_topk_response(data)
+                except _ParseError as exc:
+                    self._fail(exc.outcome, permit, cell)
+                    resolved['value'] = True
+                    return None
+
+                # Success — recorded only after the score is fully validated.
+                # Duration (the caller-owned inference-latency signal) is set
+                # only alongside a fresh, fully-validated score; a clock fault
+                # leaves it unset rather than fabricating a value.
+                self._breaker.record_success(permit)
+                resolved['value'] = True
+                try:
+                    if start is not None:
+                        end = _now()
+                        if _is_finite_number(end):
+                            duration = end - start
+                            if math.isfinite(duration) and duration >= 0:
+                                cell['duration'] = duration
+                except Exception:
+                    pass
+                return score
+            finally:
+                # Every exit from a produced response — HTTP error status,
+                # non-JSON body, malformed payload, success, or cancellation
+                # mid-body — releases the connection back to the pool.
+                _release_response(response)
         finally:
             self._in_flight.exit(in_flight_token)
 

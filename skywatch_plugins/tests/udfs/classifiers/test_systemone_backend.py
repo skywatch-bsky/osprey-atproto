@@ -20,6 +20,11 @@ Covered here:
   expiry grants a probe whose success closes the breaker;
 - cancellation: caller cancellation propagates and abandons a granted
   HALF_OPEN probe;
+- connection hygiene: the response is released on every path past the POST —
+  status errors, parse/validation failures, and cancellation mid-body — so a
+  streaming error body cannot starve a bounded connector (unit-asserted on
+  the fakes, regression-tested against a real local aiohttp server with a
+  bounded connector and never-ending bodies);
 - tuning degradation (``timeout``) and the ≤26-kinds parse-tier limit.
 """
 
@@ -29,6 +34,7 @@ from unittest.mock import patch
 
 import aiohttp
 import pytest
+from aiohttp import web
 import udfs.classifiers.backends.systemone as systemone_mod
 from udfs.classifiers.config import (
     SYSTEMONE_MAX_KINDS,
@@ -54,6 +60,10 @@ class _FakeResponse:
         self.status = status
         self._payload = payload
         self._json_error = json_error
+        self.released = False
+
+    def release(self):
+        self.released = True
 
     async def json(self):
         if self._json_error is not None:
@@ -640,3 +650,193 @@ def test_parse_tier_accepts_exactly_26_kinds():
     spec = parsed['max-kinds']
     assert isinstance(spec, SystemOneClassifierSpec)
     assert len(spec.kinds) == SYSTEMONE_MAX_KINDS
+
+
+# ---------------------------------------------------------------------------
+# Response release / bounded-connector regressions
+#
+# The module-seam fakes above assert THAT release runs on every path past
+# the POST; the real-aiohttp tests below assert WHAT that release buys: a
+# response body the backend never reads must free its connector slot
+# immediately (aiohttp closes an unread body instead of pooling it), so a
+# bounded connector cannot be starved by status errors or cancellation.
+# ---------------------------------------------------------------------------
+
+
+class _UnreadableBodyResponse:
+    """2xx response whose payload never completes: ``json()`` parks on
+    ``gate``, so cancellation lands mid-body — exactly where an abandoned
+    response would otherwise pin its connector slot."""
+
+    def __init__(self):
+        self.status = 200
+        self.released = False
+        self.gate = asyncio.Event()
+
+    def release(self):
+        self.released = True
+
+    async def json(self):
+        await self.gate.wait()
+        raise ValueError('body never completed')
+
+
+@pytest.mark.parametrize(
+    ('status', 'payload', 'json_error', 'expected'),
+    [
+        (429, None, None, 'http_429'),
+        (500, None, None, 'http_5xx'),
+        (403, None, None, 'http_4xx'),
+        (302, None, None, 'malformed_response'),
+        (200, None, ValueError('bad json'), 'invalid_json'),
+        (200, ['not', 'a', 'dict'], None, 'invalid_json'),
+        (200, {}, None, 'malformed_response'),
+    ],
+)
+async def test_response_is_released_on_every_failure_path(monkeypatch, status, payload, json_error, expected):
+    response = _FakeResponse(status, payload, json_error=json_error)
+    session = _SessionStub(lambda url, kwargs: _return(response))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend()
+
+    result = await backend.evaluate('hello')
+
+    assert result.outcome == expected
+    assert response.released  # an abandoned response would pin a connector slot
+
+
+async def test_response_is_released_after_a_fully_read_success(monkeypatch):
+    response = _FakeResponse(200, {'answers': ANSWERS})
+    session = _SessionStub(lambda url, kwargs: _return(response))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend()
+
+    result = await backend.evaluate('hello')
+
+    assert result.outcome == 'score'
+    assert response.released  # a no-op after a full read, but the slot is handed back
+
+
+async def test_caller_cancellation_releases_the_in_flight_response(monkeypatch):
+    response = _UnreadableBodyResponse()
+    session = _SessionStub(lambda url, kwargs: _return(response))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend()
+
+    task = asyncio.create_task(backend.evaluate('hello'))
+    await asyncio.sleep(0.05)  # the POST returned; json() is parked on the body
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+
+    assert response.released  # release runs during the cancellation unwind
+
+
+# Real aiohttp transport (no module-seam fakes): a local server keeps the
+# error bodies open, and the backend runs on a real bounded connector. The
+# backend always posts to the joined ``/v1/systemone`` path.
+
+_HOLD_OPEN_CHUNKS = 50  # ≤5 s worst-case hold so suite teardown never hangs
+
+
+def _hold_open_handler(status, first_chunk):
+    """Answer ``status``, write ``first_chunk``, then keep the body open.
+
+    Exits early once the client disconnects — releasing an unread body closes
+    the connection — so a failing backend never wedges suite teardown."""
+
+    async def handler(request):
+        response = web.StreamResponse(status=status)
+        response.content_type = 'application/json'
+        await response.prepare(request)
+        await response.write(first_chunk)
+        for _ in range(_HOLD_OPEN_CHUNKS):
+            transport = request.transport
+            if transport is None or transport.is_closing():
+                break
+            await asyncio.sleep(0.1)
+        try:
+            await response.write_eof()
+        except ConnectionError:
+            pass
+        return response
+
+    return handler
+
+
+def _json_ok_handler(payload):
+    async def handler(request):
+        return web.json_response(payload)
+
+    return handler
+
+
+async def _start_streaming_server(routes):
+    """Run a real local aiohttp server on an ephemeral port; returns
+    ``(runner, base_url)``."""
+    app = web.Application()
+    for path, handler in routes.items():
+        app.router.add_post(path, handler)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, '127.0.0.1', 0)
+    await site.start()
+    port = site._server.sockets[0].getsockname()[1]
+    return runner, f'http://127.0.0.1:{port}'
+
+
+async def test_streaming_error_body_releases_the_bounded_connector(monkeypatch):
+    """Regression: a 500 whose body keeps streaming must not pin a connector
+    slot. Three concurrent evaluations over a limit-2 connector all classify
+    http_5xx at once — the third is served by a slot the first two released —
+    and no connection stays in the connector's acquired set. Without the
+    release, each failed response held its slot and the third evaluation
+    starved until its own client timeout."""
+    runner, base_url = await _start_streaming_server(
+        {'/v1/systemone': _hold_open_handler(500, b'{"error": "slow failure stream"}')}
+    )
+    session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=2))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend(_make_spec(base_url=base_url, timeout=2.0))
+
+    try:
+        results = await asyncio.wait_for(
+            asyncio.gather(backend.evaluate('t1'), backend.evaluate('t2'), backend.evaluate('t3')),
+            timeout=10.0,
+        )
+        assert [r.outcome for r in results] == ['http_5xx'] * 3
+        assert len(session.connector._acquired) == 0  # every slot was handed back
+    finally:
+        await session.close()
+        await runner.cleanup()
+
+
+async def test_cancellation_mid_streaming_body_releases_the_bounded_connector(monkeypatch):
+    """Regression: cancelling an evaluation while its payload is streaming
+    must free the connector slot during the unwind. With a limit-1 connector,
+    the very next request is served instantly over the freed slot — without
+    the release it starved waiting for the abandoned connection."""
+    runner, base_url = await _start_streaming_server(
+        {
+            '/v1/systemone': _hold_open_handler(200, b'{"answers": {"intolerance": '),  # never completes
+            '/probe': _json_ok_handler({'answers': ANSWERS}),
+        }
+    )
+    session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=1))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend(_make_spec(base_url=base_url))
+
+    try:
+        task = asyncio.create_task(backend.evaluate('hello'))
+        await asyncio.sleep(0.2)  # headers + first chunk are in; json() reads the open body
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+        assert len(session.connector._acquired) == 0
+        probe = await asyncio.wait_for(session.post(f'{base_url}/probe', json={}), timeout=5.0)
+        assert probe.status == 200
+        probe.release()
+    finally:
+        await session.close()
+        await runner.cleanup()

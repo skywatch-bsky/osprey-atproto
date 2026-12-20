@@ -102,9 +102,16 @@ class ClassifiersSourcesConfig(_ClassifierConfigBase):
     mapping) to ``parse_obj``, so this is a pydantic custom-root model:
     every entry passes through verbatim for the classifier framework's own
     parser (``udfs/classifiers/config.py``) to judge at load time.
+
+    Entry values are deliberately ``Any``: the classifier parser is the
+    two-tier policy's judge — a scalar, null, or list entry it rejects
+    becomes a single inert classifier with a one-time log while the rest of
+    the file loads. Typing the values stricter here would let the ENGINE
+    reject the whole config first, turning one malformed entry into a
+    ruleset-wide boot/push failure.
     """
 
-    __root__: Dict[str, Dict[str, Any]]
+    __root__: Dict[str, Any]
 
 
 # Sync sink default is 5s; the async runtime defaults to 2s. The native sinks

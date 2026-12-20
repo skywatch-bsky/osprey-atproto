@@ -79,7 +79,10 @@ default with a warning; must stay strictly below the ``ClassifierScore``
 Cancellation: only caller cancellation propagates out of
 :meth:`SystemOneBackend.evaluate`; a cancelled request abandons any granted
 HALF_OPEN breaker probe (so the breaker cannot strand) and re-opens with a
-fresh cooldown.
+fresh cooldown. Every path past the POST — status errors, parse and
+validation failures, unexpected internal faults, and cancellation mid-body —
+releases the response before returning, so an unread streaming error body
+cannot pin a bounded connector slot.
 """
 
 import asyncio
@@ -122,6 +125,27 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     """
     try:
         logger.log(level, msg, *args, **kwargs)
+    except Exception:
+        pass
+
+
+def _release_response(response: Optional[aiohttp.ClientResponse]) -> None:
+    """Hand a response's connector slot back on every path past the POST.
+
+    A status error, parse failure, or caller cancellation that abandons the
+    ``ClientResponse`` leaves its connection in the connector's acquired set:
+    an unread streaming error body then pins that slot until the connector is
+    torn down, starving a bounded pool. ``release()`` frees the slot
+    immediately — for a payload not read to EOF, aiohttp closes the
+    connection instead of pooling it, so nothing has to drain an error body —
+    and is a no-op after a fully read payload. It is synchronous in the
+    pinned aiohttp, so it completes even while a cancellation unwinds. It
+    must never raise: a release fault must not alter the classified outcome.
+    """
+    if response is None:
+        return
+    try:
+        response.release()
     except Exception:
         pass
 
@@ -480,7 +504,7 @@ class SystemOneBackend:
 
         session = await get_shared_session()
         transport_outcome: Optional[Outcome] = None
-        response = None
+        response: Optional[aiohttp.ClientResponse] = None
         try:
             # Redirects are refused: a 307/308 would replay this POST
             # (including any auth header and the document) to another
@@ -506,58 +530,70 @@ class SystemOneBackend:
             transport_outcome = Outcome.CONNECTION_ERROR
 
         if transport_outcome is not None:
+            # No response object exists: aiohttp already tore down the failed
+            # request's transport, so there is no connector slot to hand back.
             return self._fail(transport_outcome, permit, cell)
 
-        status = response.status
-        if status == 429:
-            return self._fail(Outcome.HTTP_429, permit, cell)
-        if status >= 500:
-            return self._fail(Outcome.HTTP_5XX, permit, cell)
-        if status >= 400:
-            # Deterministic capability/config failure: the caller's problem,
-            # not the service's health — fail open without breaker count.
-            return self._fail(Outcome.HTTP_4XX, permit, cell)
-        if status >= 300:
-            # 3xx (redirects refused above) or other unexpected statuses are
-            # unusable responses.
-            return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
-
         try:
-            data = await response.json()
-        except (ValueError, aiohttp.ContentTypeError):
-            return self._fail(Outcome.INVALID_JSON, permit, cell)
-        if not isinstance(data, dict):
-            return self._fail(Outcome.INVALID_JSON, permit, cell)
-
-        answers = data.get('answers')
-        if not isinstance(answers, dict):
-            return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
-
-        # All-or-nothing validation: every declared kind must carry a usable
-        # P(yes), or the whole response is rejected (one request answers all
-        # kinds — a partial answer set is a malformed response).
-        scores: dict[str, float] = {}
-        for kind_name in self.kinds_map:
-            entry = answers.get(kind_name)
-            if not isinstance(entry, dict):
+            status = response.status
+            if status == 429:
+                return self._fail(Outcome.HTTP_429, permit, cell)
+            if status >= 500:
+                return self._fail(Outcome.HTTP_5XX, permit, cell)
+            if status >= 400:
+                # Deterministic capability/config failure: the caller's problem,
+                # not the service's health — fail open without breaker count.
+                return self._fail(Outcome.HTTP_4XX, permit, cell)
+            if status >= 300:
+                # 3xx (redirects refused above) or other unexpected statuses are
+                # unusable responses.
                 return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
-            value = _validate_noul(entry.get('noul'))
-            if value is None:
-                return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
-            scores[kind_name] = value
 
-        # Success — recorded only after every score is fully validated. The
-        # request duration is written to THIS invocation's cell (the owner
-        # of the actual request); memo hits and sibling joins carry no
-        # duration, so the caller's latency histogram observes real requests
-        # only.
-        self._breaker.record_success(permit)
-
-        if start is not None:
             try:
-                raw = _now() - start
-                if _is_finite_number(raw) and raw >= 0:
-                    cell['duration'] = float(raw)
-            except Exception:
-                pass
-        return _FetchResult(scores=scores)
+                data = await response.json()
+            except (ValueError, aiohttp.ContentTypeError):
+                return self._fail(Outcome.INVALID_JSON, permit, cell)
+            if not isinstance(data, dict):
+                return self._fail(Outcome.INVALID_JSON, permit, cell)
+
+            answers = data.get('answers')
+            if not isinstance(answers, dict):
+                return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
+
+            # All-or-nothing validation: every declared kind must carry a usable
+            # P(yes), or the whole response is rejected (one request answers all
+            # kinds — a partial answer set is a malformed response).
+            scores: dict[str, float] = {}
+            for kind_name in self.kinds_map:
+                entry = answers.get(kind_name)
+                if not isinstance(entry, dict):
+                    return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
+                value = _validate_noul(entry.get('noul'))
+                if value is None:
+                    return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
+                scores[kind_name] = value
+
+            # Success — recorded only after every score is fully validated. The
+            # request duration is written to THIS invocation's cell (the owner
+            # of the actual request); memo hits and sibling joins carry no
+            # duration, so the caller's latency histogram observes real requests
+            # only.
+            self._breaker.record_success(permit)
+
+            if start is not None:
+                try:
+                    raw = _now() - start
+                    if _is_finite_number(raw) and raw >= 0:
+                        cell['duration'] = float(raw)
+                except Exception:
+                    pass
+            return _FetchResult(scores=scores)
+        finally:
+            # Every path past the POST — status failures, parse and validation
+            # failures, unexpected internal faults, and caller cancellation
+            # mid-body — hands the connector slot back before returning.
+            # Without this, an unread streaming error body pins its connection
+            # in the connector's acquired set until teardown and starves a
+            # bounded pool. The helper is no-throw and runs after the outcome
+            # is classified, so release health cannot alter the result.
+            _release_response(response)
