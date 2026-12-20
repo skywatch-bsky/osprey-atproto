@@ -98,7 +98,7 @@ ALTER TABLE default.url_cosharing_runs ADD COLUMN IF NOT EXISTS excluded_shares_
 
 -- Materialized view for daily pair generation
 -- Uses REFRESH EVERY 1 DAY with APPEND to run the full SELECT once daily and append results
--- This is experimental in ClickHouse 24.1 but production-ready in 24.10+
+-- Production-ready since ClickHouse 24.10 (experimental in 24.1)
 -- The view populates url_cosharing_pairs with daily pair data
 -- Pair generation logic:
 --   1. For each URL on yesterday, collect distinct accounts that shared it

@@ -53,7 +53,7 @@ TTL run_date + INTERVAL 7 DAY DELETE;
 
 -- Materialized view for daily pair generation
 -- Uses REFRESH EVERY 1 DAY with APPEND to run the full SELECT once daily and append results
--- This is experimental in ClickHouse 24.1 but production-ready in 24.10+
+-- Production-ready since ClickHouse 24.10 (experimental in 24.1)
 -- The view populates quote_cosharing_pairs with daily pair data
 -- Pair generation logic:
 --   1. For each quoted URI on yesterday, collect distinct accounts that quoted it
