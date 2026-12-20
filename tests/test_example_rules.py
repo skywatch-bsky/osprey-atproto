@@ -36,6 +36,7 @@ APPLY_IF_RE = re.compile(r'apply_if=([A-Za-z_][A-Za-z0-9_]*)')
 IDENT_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 ATPROTO_LABEL_BLOCK_RE = re.compile(r'AtprotoLabel\((.*?)\n\)', re.DOTALL)
 LABEL_NAME_RE = re.compile(r"label='([^']+)'")
+CLASSIFIER_ID_RE = re.compile(r"classifier_id='([^']+)'")
 
 
 def _strip_comments(text: str) -> str:
@@ -194,22 +195,28 @@ CAPABILITIES: list[tuple[str, str, str, str | None]] = [
         'PostSpamPatternMatchedRule',
     ),
     (
-        'ML scorer: SkywatchSpamTitleScore',
-        'rules/record/starterpack/spam_title_rule.sml',
-        r'SkywatchSpamTitleScore\(\s*document=StarterpackName,',
-        'SpamTitledStarterpackRule',
-    ),
-    (
-        'ML scorer: SkywatchHateScore',
+        'ML classifier: ClassifierScore over a local sequence-classification checkpoint',
         'rules/record/post/hate_score_rule.sml',
-        r'SkywatchHateScore\(\s*text=PostTextCleaned,',
+        r"ClassifierScore\(\s*classifier_id='example-hate',\s*text=PostTextCleaned,",
         'HateScoredPostRule',
     ),
     (
-        'remote scorer: ShieldEvaluate',
+        'ML classifier: ClassifierScore over a local pooled-student checkpoint',
+        'rules/record/starterpack/spam_title_rule.sml',
+        r"ClassifierScore\(\s*classifier_id='example-spam-title',\s*text=StarterpackName,",
+        'SpamTitledStarterpackRule',
+    ),
+    (
+        'remote classifier: ClassifierScore via the llm backend',
         'rules/record/post/shield_rule.sml',
-        r'ShieldEvaluate\(',
+        r"ClassifierScore\(\s*classifier_id='example-shield-intolerance',",
         'ShieldFlaggedPostRule',
+    ),
+    (
+        'remote classifier: ClassifierScore via the systemone backend',
+        'rules/record/post/jev_classifier_rule.sml',
+        r"ClassifierScore\(\s*classifier_id='example-jev-intolerance',",
+        'JevFlaggedPostRule',
     ),
     (
         'language detection: SkywatchDetectLanguage (active by default)',
@@ -350,6 +357,34 @@ def test_emitted_labels_declared() -> None:
     unused = declared - emitted
     assert not undeclared, f'labels emitted by rules but not declared in config/labels.yaml: {sorted(undeclared)}'
     assert not unused, f'labels declared in config/labels.yaml but never emitted by any rule: {sorted(unused)}'
+
+
+def test_classifier_ids_declared() -> None:
+    """Every ``classifier_id=`` the rules reference is declared in
+    ``config/classifiers.yaml`` (the classifier mirror of the label
+    declaration check). The inverse direction is deliberately NOT required:
+    a ruleset may declare classifiers no rule currently references (the
+    shipped exemplar declares example-pii as a shape example)."""
+    import yaml
+
+    doc = yaml.safe_load(_read('config/classifiers.yaml'))
+    classifiers = doc.get('classifiers') if isinstance(doc, dict) else None
+    assert isinstance(classifiers, dict) and classifiers, (
+        'config/classifiers.yaml must declare a non-empty classifiers mapping'
+    )
+
+    referenced: set[str] = set()
+    for path in sorted(_reachable_files()):
+        text = _strip_comments(path.read_text(encoding='utf-8'))
+        for match in CLASSIFIER_ID_RE.finditer(text):
+            referenced.add(match.group(1))
+
+    assert referenced, 'the example ruleset must reference at least one classifier_id'
+    undeclared = referenced - set(classifiers)
+    assert not undeclared, (
+        'classifier ids referenced by rules but not declared in '
+        f'config/classifiers.yaml: {sorted(undeclared)}'
+    )
 
 
 if __name__ == '__main__':

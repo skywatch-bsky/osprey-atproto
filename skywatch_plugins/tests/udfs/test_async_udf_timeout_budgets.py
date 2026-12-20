@@ -18,30 +18,20 @@ from udfs.cache import (
     GetWindowCount,
     IncrementWindow,
 )
-from udfs.hate_score import SkywatchHateScore
+from udfs.classifier_score import ClassifierScore
 from udfs.lang_detect import SkywatchDetectLanguage
-from udfs.pii_score import SkywatchPiiScore
 from udfs.resolve_host_ips import ResolveHostIps
 from udfs.resolve_urls import ResolveShortenedUrls
-from udfs.sentiment import AnalyzeSentiment
-from udfs.shield import ShieldEvaluate
-from udfs.spam_title import SkywatchSpamTitleScore
 from udfs.standard.verify import VerifyDocumentPublication, VerifyStandardPublication
-from udfs.toxicity import AnalyzeToxicity
 
 # Documented budgets (see udfs/AGENTS.md and each module's docstring).
 _BUDGETS = {
     ResolveShortenedUrls: 30.0,  # >= 3 s x longest URL list
     ResolveHostIps: 15.0,  # DNS lifetime x retries
-    AnalyzeSentiment: 15.0,  # 10 s client + margin
-    AnalyzeToxicity: 15.0,  # 10 s client + margin
     VerifyDocumentPublication: 25.0,  # 20 s whole-fetch + margin
     VerifyStandardPublication: 25.0,  # 20 s whole-fetch + margin
-    ShieldEvaluate: 60.0,  # worst-case breaker retry cycle
-    SkywatchSpamTitleScore: 60.0,  # steady-state forward pass (load inside bridge)
-    SkywatchHateScore: 60.0,  # backstop above the 30 s internal admission deadline
+    ClassifierScore: 60.0,  # max budget across backends; every backend-internal budget stays strictly below
     SkywatchDetectLanguage: 60.0,  # class backstop; the measured one-time lazy build is 0.10 s and steady state is sub-ms
-    SkywatchPiiScore: 15.0,  # 10 s client + margin
     CacheGetStr: 5.0,
     CacheGetInt: 5.0,
     CacheGetFloat: 5.0,

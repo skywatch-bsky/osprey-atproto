@@ -32,11 +32,7 @@ _ASYNC_MODULES = (
     'udfs.cache',
     'udfs.resolve_urls',
     'udfs.resolve_host_ips',
-    'udfs.sentiment',
-    'udfs.toxicity',
-    'udfs.shield',
-    'udfs.spam_title',
-    'udfs.hate_score',
+    'udfs.classifier_score',
     'udfs.lang_detect',
     'udfs.standard.verify',
 )

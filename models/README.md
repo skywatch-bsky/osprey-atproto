@@ -1,9 +1,50 @@
 # Local model checkpoints
 
-Gitignored runtime artifacts for in-process (CPU) scorer UDFs. Bind-mounted
-read-only into `osprey-worker` containers by `docker-compose.yaml`
-(`/osprey/models`). Never commit these files — they are 1+ GB binaries,
-regenerable from the spam-classifier-lab repository's recorded provenance.
+Stage local `ClassifierScore` checkpoints under `models/<classifier-id>/`. Compose mounts `models/` read-only at `/osprey/models` in the worker. Git ignores the checkpoint files. Without them, the example classifiers return `None` without loading a model.
+
+## Choose the layout
+
+| Family | Files under `models/<classifier-id>/` | What the registry checks |
+| --- | --- | --- |
+| `sequence_classification` | `config.json`, `tokenizer_config.json`, tokenizer files, and exactly one of `model.safetensors` or `pytorch_model.bin` | `sha256` identifies the weights. `primary_label` names the default score in `id2label`. |
+| `pooled_student` | `student/{best.pt,calibration.json,manifest.json}` and `encoder/` with the encoder configuration, tokenizer, and weights | `sha256` identifies `student/best.pt`. The calibration temperature must match the manifest. |
+
+The [example registry](../example_rules/config/classifiers.yaml) already names both directories and pins both digests. To reuse existing files, copy the **contents** of each old directory to its destination:
+
+| Existing directory under `models/` | Destination under `models/` |
+| --- | --- |
+| `dynabench-r4-target-v1/` | `example-hate/` |
+| `skywatch-spam-v0.4-small/` | `example-spam-title/student/` |
+| `mmBERT-small/` | `example-spam-title/encoder/` |
+
+## Record provenance and refresh a checkpoint
+
+Use this template for each new classifier:
+
+| Field | What to record |
+| --- | --- |
+| Identity | Classifier ID, family, source repository, pinned revision, and license status for the weights and data. |
+| Files | One row per artifact with its staged path and SHA-256 digest. |
+| Inputs and scores | Input field, truncation length, label mapping or calibration temperature, and known limitations. |
+| Verification | Smoke fixture path, recorded probe scores, tolerances, and benchmark conditions. |
+| Refresh | Source files to copy, registry fields to update, and checks to run before restart. |
+
+1. Stage the pinned files in the layout for the classifier family.
+2. Compare `sha256sum` for each file with the source record.
+3. For new weights, update the registry digest and the recorded fixtures together. Check `primary_label` against the sequence checkpoint’s `id2label`.
+4. From the repository root, run the gated checks:
+
+   ```sh
+   uv run pytest -m local_model skywatch_plugins/tests/udfs/classifiers/test_local_backends.py -rs
+   ```
+
+   A skip does not verify a checkpoint. `TestLocalModelSmokeSequence` checks the hate model. `TestLocalModelSmokeStudent` checks the title model.
+
+5. Restart workers after replacing a loaded checkpoint.
+
+## Historical model records
+
+The following two records preserve the original digests, probe results, benchmark conditions, and refresh procedures. Their UDF names, environment settings, test paths, and staging paths describe the old deployment. Use the registry, destinations, and smoke command above for current deployments.
 
 ## dynabench-r4-target-v1 (used by `SkywatchHateScore`)
 

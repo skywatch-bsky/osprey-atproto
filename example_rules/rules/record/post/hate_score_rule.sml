@@ -1,11 +1,13 @@
-# Example ruleset — local hate-speech scorer rule (INERT WITHOUT CHECKPOINT).
+# Example ruleset — local hate-speech classifier rule (INERT WITHOUT CHECKPOINT).
 #
-# Demonstrates: SkywatchHateScore. The DynaBench-R4 checkpoint is an
-# operator-staged artifact: unset OSPREY_HATE_LOCAL_MODEL_DIR (the default)
-# makes the UDF a no-op that returns None — the rule never fires. Activation:
-# stage the checkpoint under models/ (see models/README.md) and set
-# OSPREY_HATE_LOCAL_MODEL_DIR / OSPREY_HATE_LOCAL_SHA256 in
-# docker-compose.override.yaml (see docker-compose.override.yaml.example).
+# Demonstrates: ClassifierScore with a local sequence-classification
+# checkpoint. The checkpoint is an operator-staged artifact: with
+# models/example-hate absent (the default), the classifier's presence guard
+# returns skipped_unconfigured — the UDF returns None and the rule never
+# fires. Activation: stage the checkpoint under models/example-hate/ (see
+# models/README.md for the layout and provenance). The model path, digest,
+# and tuning live in config/classifiers.yaml (entry example-hate) — staging
+# alone activates the classifier, no config edit.
 
 Import(
   rules=[
@@ -15,7 +17,8 @@ Import(
   ],
 )
 
-ExampleHateScore: Optional[float] = SkywatchHateScore(
+ExampleHateScore: Optional[float] = ClassifierScore(
+  classifier_id='example-hate',
   text=PostTextCleaned,
   when_all=[IsCreate, PostText != ''],
 )
@@ -32,7 +35,7 @@ HateScoredPostRule = Rule(
     ExampleHateScore != None,
     ExampleHateScoreUnwrapped > 0.9,
   ],
-  description=f'Post by {Handle} scored {ExampleHateScoreUnwrapped} by the example hate-speech scorer',
+  description=f'Post by {Handle} scored {ExampleHateScoreUnwrapped} by the example hate-speech classifier',
 )
 
 WhenRules(
@@ -42,7 +45,7 @@ WhenRules(
       entity=AtUri,
       cid=Cid,
       label='example-hate',
-      comment=f'Post by {Handle} scored {ExampleHateScoreUnwrapped} by the local hate-speech scorer (inert until OSPREY_HATE_LOCAL_MODEL_DIR is set)',
+      comment=f'Post by {Handle} scored {ExampleHateScoreUnwrapped} by the local hate-speech classifier (inert until models/example-hate is staged; see config/classifiers.yaml)',
       expiration_in_hours=None,
     ),
   ],

@@ -90,53 +90,35 @@ class PromMetrics:
             documentation='Time taken to insert to Clickhouse',
         )
 
-        self.shield_evaluations = Counter(
-            name='shield_evaluations',
+        self.classifier_evaluations = Counter(
+            name='classifier_evaluations',
             namespace=NAMESPACE,
-            documentation='ShieldEvaluate executions by outcome (score or skip reason)',
-            labelnames=['outcome'],
+            documentation='ClassifierScore executions by classifier and outcome (score or skip/failure reason)',
+            labelnames=['classifier', 'outcome'],
         )
 
-        self.shield_inference_outcomes = Counter(
-            name='shield_inference_outcomes',
+        self.classifier_inference_outcomes = Counter(
+            name='classifier_inference_outcomes',
             namespace=NAMESPACE,
-            documentation='Shield inference HTTP round-trip outcomes by category',
-            labelnames=['outcome'],
+            documentation='Classifier inference attempts by classified outcome (transport/HTTP/parse failures, breaker-state skips, internal timeouts)',
+            labelnames=['classifier', 'outcome'],
         )
 
-        self.shield_inference_in_flight = Gauge(
-            name='shield_inference_in_flight',
+        self.classifier_score = Histogram(
+            name='classifier_score',
             namespace=NAMESPACE,
-            documentation='Shield inference requests currently in flight',
+            buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95),
+            documentation='Scores returned by ClassifierScore, by classifier and score kind (same buckets as the legacy hate_score/shield_score for comparable dashboards)',
+            labelnames=['classifier', 'kind'],
         )
 
-        self.shield_inference_in_flight_high_water = Gauge(
-            name='shield_inference_in_flight_high_water',
-            namespace=NAMESPACE,
-            documentation='Maximum concurrent shield inference requests observed',
-        )
-
-        self.shield_document_chars = Histogram(
-            name='shield_document_chars',
+        self.classifier_inference_duration_seconds = Histogram(
+            name='classifier_inference_duration_seconds',
             namespace=NAMESPACE,
             buckets=(
-                64,
-                128,
-                256,
-                512,
-                1024,
-                2048,
-                4096,
-                8192,
-            ),
-            documentation='Character count of documents sent to shield inference',
-        )
-
-        self.shield_inference_duration = Histogram(
-            name='shield_inference_duration_seconds',
-            namespace=NAMESPACE,
-            buckets=(
+                0.005,
                 0.01,
+                0.025,
                 0.05,
                 0.1,
                 0.25,
@@ -147,86 +129,29 @@ class PromMetrics:
                 10.0,
                 30.0,
             ),
-            documentation='Shield inference HTTP round-trip duration (seconds)',
+            documentation='Classifier inference duration (seconds): local CPU forward passes and remote round trips alike (bucket union of the legacy hate/spam and shield/pii families)',
+            labelnames=['classifier'],
         )
 
-        self.shield_score = Histogram(
-            name='shield_score',
+        self.classifier_in_flight = Gauge(
+            name='classifier_in_flight',
             namespace=NAMESPACE,
-            buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95),
-            documentation='Shield scores returned by ShieldEvaluate (exact yes-probability in exact mode, approximate in topk mode)',
+            documentation='Classifier inference requests currently in flight: request-level counts from the LLM backend tracker, dispatch-level counts around http/systemone evaluate() calls (approximates concurrent requests)',
+            labelnames=['classifier'],
         )
 
-        self.spam_title_evaluations = Counter(
-            name='spam_title_evaluations',
+        self.classifier_in_flight_high_water = Gauge(
+            name='classifier_in_flight_high_water',
             namespace=NAMESPACE,
-            documentation='SkywatchSpamTitleScore executions by outcome (score or skip/failure reason)',
-            labelnames=['outcome'],
+            documentation='Maximum concurrent classifier inference requests observed per classifier (LLM: request-level; http/systemone: dispatch-level)',
+            labelnames=['classifier'],
         )
 
-        self.spam_title_score = Histogram(
-            name='spam_title_score',
+        self.classifier_model_loaded = Gauge(
+            name='classifier_model_loaded',
             namespace=NAMESPACE,
-            buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95),
-            documentation='Spam probabilities returned by SkywatchSpamTitleScore (same buckets as shield_score for comparable dashboards)',
-        )
-
-        self.spam_title_inference_duration_seconds = Histogram(
-            name='spam_title_inference_duration_seconds',
-            namespace=NAMESPACE,
-            buckets=(
-                0.005,
-                0.01,
-                0.025,
-                0.05,
-                0.1,
-                0.25,
-                0.5,
-                1.0,
-            ),
-            documentation='Local spam title CPU inference duration (seconds)',
-        )
-
-        self.spam_title_model_loaded = Gauge(
-            name='spam_title_model_loaded',
-            namespace=NAMESPACE,
-            documentation='Whether the local spam title model is loaded in this worker process (1) or not (0)',
-        )
-
-        self.hate_score_evaluations = Counter(
-            name='hate_score_evaluations',
-            namespace=NAMESPACE,
-            documentation='SkywatchHateScore executions by outcome (score or skip/failure reason)',
-            labelnames=['outcome'],
-        )
-
-        self.hate_score = Histogram(
-            name='hate_score',
-            namespace=NAMESPACE,
-            buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95),
-            documentation='P(hate) returned by SkywatchHateScore (same buckets as shield_score for comparable dashboards)',
-        )
-
-        self.hate_score_inference_duration_seconds = Histogram(
-            name='hate_score_inference_duration_seconds',
-            namespace=NAMESPACE,
-            buckets=(
-                0.005,
-                0.01,
-                0.025,
-                0.05,
-                0.1,
-                0.25,
-                0.5,
-                1.0,
-            ),
-            documentation='Local hate speech CPU inference duration (seconds)',
-        )
-
-        self.hate_score_model_loaded = Gauge(
-            name='hate_score_model_loaded',
-            namespace=NAMESPACE,
-            documentation='Whether the local hate model is loaded in this worker process (1) or not (0)',
+            documentation='Whether a local classifier model is loaded in this worker process (1) or not (0), per classifier',
+            labelnames=['classifier'],
         )
 
         self.lang_detect_evaluations = Counter(
@@ -261,28 +186,6 @@ class PromMetrics:
             namespace=NAMESPACE,
             documentation='Threshold decisions by detected ISO 639-1/639-3 language code (drift and threshold-tuning signal)',
             labelnames=['language'],
-        )
-
-        self.pii_score_evaluations = Counter(
-            name='pii_score_evaluations',
-            namespace=NAMESPACE,
-            documentation='SkywatchPiiScore executions by outcome (score or skip/failure reason)',
-            labelnames=['outcome'],
-        )
-
-        self.pii_score = Histogram(
-            name='pii_score',
-            namespace=NAMESPACE,
-            buckets=(0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95),
-            documentation='PII sigmoid score returned by SkywatchPiiScore, by score kind (asking/giving/off_platform; same buckets as hate_score for comparable dashboards)',
-            labelnames=['kind'],
-        )
-
-        self.pii_score_inference_duration_seconds = Histogram(
-            name='pii_score_inference_duration_seconds',
-            namespace=NAMESPACE,
-            buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0),
-            documentation='Remote PII classifier HTTP round-trip duration (seconds)',
         )
 
         self._initialized = True

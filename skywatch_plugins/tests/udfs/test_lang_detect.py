@@ -1356,7 +1356,7 @@ class TestImportInvariants:
 
         names = [u.__name__ for u in register_async_plugins.register_udfs()]
         assert names.count('SkywatchDetectLanguage') == 1
-        assert abs(names.index('SkywatchDetectLanguage') - names.index('SkywatchHateScore')) == 1
+        assert abs(names.index('SkywatchDetectLanguage') - names.index('ClassifierScore')) == 1
 
     async def test_arguments_fields_and_docstrings(self):
         """AST-extracted docstrings must be plain string literals directly

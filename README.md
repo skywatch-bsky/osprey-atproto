@@ -93,7 +93,7 @@ Compose supplies these services for development. You do not need separate local 
 
 ### Optional credentials and models
 
-The template leaves `OSPREY_SHIELD_ENDPOINT` and `OSPREY_SHIELD_MODEL` empty. The empty endpoint keeps Shield rules inactive. `OSPREY_BLUESKY_PDS_URL` defaults to `https://bsky.social`.
+The example classifiers have no local checkpoints or remote URLs by default. The worker does not load classifier models or send text to scoring services. `OSPREY_BLUESKY_PDS_URL` defaults to `https://bsky.social`.
 
 **Before enabling label emission, review the active rules and output sinks. They can apply moderation actions to external services.**
 
@@ -108,9 +108,9 @@ For label emission, supply these values in `.env`:
 
 `LABEL_VALUE_SOURCE_DIDS` controls trusted label sources for reads, not the identity that emits labels. Its public defaults match [labelers.yaml](labelers.yaml). Keep both files aligned when changing trusted sources.
 
-For Shield rules, configure `OSPREY_SHIELD_ENDPOINT`, `OSPREY_SHIELD_MODEL`, and `OSPREY_SHIELD_API_KEY` in `.env`. These values identify the scoring service URL, served model, and service API key.
+Configure `ClassifierScore` in your ruleset’s `config/classifiers.yaml`. The [example registry](example_rules/config/classifiers.yaml) shows each backend. For HTTP, set `url`. For an LLM or System One service, set `base_url`. If the service requires a key, pass it to the worker through the environment variable named by `api_key_env`. Do not put the key in the ruleset.
 
-For local scorer rules, prepare checkpoints as described in [models/README.md](models/README.md). Without model settings, those rules stay inactive.
+For local classifiers, [stage the checkpoints](models/README.md) in the configured directories. The example local classifiers need no configuration change.
 
 Before exposing database ports beyond localhost, replace the development database passwords in `.env`. The template sets `TAILNET_IP=127.0.0.1` for the optional override's ClickHouse bindings.
 
