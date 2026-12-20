@@ -1,3 +1,0 @@
-# Use the full default rule set for the public repository.
-[extend]
-useDefault = true
