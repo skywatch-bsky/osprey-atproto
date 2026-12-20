@@ -31,3 +31,9 @@ repos:
         types_or: [python, pyi]
         language: system
         pass_filenames: false
+      - id: proto-codegen-fresh
+        name: proto-codegen-fresh
+        entry: uv run python scripts/check_proto_codegen.py
+        language: system
+        pass_filenames: false
+        files: ^(proto/.*|osprey_rpc/.*)$

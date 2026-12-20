@@ -3,7 +3,9 @@ name: Release Contract
 # Host-side contract tests for the public release (Phase 1/2 of the
 # open-core split): compose secrets parameterization, env-example coverage,
 # example-ruleset compile + capability coverage + wiring + label
-# declarations. These live under root tests/ — deliberately outside
+# declarations, protobuf codegen freshness + kept-tree inventory,
+# osprey-rpc standalone packaging, and dependency pin alignment. These
+# live under root tests/ — deliberately outside
 # pyproject.toml's testpaths because the in-container suite has no Docker
 # socket and no .git; they run by explicit path here, with a JUnit-verified
 # zero-skips policy so a vacuously-green run is impossible.
@@ -75,6 +77,7 @@ jobs:
         run: |
           mkdir -p /tmp/test-results
           uv run --no-sync pytest tests/test_compose_secrets.py tests/test_example_rules.py \
+            tests/test_proto_codegen_fresh.py tests/test_osprey_rpc_package.py tests/test_dependency_pins.py \
             --junitxml=/tmp/test-results/junit-contract.xml
 
       # (5) Zero-skips policy, asserted from the JUnit report: the executed
@@ -86,7 +89,7 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          EXPECTED_TESTS = 8  # 4 compose-secrets + 4 example-rules contract tests
+          EXPECTED_TESTS = 16  # 4 compose-secrets + 4 example-rules + 4 proto-codegen + 2 packaging + 2 dependency-pin
 
           root = ET.parse('/tmp/test-results/junit-contract.xml').getroot()
           suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')
