@@ -64,7 +64,7 @@ TTL run_date + INTERVAL 7 DAY DELETE;
 --      collaboration weighting), where k_uri is the number of accounts quoting
 --      that URI that day; k_uri >= 3 is guaranteed by the HAVING clause
 CREATE MATERIALIZED VIEW IF NOT EXISTS default.quote_cosharing_pairs_mv
-REFRESH EVERY 1 DAY APPEND
+REFRESH EVERY 1 DAY
 TO default.quote_cosharing_pairs
 AS
 WITH uri_quoters AS (

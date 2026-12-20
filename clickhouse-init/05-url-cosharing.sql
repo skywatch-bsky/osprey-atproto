@@ -109,7 +109,7 @@ ALTER TABLE default.url_cosharing_runs ADD COLUMN IF NOT EXISTS excluded_shares_
 --      collaboration weighting), where k_url is the number of accounts sharing
 --      that URL that day; k_url >= 3 is guaranteed by the HAVING clause
 CREATE MATERIALIZED VIEW IF NOT EXISTS default.url_cosharing_pairs_mv
-REFRESH EVERY 1 DAY APPEND
+REFRESH EVERY 1 DAY
 TO default.url_cosharing_pairs
 AS
 WITH url_sharers AS (
