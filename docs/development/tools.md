@@ -32,7 +32,7 @@ uv run ruff check path/to/file.py
 ## ty - Type Checking
 
 Configure ty in the root `pyproject.toml` under `[tool.ty]`. The explicit Python target is 3.14.
-The check includes the source directories of all four workspace members. Tests and generated protobuf files are excluded.
+The check includes the source directories of all three workspace members. Tests and generated protobuf files are excluded.
 Adding tests to the type-checking scope is a separate follow-up.
 
 ```bash
@@ -110,7 +110,7 @@ uv lock --upgrade
 
 **Rule**: A single-file Python script declares its dependencies in a PEP 723 metadata block at the top. Run the script with `uv run <script>`. uv resolves the declared dependencies and runs the script with no venv activation. Multi-file projects do not use PEP 723. They keep `pyproject.toml`.
 
-Exception: a script that imports first-party workspace modules cannot declare its dependency set in PEP 723 metadata without drifting from `uv.lock`. Such scripts carry no PEP 723 block and run in the workspace environment with `uv run python <script>` (see `scripts/smoke_clickhouse_async_sink.py`).
+Exception: a script that imports first-party workspace modules cannot declare its dependency set in PEP 723 metadata without drifting from `uv.lock`. Such scripts carry no PEP 723 block and run in the workspace environment with `uv run python <script>` (see `scripts/smoke_clickhouse_async_sink.py`). `scripts/check_proto_codegen.py` stays workspace-run for a different reason: it shells out to `gen-protos.sh` so the protobuf codegen it compares against comes from the workspace's pinned `grpcio-tools` in `uv.lock`, not from an isolated script environment.
 
 **Script header format**:
 
@@ -133,6 +133,6 @@ uv run path/to/script.py
 uv add --script path/to/script.py package-name
 ```
 
-**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and a bash script. `example_data/` holds bash scripts and a JSON template. The convention governs future standalone single-file scripts.
+**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `check_proto_codegen.py` (workspace-run protobuf codegen freshness checker and the `proto-codegen-fresh` pre-commit hook, run with `uv run python scripts/check_proto_codegen.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and bash scripts (`smoke_public_boot.sh`, `verify_public_release.sh`, `verify-freethreading.sh`). `example_data/` holds bash scripts and a JSON template. The convention governs future standalone single-file scripts.
 
 **Out of scope**: Git submodules (`sidecars/`). Each sidecar is a multi-file project with its own `pyproject.toml`. See `docs/statistical-sidecars.md`.

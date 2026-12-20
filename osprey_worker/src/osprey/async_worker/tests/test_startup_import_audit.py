@@ -432,9 +432,7 @@ def test_production_startup_is_gevent_free() -> None:
                 f'{rules_path}, which has no non-empty main.sml — explicitly '
                 'configured rules must compile, not silently degrade'
             )
-        pytest.skip(
-            f'default rules directory {rules_path} has no non-empty main.sml (ruleset not checked out)'
-        )
+        pytest.skip(f'default rules directory {rules_path} has no non-empty main.sml (ruleset not checked out)')
     result = _run_audit_script()
 
     if result['error']:
