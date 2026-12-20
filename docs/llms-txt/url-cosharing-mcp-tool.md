@@ -3,6 +3,10 @@
 > llms.txt for a Claude agent implementing a skill and MCP tool to query the URL co-sharing cluster data.
 > Paths in this briefing reflect the repository tree when it was written. The sidecar implementation now lives in the `sidecars/url_cosharing/` git submodule.
 
+**Status of this document.** This is a handoff briefing, not user documentation. The MCP tool surface and skill design below are proposals — no implementation or review is recorded here. The sidecar was not consulted for this briefing, and the deployed schema is defined in `clickhouse-init/05-url-cosharing.sql`. Companion documents: [statistical-sidecars.md](../statistical-sidecars.md) (methods) and [calibration.md](../calibration.md) (operations and tuning).
+
+**Key facts for query design.** The pipeline runs daily and writes results for the completed day, so the most recent data is `today() - 1`. `url_cosharing_pairs` and `url_cosharing_membership` have a 7-day TTL; `url_cosharing_clusters` is retained indefinitely. Pairs exist only for URLs shared by at least the minimum-cosharers threshold (3 in the schema's `HAVING` clause and the documented default), so pair-level queries cannot see below that floor.
+
 ## What This System Does
 
 The URL co-sharing sidecar detects coordinated inauthentic behaviour on Bluesky by finding clusters of accounts that repeatedly share the same URLs on the same day. It builds a weighted graph (nodes = accounts, edge weight = number of co-shared URLs), runs Leiden community detection, and tracks how clusters evolve day-to-day.
@@ -123,7 +127,9 @@ WHERE cluster_id = '{cluster_id}'
 ORDER BY run_date
 ```
 
-### Find today's largest clusters
+### Find the most recent day's largest clusters
+
+The pipeline writes results for the completed day, so the most recent data is `today() - 1`.
 
 ```sql
 SELECT cluster_id, member_count, total_weight, unique_urls,
@@ -156,6 +162,8 @@ WHERE has(p.shared_urls, '{url}')
   AND p.date >= today() - 7
 ```
 
+This search is bounded by the pairs pipeline: URLs below the minimum-cosharers floor never generate pairs, and the 7-day TTL limits the window. Validate the join's result shape on your deployment before relying on it as exhaustive.
+
 ## MCP Tool Design Guidance
 
 ### Recommended Tool Surface
@@ -184,9 +192,10 @@ Returns: timeline of evolution events, membership changes, predecessor/successor
 
 ### Query Safety
 
-- All DIDs should be sanitised before interpolation: strip everything except `[a-z0-9:.]`. The sidecar uses `re.sub(r'[^a-z0-9:.]', '', did)`.
+- Bind every user-controlled value (`did`, `url`, `date`, `cluster_id`) as a query parameter instead of interpolating strings. Sanitisation is a fallback, not the primary defense.
+- DID sanitisation by stripping is destructive: `re.sub(r'[^a-z0-9:.]', '', did)` (the pattern the sidecar uses) can turn malformed input into a different-looking string. Validate the expected DID shape first, and reject inputs that do not match, before stripping.
 - Table names are fixed constants, not user input.
-- Use ClickHouse `max_execution_time` setting (120s) on all queries.
+- Set ClickHouse `max_execution_time` (120s) on all queries, and enforce the `limit` result caps at the tool boundary.
 - `url_cosharing_pairs` and `url_cosharing_membership` have 7-day TTL — queries beyond that window will return no results. `url_cosharing_clusters` has no TTL.
 
 ### Response Formatting
@@ -224,7 +233,7 @@ These environment variables control the sidecar's behaviour. Useful context for 
 
 ## Source Code Location
 
-All implementation lives in `url_cosharing/` (standalone sidecar, not a uv workspace member):
+**These paths are historical.** They reflect the repository tree when this briefing was written. The sidecar now lives in the `sidecars/url_cosharing/` git submodule, and `docs/design-plans/` no longer exists in this repository. The list below is retained as a record of the layout the briefing assumed:
 
 - `url_cosharing/src/url_cosharing/config.py` — configuration dataclasses
 - `url_cosharing/src/url_cosharing/queries.py` — SQL query generators
@@ -232,9 +241,9 @@ All implementation lives in `url_cosharing/` (standalone sidecar, not a uv works
 - `url_cosharing/src/url_cosharing/db.py` — ClickHouse client wrapper
 - `url_cosharing/src/url_cosharing/main.py` — orchestration loop
 - `url_cosharing/tests/test_analyzer.py` — test suite
-- `clickhouse-init/05-url-cosharing.sql` — schema DDL and scheduled materialized view
+- `clickhouse-init/05-url-cosharing.sql` — schema DDL and scheduled materialized view (still present in this repository)
 - `docs/design-plans/2026-03-22-url-cosharing.md` — full design document
 
 ## Existing MCP Infrastructure
 
-The project has an existing MCP server (`skywatch-mcp`) with tools including `clickhouse_query`, `clickhouse_schema`, `content_similarity`, `domain_check`, `ip_lookup`, `ozone_label`, `url_expand`, and `whois_lookup`. The co-sharing tools should follow the same patterns and conventions used by these existing tools. Check the MCP server source for registration patterns before implementing.
+An existing MCP server (`skywatch-mcp`) was recorded with tools including `clickhouse_query`, `clickhouse_schema`, `content_similarity`, `domain_check`, `ip_lookup`, `ozone_label`, `url_expand`, and `whois_lookup`. It is not part of this repository, and its current location and availability were not verified. The co-sharing tools should follow the same patterns and conventions used by these existing tools. Check the MCP server source for registration patterns before implementing.

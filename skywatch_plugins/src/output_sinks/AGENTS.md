@@ -1,6 +1,6 @@
 # Output Sinks
 
-Last verified: 2026-11-30
+Last verified: 2026-12-19
 
 ## Purpose
 Apply side effects from rule execution results. Sinks receive `ExecutionResult` objects and act on their effects (labels, list memberships) and execution metadata.
@@ -18,8 +18,9 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
   a raise would retry-push the same result after rows were already re-queued,
   duplicating them. The async sink's `stop()` flushes the batch it snapshots
   (the sync sink's `stop()` calls `_flush_batch()` without its argument —
-  pre-existing bug, fixed only in the async implementation; the sync sink is
-  deleted in #46). Schema fetch is lazy (first push) since `__init__` cannot
+  pre-existing bug, fixed only in the async implementation). The sync sink
+  files remain in this directory but the async runtime does not register them.
+  Their removal is tracked in #46. Schema fetch is lazy (first push) since `__init__` cannot
   await; batch and schema evolution run under `asyncio.Lock`s.
 - **Async ClickHouse client (issue #73)**: `clickhouse-connect[async,lz4]==1.13.0` —
   the native aiohttp-backed client via `get_async_client` (the executor-backed
@@ -32,8 +33,9 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
   The `[lz4]` extra preserves compression on Python 3.14, where lz4 became
   opt-in (clickhouse-connect 1.12.0+).
 - **Expects**: Sinks are registered via `register_async_output_sinks` in
-  `register_async_plugins.py` (async runtime) or `register_output_sinks` in
-  `register_plugins.py` (legacy). Config provides credentials for Ozone API and
+  `register_async_plugins.py` — the sole registration surface. The legacy
+  `register_output_sinks` entry in the deleted `register_plugins.py` no longer
+  exists. Config provides credentials for Ozone API and
   database connections. The async Ozone sink uses the async labels service for local additions and deletions.
   Keep `osprey.worker.lib.storage.postgres` off this path because it patches psycogreen.
 
@@ -52,7 +54,7 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
 
 ## Dependencies
 - **Uses**: `udfs/atproto/label.py` (AtprotoLabelEffect), `udfs/atproto/list.py` (AtprotoListEffect), `services/ozone_client.py` (OzoneClient), PostgreSQL (`labels` table via `LabelsModel`), `prom_metrics`
-- **Used by**: Osprey worker sink pipeline via `register_plugins.py`
+- **Used by**: Osprey worker async sink pipeline via `register_async_output_sinks` in `register_async_plugins.py`
 - **Boundary**: Sinks must not import from rule files or modify effect objects
 
 ## Key Decisions
@@ -69,6 +71,7 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
 - `ClickhouseExecutionResultsSink` re-queues batches on insert failure (no silent data loss)
 
 ## Key Files
-- `ozone_label_sink.py` - Sync label/list/tag effect sink with apply_if gating, label write-through, and emit metrics
+- `ozone_label_sink.py` - Sync label/list/tag effect sink with apply_if gating, label write-through, and emit metrics. Still present but not registered by the async runtime (removal tracked in #46)
 - `async_ozone_label_sink.py` - Async label/list/tag effect sink with the same CID forwarding and emit error reporting
-- `clickhouse_execution_results_sink.py` - ClickHouse analytics sink with auto-schema
+- `clickhouse_execution_results_sink.py` - Sync ClickHouse analytics sink with auto-schema. Still present but not registered by the async runtime (removal tracked in #46)
+- `async_clickhouse_execution_results_sink.py` - Async ClickHouse analytics sink: lazy schema fetch, batch re-queue on flush failure, never-cancel shutdown policy

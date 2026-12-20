@@ -9,6 +9,24 @@ This playbook validates flag rates and baseline health immediately after deployi
 - `is_anomaly` decisions use q-values (Benjamini–Hochberg adjusted p-values), which are monotone non-decreasing and conservative on discrete p-values.
 - Baseline health depends on sufficient historical data (rolling medians over 7–14 days); new entities or sparse days will trigger cold-start fallback to population medians.
 
+**How to read this playbook:**
+- The healthy ranges below are initial expectations derived from the methodology descriptions and limited field observations. They are not validated service targets. Treat sustained deviations as investigation triggers, not failures.
+- Quoted defaults for the tuning levers are the values this playbook documents. Several of them do not appear in the tracked `docker-compose.yaml`, which pins its own values (for example `URL_OVERDISPERSION_VOLUME_P_THRESHOLD=0.01` and `QUOTE_OVERDISPERSION_BASELINE_DAYS=14`). The sidecar implementations live in the `sidecars/` git submodule and were not consulted for this document. Confirm effective values in your deployment before tuning.
+- Historical statements (previous defaults, dated changes, paper-derived bands) are kept as written.
+
+## Contents
+
+1. [Understanding q-values vs p-values](#understanding-q-values-vs-p-values)
+2. [Signup Anomaly Detector](#signup-anomaly-detector)
+3. [URL Overdispersion Detector](#url-overdispersion-detector)
+4. [Quote Post Overdispersion Detector](#quote-post-overdispersion-detector)
+5. [Account Entropy Detector](#account-entropy-detector)
+6. [URL Co-Sharing Clusters](#url-co-sharing-clusters)
+7. [Quote Post Co-Sharing Clusters](#quote-post-co-sharing-clusters)
+8. [Escalation Procedures](#escalation-procedures)
+9. [Summary Checklist](#summary-checklist)
+10. [References](#references)
+
 ---
 
 ## Understanding q-values vs p-values
@@ -240,7 +258,7 @@ ORDER BY run_date DESC, granularity;
 
 ### Tuning Levers
 
-- **FDR targets (`URL_OVERDISPERSION_VOLUME_P_THRESHOLD`, `URL_OVERDISPERSION_DENSITY_P_THRESHOLD`):** Defaults 0.05. BH-FDR at 0.05 allows ~5% false discovery rate, which should bring flag rates into the 1–5% target range. The previous default of 0.01 was too conservative, producing 0.2–0.3% flag rates. Independent control over volume and density strictness.
+- **FDR targets (`URL_OVERDISPERSION_VOLUME_P_THRESHOLD`, `URL_OVERDISPERSION_DENSITY_P_THRESHOLD`):** Defaults 0.05. BH-FDR at 0.05 allows ~5% false discovery rate, which should bring flag rates into the 1–5% target range. The previous default of 0.01 was too conservative, producing 0.2–0.3% flag rates. Independent control over volume and density strictness. (The tracked `docker-compose.yaml` pins 0.01 for both thresholds. Confirm the effective value in your deployment before trusting the 0.05 defaults.)
 - **Baseline days (`URL_OVERDISPERSION_BASELINE_DAYS`):** Default 14 for URL (longer than signup due to sparser domain-specific events). Increase to 21 for volatile domains; decrease to 7 for faster response.
 - **Min sharers (`URL_OVERDISPERSION_MIN_SHARERS`):** Default 3; filters scored rows (final WHERE clause only, not baseline construction). Note: the current SQL restricts the domain population to domains meeting current-bucket `min_sharers` before building baselines. Lowering from 3 to 2 would broaden coverage but may introduce noisier baselines. If flag rates remain below target after the FDR threshold change, consider reducing `min_sharers` as a secondary lever.
 - **Cold-start threshold (`URL_OVERDISPERSION_COLD_START_MIN_DAYS`):** Default 3.
@@ -349,10 +367,10 @@ ORDER BY run_date DESC, granularity;
 
 ### Tuning Levers
 
-- **FDR targets (`QUOTE_OVERDISPERSION_VOLUME_P_THRESHOLD`, `QUOTE_OVERDISPERSION_DENSITY_P_THRESHOLD`):** Defaults 0.05. Matches URL overdispersion. The previous 0.01 default caused flag rate volatility (0–15%) because the hypersensitive threshold amplified day-to-day shifts in the population baseline median.
-- **Baseline days (`QUOTE_OVERDISPERSION_BASELINE_DAYS`):** Default 7. Shorter than URL overdispersion (14) because quoted posts are short-lived — most don't survive 3 days. A 7-day lookback allows entity baselines for any URI quoted on consecutive days.
+- **FDR targets (`QUOTE_OVERDISPERSION_VOLUME_P_THRESHOLD`, `QUOTE_OVERDISPERSION_DENSITY_P_THRESHOLD`):** Defaults 0.05. Matches URL overdispersion. The previous 0.01 default caused flag rate volatility (0–15%) because the hypersensitive threshold amplified day-to-day shifts in the population baseline median. (The tracked `docker-compose.yaml` pins 0.01 for both thresholds. Confirm the effective value in your deployment.)
+- **Baseline days (`QUOTE_OVERDISPERSION_BASELINE_DAYS`):** Default 7. Shorter than URL overdispersion (14) because quoted posts are short-lived — most don't survive 3 days. A 7-day lookback allows entity baselines for any URI quoted on consecutive days. (The tracked `docker-compose.yaml` pins 14 for this lever.)
 - **Min sharers (`QUOTE_OVERDISPERSION_MIN_SHARERS`):** Default 3 (same rationale as URL).
-- **Cold-start threshold (`QUOTE_OVERDISPERSION_COLD_START_MIN_DAYS`):** Default 1. Lower than URL overdispersion (3) because a 1-day baseline is weak but better than population fallback for volatility reduction. A quoted URI quoted on two consecutive days qualifies for an entity baseline. Note: this threshold is used by `analyzer.py`'s `determine_baseline()` in Python; it is no longer interpolated into the SQL population_stats query.
+- **Cold-start threshold (`QUOTE_OVERDISPERSION_COLD_START_MIN_DAYS`):** Default 1. Lower than URL overdispersion (3) because a 1-day baseline is weak but better than population fallback for volatility reduction. A quoted URI quoted on two consecutive days qualifies for an entity baseline. Note: this threshold is used by `analyzer.py`'s `determine_baseline()` in Python; it is no longer interpolated into the SQL population_stats query. (The tracked `docker-compose.yaml` pins 3 for this lever.)
 - **Population baseline computation:** Cross-sectional — computed from `median(total_shares)` and `varPop(sharer_density)` over all entities with `total_shares > 0` today. Dispersion factor φ = `least(varPop(total_shares) / avg(total_shares), 20.0)` — clamped at 20.0 to prevent extreme long-tail inflation. This replaced the previous approach of computing population stats from rolling-baseline history of the few entities with multi-day history, which was structurally broken for ephemeral content.
 
 ### Escalation
@@ -369,6 +387,8 @@ Same as URL overdispersion. Additionally, if population fallback dominates:
 ### Table: `account_entropy_results`
 
 Validates bot-like flag rates and entropy signal distributions.
+
+> **Version note (unreconciled).** This playbook describes the bot-like decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds (`ACCOUNT_ENTROPY_HOURLY_NORM_THRESHOLD` 0.85, `ACCOUNT_ENTROPY_INTERVAL_NORM_THRESHOLD` 0.53, `ACCOUNT_ENTROPY_CV_THRESHOLD` 0.5). `docs/statistical-sidecars.md` describes a two-signal decision (`hourly_flag AND interval_flag`) with raw-bit thresholds (3.9 and 1.5 bits), and the tracked `docker-compose.yaml` pins those raw-bit env vars (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The deployed schema (`clickhouse-init/04-account-entropy.sql`) carries both raw and normalized entropy columns plus `cv_flag`, which matches the signal set described here but does not confirm the conjunction logic — the sidecar implementation is a git submodule and was not consulted. Verify against your deployment before relying on either account.
 
 #### Query 1: Bot-like flag rate over time
 
@@ -686,6 +706,10 @@ Same as URL cosharing (see above). Run the procedure independently for `QUOTE_CO
 - **Min edge weight (`QUOTE_COSHARING_MIN_EDGE_WEIGHT`):** Default 2.
 - **Jaccard threshold (`QUOTE_COSHARING_JACCARD_THRESHOLD`):** Default 0.5; see guidance above.
 
+### Escalation
+
+Quote co-sharing has no detector-specific escalation steps in this playbook. Use the shared [Escalation Procedures](#escalation-procedures) below: the cluster symptoms (singletons or one giant component) and their steps apply, and the CPM re-tuning procedure above is the tuning path.
+
 ---
 
 ## Escalation Procedures
@@ -733,7 +757,7 @@ Same as URL cosharing (see above). Run the procedure independently for `QUOTE_CO
 
 **Steps:**
 1. Follow the CPM resolution re-tuning procedure (above).
-2. Verify that Newman weights are being computed correctly; raw weight should be ≥ Newman weight.
+2. Verify the edge weights fed to clustering. The URL co-sharing CPM procedure above specifies cosine-similarity weights on the dismantled core; earlier revisions of this checklist said to compare raw weight against Newman weights (raw ≥ Newman). Confirm the weighting used by the deployed sidecar before interpreting either comparison.
 3. Check min_edge_weight: if too high, all pairs are filtered; if too low, noise pairs enter.
 
 ---
@@ -743,7 +767,7 @@ Same as URL cosharing (see above). Run the procedure independently for `QUOTE_CO
 - [ ] All tables (`pds_signup_anomalies`, `url_overdispersion_results`, `quote_overdispersion_results`, `account_entropy_results`, `url_cosharing_clusters`, `url_cosharing_membership`, `quote_cosharing_clusters`, `quote_cosharing_membership`) exist and have recent data.
 - [ ] Flag rates (count-test sidecars) are in the 1–5% range.
 - [ ] q-values are distributed across the full [0, 1] range, not saturated.
-- [ ] Baseline source split shows entity baseline dominating (>70%) after 3 days.
+- [ ] Baseline source split shows entity baseline dominating (>70%) after 3 days for signup and URL overdispersion. Quote overdispersion is exempt: population fallback dominance (50–70%+) is expected there — see its Query 3.
 - [ ] NB branch engagement is 20–70% for count tests.
 - [ ] Bot-like rate (account_entropy) is 0.5–2%.
 - [ ] Cluster sizes are appropriate (no giant component, no all-singleton dust).
@@ -757,3 +781,4 @@ Same as URL cosharing (see above). Run the procedure independently for `QUOTE_CO
 - Phase 1–6 implementation: `sidecars/` (git submodule `skywatch-bsky/osprey-sidecars`)
 - Schema definitions: `clickhouse-init/`
 - Design documentation: `docs/statistical-sidecars.md`
+- Paper-derived comparison band quoted in the URL co-sharing section (Cinus et al.: 0.4–1.5% of full populations of 6k–178k accounts, core sizes 25–764): the full bibliographic citation is not recorded in this repository. The figures are inline context only.

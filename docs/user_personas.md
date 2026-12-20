@@ -2,6 +2,8 @@
 
 Osprey is designed for users who need to investigate and take automated action on events in real-time. By interviewing prospective Osprey users, ROOST has drafted the following user personas for developers to better understand who might be interested in using this tool. We hope this research helps the open source community prioritize features to build moving forward!
 
+> **Note:** ROOST collected this research during early Osprey development, before this fork. It records the user needs studied at that time. It does not describe current capabilities of this repository, and some listed capabilities, such as a graphical interface, do not exist here today.
+
 ## T&S Engineers
 
 Most engineers who are interested in potentially using Osprey are like Alice – they do not currently have a viable rules engine due to cost, lack of flexibility, or limited available options. However, they need a tool for real-time event processing to handle adverse events at scale. They also want to optimize how Osprey works with the rest of their tech stack.

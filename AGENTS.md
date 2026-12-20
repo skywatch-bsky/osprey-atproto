@@ -56,8 +56,9 @@ The label system has two paths:
 Standalone Python projects (`sidecars/signup_anomaly/`, `sidecars/url_overdispersion/`, `sidecars/account_entropy/`, `sidecars/url_cosharing/`, `sidecars/quote_overdispersion/`, `sidecars/quote_cosharing/`) that run outside the Osprey worker. Each follows the same Functional Core / Imperative Shell pattern: `config.py`, `queries.py`, `analyzer.py` (core); `db.py`, `main.py` (shell). They depend only on ClickHouse (read from `osprey_execution_results`, write to their own results table) and have no imports from `osprey_worker` or each other. Not uv workspace members.
 
 ## Conventions
-- Plugin registration via `register_plugins.py` hookimpls
+- Plugin registration via `register_async_plugins.py` hookimpls (`register_udfs`, `register_async_output_sinks`, `register_udf_helpers`)
 - Domain AGENTS.md files exist in `skywatch_plugins/src/services/`, `skywatch_plugins/src/output_sinks/`, `skywatch_plugins/src/udfs/`, and its `standard/` and `atproto/` subdirectories
+- Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` lists the topics
 - Statistical sidecars live in the `sidecars/` git submodule and follow the Functional Core / Imperative Shell pattern documented in each sidecar's CLAUDE.md there
 - See `example_rules/README.md` for the public ruleset layout and capability examples. Production rules work happens in the separate private rules repository (`skywatch-bsky/osprey-ruleset`).
 - Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exception: `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, so it carries no PEP 723 block and runs with `uv run python scripts/smoke_clickhouse_async_sink.py` in the workspace environment. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`

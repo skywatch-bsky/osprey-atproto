@@ -2,6 +2,15 @@
 
 This document describes the statistical methods behind a subset of the Osprey statistical sidecars — the four listed below. It assumes basic familiarity with probability distributions, hypothesis testing, and information theory. Where epidemiological or graph-theoretic analogies are useful, we use them.
 
+**Scope.** The quote-post overdispersion and quote-post co-sharing sidecars are not described here. The [post-deploy calibration playbook](calibration.md) covers them operationally.
+
+**Navigation.** [PDS signup anomaly](#pds-signup-anomaly-sidecar) · [URL overdispersion](#url-overdispersion-sidecar) · [Account entropy](#account-entropy-sidecar) · [Interpreting results](#interpreting-results) · [URL co-sharing graph](#url-co-sharing-graph-sidecar) · [Cross-sidecar limitations](#cross-sidecar-limitations). For validation queries, tuning levers, and troubleshooting, see the [calibration playbook](calibration.md). For URL co-sharing table schemas and query patterns, see the [MCP-tool briefing](llms-txt/url-cosharing-mcp-tool.md).
+
+**Version note (unreconciled).** This guide has not been verified against the current sidecar implementation, which lives in the `sidecars/` git submodule outside this repository. Two known divergences:
+
+- **Flagging semantics.** This guide describes raw p-value thresholding (URL overdispersion `is_anomaly` default 0.01). The calibration playbook describes Benjamini–Hochberg q-value decisions — the schema carries `volume_q_value`/`density_q_value` columns (`clickhouse-init/03-url-overdispersion.sql`) and a `q_value` column for signup (`clickhouse-init/02-signup-anomalies.sql`) — while the tracked `docker-compose.yaml` pins the 0.01 thresholds quoted here. Which semantics the deployed sidecars apply was not verified.
+- **Account entropy signals.** The [account entropy section](#account-entropy-sidecar) describes two signals with raw-bit thresholds. The deployed schema also carries `cv_flag` and normalized entropy columns (`clickhouse-init/04-account-entropy.sql`), and the calibration playbook documents a three-signal decision with normalized thresholds. See the note in that section.
+
 ## Overview
 
 The sidecars described in this document address a common problem in social network moderation: distinguishing organic behaviour from coordinated or automated activity using only observable event data (post timestamps, URLs, account identifiers). Each sidecar operates on the same input — the `osprey_execution_results` table of processed AT Protocol events — and produces scored output rows in its own ClickHouse table.
@@ -206,6 +215,8 @@ Where `p_expected` is the baseline density and `n` is the number of observations
 
 Again, one-tailed: we only care about excess density.
 
+This is a normal approximation to a binomial proportion, and it degrades for buckets with very few shares. Treat density p-values for small buckets as indicative rather than precise.
+
 **Why two signals?** Volume alone catches brute-force campaigns (lots of shares from lots of accounts). Density alone catches subtler campaigns where absolute volume isn't remarkable but the pattern of unique-account-per-share is. A domain flagged by either signal warrants investigation.
 
 ### Baseline selection
@@ -308,6 +319,8 @@ The `is_bot_like` flag is set to 1 **only when both signals independently cross 
 is_bot_like = (hourly_flag AND interval_flag)
 ```
 
+> **Version note (unreconciled).** The deployed schema (`clickhouse-init/04-account-entropy.sql`) also carries `cv_flag` and normalized entropy columns, and the calibration playbook describes the decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds. The tracked `docker-compose.yaml` pins the raw-bit thresholds quoted here (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The conjunction actually computed by the sidecar was not verified — the implementation is a git submodule, out of scope for this repository.
+
 This conjunction requirement substantially reduces false positives. Each signal alone has characteristic failure modes:
 
 - **Hourly entropy alone** would flag shift workers, insomniacs, and users in unusual time zones who legitimately post across many hours.
@@ -384,7 +397,7 @@ Each row in `account_entropy_results` represents one account scored over its ana
 | `stddev_interval_seconds` | Standard deviation of gaps. Low stddev relative to mean = metronomic regularity. |
 | `sample_rkeys` | Up to 5 post record keys for quick spot-checking |
 
-The `is_bot_like` flag is the headline, but the raw entropy values and interval statistics provide context. An account with `hourly_entropy = 4.5` and `interval_entropy = 0.3` is almost certainly automated. An account near the thresholds on both dimensions warrants a closer look at the sample posts before drawing conclusions.
+The `is_bot_like` flag is the headline, but the raw entropy values and interval statistics provide context. An account with `hourly_entropy = 4.5` and `interval_entropy = 0.3` is strongly suggestive of automation — still a screening signal, not a verdict. An account near the thresholds on both dimensions warrants a closer look at the sample posts before drawing conclusions.
 
 ---
 

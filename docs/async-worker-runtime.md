@@ -2,7 +2,9 @@
 
 The `osprey-worker` compose service runs the asyncio runtime in
 `osprey_worker/src/osprey/async_worker/`, alongside the engine and worker libraries. The gevent runtime and its
-`osprey-worker-gevent` rollback entrypoint were removed in #46.
+`osprey-worker-gevent` rollback entrypoint were removed in #46. Deployment
+prerequisites (`.env`, Docker Compose, the ruleset mount) are in the root
+[README](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md). Rule authoring is covered in [Writing Rules](rules.md).
 
 ## What runs now
 
@@ -10,16 +12,24 @@ The `osprey-worker` compose service runs the asyncio runtime in
   configured ruleset (`OSPREY_RULES_PATH`, default `./example_rules/`),
   `--with-plugins`, and Kafka input.
 - `--with-plugins` loads only the `osprey_async_plugin` entry-point group.
-  Skywatch's glue lives in `skywatch_plugins/src/async_register.py`: it
-  registers the same UDFs as the sync plugin, wraps the three sync output
-  sinks (ClickHouse results, Ozone labels, Kafka output) in `to_thread`
-  bridges, binds the async `HasLabel` to a `LocalDbLabelsService` adapter,
-  and starts the prometheus listener plus a 1/60s liveliness tick.
+  Skywatch's glue lives in `skywatch_plugins/src/register_async_plugins.py`,
+  the sole UDF registration surface (the sync `register_plugins.py` adaptor
+  was deleted). It registers the plugin's UDFs, the native async output
+  sinks (`AsyncClickhouseExecutionResultsSink`, `AsyncOzoneLabelSink`, plus
+  the Kafka output sink on the transitional `ToThreadOutputSink` bridge),
+  and the async `HasLabel` binding to `AsyncLocalDbLabelsService`. It also
+  starts the prometheus listener and a 1/60s liveliness tick on a daemon
+  thread. See [skywatch_plugins](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/README.md) for the
+  plugin surface.
 - Consume loop is sequential (one action at a time); concurrency lives
   inside action execution (`--max-concurrent` UDF semaphore, default 12).
-  Blocking-I/O UDFs (cache, DNS/URL resolution, ML scorers, verify) ride the
-  sanctioned legacy `execute_async=True` thread-pool path; pure-computation
-  UDFs run inline.
+  I/O UDFs (cache, DNS/URL resolution, remote scorers, verify) are
+  async-native: they implement `AsyncUDFBase.async_execute` on the event
+  loop, each with a class-level `timeout` budget. The CPU-bound scorers
+  (`spam_title`, `hate_score`) and language detection run inference on
+  dedicated single-worker thread bridges instead of the event loop.
+  Pure-computation UDFs run inline. The engine still honors the legacy
+  `execute_async=True` thread-pool hint, but plugin UDFs no longer use it.
 - The deployment framework (compose replicas, per-worker processes) is
   unchanged — upstream's async CLI ships no process/partition supervisor.
 
@@ -76,19 +86,22 @@ observes the drain.
   `MultiOutputSink`.
 - Now: sequential `classify_one` per action with internal UDF concurrency;
   fan-out via `AsyncMultiOutputSink` (`asyncio.gather`), per-sink
-  `asyncio.timeout` + retries. The transitional `to_thread` wrappers pin
-  explicit budgets — ClickHouse 30s, Ozone 30s, Kafka output 10s — instead of
-  the async runtime's 2s default.
+  `asyncio.timeout` + retries. The native async sinks pin explicit budgets
+  as class-level `timeout` attributes — ClickHouse and Ozone: 30s — instead
+  of the async runtime's 2s default; the Kafka output sink, still on the
+  `to_thread` bridge, pins 10s.
 
-## Known transitional limitations (#45/#46)
+## Known limitations (#45/#46)
 
-- Sync sinks run via `ToThreadOutputSink`; native async ports are #45.
-- Blocking UDFs run via the legacy `execute_async=True` thread-pool path;
-  native async ports are #45.
-- No Envoy check server equivalent (`envoy_status` is sync-only; nothing in
-  compose health-checks the worker).
-- The liveliness metric keeps the name `gevent_tick_duration` for dashboard
-  continuity, produced by a daemon thread instead of the gevent watcher.
+- Native async ports for the ClickHouse results and Ozone label sinks
+  landed in #45. The Kafka output sink still runs through the #44
+  `ToThreadOutputSink` bridge because kafka-python's producer is
+  blocking-sync; its native port is a recorded follow-up.
+- UDFs are async-native as of #45. The CPU-bound scorers run on dedicated
+  single-worker thread bridges (see [What runs now](#what-runs-now)).
+- Nothing in compose health-checks the worker.
+- The liveliness tick reports `liveliness_tick_duration`, produced by a
+  daemon thread instead of the gevent watcher.
 - The ClickHouse sink's `stop()` now flushes the buffered batch through the
   sink stop chain (wired during the async runtime migration; the pre-existing
   missing-argument latent bug in that call is fixed).
