@@ -8,8 +8,8 @@ This document describes the statistical methods behind a subset of the Osprey st
 
 **Version note (unreconciled).** This guide has not been verified against the current sidecar implementation, which lives in the `sidecars/` git submodule outside this repository. Two known divergences:
 
-- **Flagging semantics.** This guide describes raw p-value thresholding (URL overdispersion `is_anomaly` default 0.01). The calibration playbook describes Benjamini–Hochberg q-value decisions — the schema carries `volume_q_value`/`density_q_value` columns (`clickhouse-init/03-url-overdispersion.sql`) and a `q_value` column for signup (`clickhouse-init/02-signup-anomalies.sql`) — while the tracked `docker-compose.yaml` pins the 0.01 thresholds quoted here. Which semantics the deployed sidecars apply was not verified.
-- **Account entropy signals.** The [account entropy section](#account-entropy-sidecar) describes two signals with raw-bit thresholds. The deployed schema also carries `cv_flag` and normalized entropy columns (`clickhouse-init/04-account-entropy.sql`), and the calibration playbook documents a three-signal decision with normalized thresholds. See the note in that section.
+- **Flagging semantics.** This guide describes raw p-value thresholding (URL overdispersion `is_anomaly` default 0.01). The calibration playbook describes Benjamini–Hochberg q-value decisions — the schema carries `volume_q_value`/`density_q_value` columns (`sidecars/clickhouse-init/03-url-overdispersion.sql`) and a `q_value` column for signup (`sidecars/clickhouse-init/02-signup-anomalies.sql`) — while the tracked `docker-compose.yaml` pins the 0.01 thresholds quoted here. Which semantics the deployed sidecars apply was not verified.
+- **Account entropy signals.** The [account entropy section](#account-entropy-sidecar) describes two signals with raw-bit thresholds. The deployed schema also carries `cv_flag` and normalized entropy columns (`sidecars/clickhouse-init/04-account-entropy.sql`), and the calibration playbook documents a three-signal decision with normalized thresholds. See the note in that section.
 
 ## Overview
 
@@ -319,7 +319,7 @@ The `is_bot_like` flag is set to 1 **only when both signals independently cross 
 is_bot_like = (hourly_flag AND interval_flag)
 ```
 
-> **Version note (unreconciled).** The deployed schema (`clickhouse-init/04-account-entropy.sql`) also carries `cv_flag` and normalized entropy columns, and the calibration playbook describes the decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds. The tracked `docker-compose.yaml` pins the raw-bit thresholds quoted here (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The conjunction actually computed by the sidecar was not verified — the implementation is a git submodule, out of scope for this repository.
+> **Version note (unreconciled).** The deployed schema (`sidecars/clickhouse-init/04-account-entropy.sql`) also carries `cv_flag` and normalized entropy columns, and the calibration playbook describes the decision as `hourly_flag AND (interval_flag OR cv_flag)` with normalized thresholds. The tracked `docker-compose.yaml` pins the raw-bit thresholds quoted here (`ACCOUNT_ENTROPY_HOURLY_THRESHOLD=3.9`, `ACCOUNT_ENTROPY_INTERVAL_THRESHOLD=1.5`). The conjunction actually computed by the sidecar was not verified — the implementation is a git submodule, out of scope for this repository.
 
 This conjunction requirement substantially reduces false positives. Each signal alone has characteristic failure modes:
 

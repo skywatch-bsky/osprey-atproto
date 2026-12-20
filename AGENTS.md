@@ -2,7 +2,7 @@
 
 YOU MUST IGNORE SUBMODULES WHEN DEVELOPING. THEY ARE TO BE DEVELOPED IN THEIR OWN REPOS
 
-Last verified: 2026-12-19
+Last verified: 2026-12-20
 
 ## Tech Stack
 - Language: Python 3.14+ (GIL build)
@@ -30,7 +30,7 @@ Last verified: 2026-12-19
 - `models/` - gitignored local model checkpoints for in-process scorer UDFs (staging + provenance in `models/README.md`)
 - `sidecars/` - statistical sidecars (git submodule → `skywatch-bsky/osprey-sidecars`), each a standalone project (not uv workspace members): `signup_anomaly/`, `url_overdispersion/`, `account_entropy/`, `url_cosharing/`, `quote_overdispersion/`, `quote_cosharing/`
 - `example_data/` - Test data generation scripts (`atproto_fixtures.py` emits the ATProto-shaped fixture set for the example ruleset)
-- `clickhouse-init/` - ClickHouse schema migrations (all `*.sql` files run in lexicographic order)
+- `clickhouse-init/` - ClickHouse schema for the worker's `osprey_execution_results` table; sidecar schema lives in the sidecars repo at `clickhouse-init/` (`skywatch-bsky/osprey-sidecars`, opt-in install)
 - `tests/` - public-release contract tests (compose secrets, example rules); outside pytest testpaths on purpose — the in-container suite has no Docker socket or `.git`
 
 ## Public/private configuration boundary

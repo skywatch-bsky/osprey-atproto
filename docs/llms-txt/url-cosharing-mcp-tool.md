@@ -3,7 +3,7 @@
 > llms.txt for a Claude agent implementing a skill and MCP tool to query the URL co-sharing cluster data.
 > Paths in this briefing reflect the repository tree when it was written. The sidecar implementation now lives in the `sidecars/url_cosharing/` git submodule.
 
-**Status of this document.** This is a handoff briefing, not user documentation. The MCP tool surface and skill design below are proposals — no implementation or review is recorded here. The sidecar was not consulted for this briefing, and the deployed schema is defined in `clickhouse-init/05-url-cosharing.sql`. Companion documents: [statistical-sidecars.md](../statistical-sidecars.md) (methods) and [calibration.md](../calibration.md) (operations and tuning).
+**Status of this document.** This is a handoff briefing, not user documentation. The MCP tool surface and skill design below are proposals — no implementation or review is recorded here. The sidecar was not consulted for this briefing, and the deployed schema is defined in `sidecars/clickhouse-init/05-url-cosharing.sql` (sidecars repo). Companion documents: [statistical-sidecars.md](../statistical-sidecars.md) (methods) and [calibration.md](../calibration.md) (operations and tuning).
 
 **Key facts for query design.** The pipeline runs daily and writes results for the completed day, so the most recent data is `today() - 1`. `url_cosharing_pairs` and `url_cosharing_membership` have a 7-day TTL; `url_cosharing_clusters` is retained indefinitely. Pairs exist only for URLs shared by at least the minimum-cosharers threshold (3 in the schema's `HAVING` clause and the documented default), so pair-level queries cannot see below that floor.
 
@@ -241,7 +241,7 @@ These environment variables control the sidecar's behaviour. Useful context for 
 - `url_cosharing/src/url_cosharing/db.py` — ClickHouse client wrapper
 - `url_cosharing/src/url_cosharing/main.py` — orchestration loop
 - `url_cosharing/tests/test_analyzer.py` — test suite
-- `clickhouse-init/05-url-cosharing.sql` — schema DDL and scheduled materialized view (still present in this repository)
+- `sidecars/clickhouse-init/05-url-cosharing.sql` — schema DDL and scheduled materialized view (moved to the sidecars repo)
 - `docs/design-plans/2026-03-22-url-cosharing.md` — full design document
 
 ## Existing MCP Infrastructure
