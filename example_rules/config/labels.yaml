@@ -18,11 +18,15 @@ labels:
   example-hate:
     valid_for: [AtUri]
     connotation: negative
-    description: Example label emitted by the local hate-speech scorer rule (inert until the model checkpoint is staged and OSPREY_HATE_LOCAL_MODEL_DIR is set).
+    description: Example label emitted by the local hate-speech classifier rule (inert until the models/example-hate checkpoint is staged; see config/classifiers.yaml).
   example-impersonation:
     valid_for: [UserId]
     connotation: negative
     description: Example label emitted when an identity event registers an impersonation-style handle matching the fictional pattern.
+  example-jev-intolerance:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted by the System One classifier rule on posts (inert until base_url is set in config/classifiers.yaml).
   example-like-flood:
     valid_for: [UserId]
     connotation: negative
@@ -54,7 +58,7 @@ labels:
   example-shield-intolerance:
     valid_for: [AtUri]
     connotation: negative
-    description: Example label emitted by the remote Shield safety scorer rule (inert until OSPREY_SHIELD_ENDPOINT is set).
+    description: Example label emitted by the remote LLM safety classifier rule (inert until base_url is set in config/classifiers.yaml).
   example-spam:
     valid_for: [AtUri]
     connotation: negative
@@ -62,4 +66,4 @@ labels:
   example-spammy-starterpack:
     valid_for: [AtUri]
     connotation: negative
-    description: Example label emitted by the local spam-title scorer rule on starterpack names (inert until the checkpoint is staged and OSPREY_SPAM_LOCAL_CHECKPOINT_DIR is set).
+    description: Example label emitted by the local spam-title classifier rule on starterpack names (inert until the models/example-spam-title checkpoint is staged; see config/classifiers.yaml).

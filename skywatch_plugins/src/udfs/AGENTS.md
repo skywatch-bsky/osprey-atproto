@@ -1,6 +1,6 @@
 # UDFs (SkyWatch Plugin)
 
-Last verified: 2026-12-19
+Last verified: 2026-12-20
 
 ## Purpose
 This package extends the Osprey SML rules language with SkyWatch-specific
@@ -26,22 +26,30 @@ post can evaluate a UDF thousands of times per minute.
   degradation stay uniform; the sync `cache_client` remains only for the
   transitional legacy worker.
 - **Executor strategies per UDF**: `cache`, `resolve_urls`,
-  `resolve_host_ips`, `sentiment`, `toxicity`, `verify` are native async
-  (aiohttp / aiodns / asyncpg); `shield` is native async with the same
-  fail-open + breaker contracts; `spam_title` offloads CPU-bound torch
-  inference to a dedicated single-worker `ThreadPoolExecutor` bridge
-  (`_SPAM_EXECUTOR`) so the event loop never blocks; `hate_score` uses the
-  same single-worker bridge shape (`_HATE_EXECUTOR`) plus bounded admission
-  (max two in-flight, worker-owned slots) because the post path can
-  saturate — overload fails open (`skipped_overloaded`) instead of turning
-  into runtime node errors; `lang_detect` uses a measured single-worker
-  thread bridge (`_LANG_EXECUTOR`) with LAZY model loading — never
-  eager-preload on the bridge, per the recorded heartbeat numbers in
-  `models/README.md` — a wider admission bound (max eight in-flight;
-  detection is sub-ms-typical), a deterministic-result LRU memo of raw
-  `(code, confidence)` (no TTL — pure function), and a
+  `resolve_host_ips`, and the `verify` publication checks are native async
+  (aiohttp / aiodns / asyncpg). `classifier_score` dispatches by backend:
+  `local` backends run torch inference on a per-classifier single-worker
+  `ThreadPoolExecutor` bridge with bounded admission (`max_in_flight`,
+  default two, worker-owned slots — overload fails open with
+  `skipped_overloaded` instead of turning into runtime node errors);
+  `http`/`systemone`/`llm` backends are native async over the shared aiohttp
+  session with a per-classifier circuit breaker. `lang_detect` uses a
+  measured single-worker thread bridge (`_LANG_EXECUTOR`) with LAZY model
+  loading — never eager-preload on the bridge, per the recorded heartbeat
+  numbers in `models/README.md` — a wider admission bound (max eight
+  in-flight; detection is sub-ms-typical), a deterministic-result LRU memo
+  of raw `(code, confidence)` (no TTL — pure function), and a
   no-linguistic-content guard that rejects URL/mention/emoji-only text
   before any model work.
+- **`classifier_score` is fail-open end to end.** Every unknown
+  `classifier_id`, empty text, failed `when_all` gate, unknown
+  `score_kind`, misconfiguration, unstaged model, overload, timeout,
+  breaker trip, or inference error returns `None`; only caller
+  cancellation propagates (`CancelledError`). Guard order: unknown id →
+  empty text → `when_all` → unknown kind. Metric publication is owned by
+  the UDF exactly once per completed invocation (backends never publish),
+  and log lines carry exception types only — never post text, endpoints,
+  or credential values.
 - **Per-UDF behavior varies — check before relying on it.** Fail-open error
   handling, deterministic sorted/deduplicated output, and negative caching are
   the patterns established by `resolve_host_ips.py`, not package-wide
@@ -90,9 +98,22 @@ post can evaluate a UDF thousands of times per minute.
   the start of the input: host-like inputs tolerate schemes, paths,
   query/fragment suffixes, userinfo, ports, and bracketed IPv6, and hostile
   values normalize to empty rather than raising.
+- The six purpose-built scorer UDFs (`SkywatchHateScore`,
+  `SkywatchSpamTitleScore`, `SkywatchPiiScore`, `AnalyzeSentiment`,
+  `AnalyzeToxicity`, `ShieldEvaluate`) were consolidated into one generic
+  `ClassifierScore` UDF plus a ruleset-level backend registry
+  (`config/classifiers.yaml`), with no deprecated aliases — a breaking
+  change for rulesets that referenced them. The per-UDF metric families
+  became label-parameterized `osprey_classifier_*` families keyed by a
+  `classifier` label (`lang_detect_*` stayed untouched).
+- Language detection stays a bespoke UDF (`lang_detect.py`) rather than a
+  `ClassifierScore` backend: detection is a fixed capability shipped in the
+  wheel, not operator-configured inference.
 
 ## Invariants
-- Every UDF in `register_udfs()` is importable at module top level.
+- Every UDF in `register_udfs()` is importable at module top level —
+  including heavy ML deps: torch/transformers/lingua imports live inside
+  model-factory bodies, never at module top level.
 - In the network-resolving UDFs, no exception escapes `async_execute` — not from
   urlparse, dnspython, requests, or Redis. This is a design goal per UDF, not
   something inherited by writing a new one.
@@ -112,37 +133,43 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
 - `resolve_host_ips.py` - DNS-resolving UDF via aiodns; the reference for
   layered caching (exclusions → memo → Redis → network) and fail-open error
   handling; dnspython→pycares error-code mapping table in `_classify_ares_error`
-- `shield.py` - heavyweight external-inference UDF (circuit breaker,
-  observability); aiohttp transport with outcome remapping
-  (`_contains_connect_timeout`)
-- `spam_title.py` - in-process ML UDF: local CPU distilled classifier for
-  standard_site titles run on the single-worker executor bridge
-  (`_SPAM_EXECUTOR`). The registration invariant (every UDF importable at
-  module top level) extends to heavy ML deps: torch/transformers imports live
-  INSIDE the model factory body (`_build_model`), never at module top level.
-  Lazy single-flight model load with 60 s retry suppression; no circuit
-  breaker (nothing remote to protect). Tests build tiny checkpoints in
-  `tmp_path` (see `test_tiny_checkpoint_scores_via_bridge`) — no `models/`
-  dependency; the two remaining `local_model`-marked tests are additive and
-  skip when `models/` isn't staged.
-- `hate_score.py` - in-process ML UDF: DynaBench-R4 P(hate) for post text on
-  its own single-worker bridge (`_HATE_EXECUTOR`) with the same lazy
-  single-flight loader contract and the torch-imports-inside-the-factory
-  invariant. Adds bounded admission for the high-volume post path: at most
-  two in-flight calls (one running + one queued), slots owned by the worker
-  wrapper (released when the thread callable actually finishes, surviving
-  caller timeout/cancellation), `asyncio.shield` so an expired internal
-  deadline (30 s, backstopped by the 60 s class timeout) never cancels
-  admitted work, and caller-owned outcome publication (the wrapper returns
-  a structured result; a timed-out caller drops it — no double-counting).
-  Tests mirror `test_spam_title.py` plus admission/lifecycle suites; the
-  real-checkpoint smoke fixtures skip when `models/` isn't staged.
+- `classifier_score.py` - the generic scorer UDF (`ClassifierScore`): rules
+  declare `classifier_id` + `text` (plus optional `score_kind`, `when_all`);
+  the ruleset's `config/classifiers.yaml` maps the id to a backend spec, so
+  operators register classifiers or model endpoints without code changes.
+  Class-level `timeout = 60.0` is the max budget across backends; every
+  backend-internal budget stays strictly below it (asserted in
+  `tests/udfs/test_async_udf_timeout_budgets.py`).
+- `classifiers/` - the backend framework behind `ClassifierScore`:
+  `config.py` (pure YAML-schema → validated spec; a structural failure
+  makes the entry inert with a one-time ERROR log, tuning values degrade
+  field-by-field), `registry.py` (lazy per-process registry over
+  `OSPREY_RULES_PATH` + `config/classifiers.yaml`, mirroring `list.py`),
+  `breaker.py` (per-classifier circuit-breaker instances, no singleton),
+  `shared_fetch.py` (30 s TTL / 256-entry memo + per-key single-flight —
+  `http`/`systemone` key `(classifier_id, sha256(text))` and share one
+  request across sibling kinds, `llm` asks each kind as its own request),
+  and `backends/`: `local` (both torch families — lazy single-flight load
+  with 60 s retry suppression, per-classifier executor bridge, SHA-256
+  digest verification failing open on mismatch, and an artifact-presence
+  guard that keeps a configured-but-unstaged model at `skipped_unconfigured`
+  before any admission, loader, or torch import), `http`, `systemone`
+  (one request answers all kinds, ≤26 questions), and `llm` (P(yes) from
+  OpenAI-compatible logprobs; exact mode needs the server's `/tokenize` +
+  `logprob_token_ids` — vLLM — otherwise `scoring: topk`). The shipped
+  exemplar of every backend lives in `example_rules/config/classifiers.yaml`,
+  inert by default (executable contract:
+  `tests/udfs/classifiers/test_default_config_inert.py`).
 - `lang_detect.py` - in-process language-detection UDF
-  (`SkywatchDetectLanguage`): lingua ISO 639-1/639-3 code for post text,
+  (`SkywatchDetectLanguage`) — deliberately kept bespoke, NOT a
+  `ClassifierScore` backend (detection is a fixed capability shipped in the
+  wheel, not operator-configured inference): lingua ISO 639-1/639-3 code
+  for post text,
   embed-card text, or profile text, with a confidence threshold
   (`OSPREY_LANG_MIN_CONFIDENCE`) and a deterministic fail-open `None`
   contract. Same lazy single-flight loader and
-  imports-inside-the-factory invariant as the torch scorers, extended to
+  imports-inside-the-factory invariant as the `ClassifierScore` local
+  backends (`classifiers/backends/local.py`), extended to
   lingua — models ship inside the wheel (provenance is the `uv.lock` pin;
   no `models/` staging, no `OSPREY_*_MODEL_DIR`), so the UDF is enabled by
   default with the `OSPREY_LANG_DETECT_ENABLED` kill switch. Measured

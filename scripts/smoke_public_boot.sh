@@ -234,9 +234,10 @@ git -C "$REPO_ROOT" archive --format=tar "$SOURCE_REF" | tar -x -C "$SNAPSHOT" \
 info "snapshot extracted: $SNAPSHOT (project: $SMOKE_PROJECT)"
 
 # Smoke env: dev-local credentials, the dead-end PDS for outbound-effect
-# neutralization, placeholder emission credentials. OSPREY_SHIELD_ENDPOINT
-# and OSPREY_SHIELD_MODEL are explicitly EMPTY (set-but-blank keeps compose
-# quiet and the scorer inert — empty endpoint = unset semantics).
+# neutralization, placeholder emission credentials. The example classifiers
+# need no environment at all: backend selection and endpoints live in the
+# ruleset's config/classifiers.yaml, and every shipped entry is inert by
+# default (no staged models, empty url/base_url).
 cat > "$SMOKE_ENV" <<EOF
 POSTGRES_PASSWORD=$SMOKE_PG_PASSWORD
 CLICKHOUSE_PASSWORD=$SMOKE_CH_PASSWORD
@@ -245,9 +246,6 @@ OSPREY_BLUESKY_PDS_URL=http://127.0.0.1:9
 OSPREY_BLUESKY_IDENTIFIER=smoke-placeholder-identifier
 OSPREY_BLUESKY_PASSWORD=smoke-placeholder-password
 LABEL_VALUE_SOURCE_DIDS=["$SMOKE_LABELER_DID"]
-OSPREY_SHIELD_ENDPOINT=
-OSPREY_SHIELD_MODEL=
-OSPREY_SHIELD_API_KEY=smoke-placeholder-key
 EOF
 
 # Reusable compose invocation: sanitized subprocess environment + the fixed
@@ -276,7 +274,6 @@ render_base > "$CLEAN_RENDER" || fail "clean config render failed"
 export OSPREY_BLUESKY_PDS_URL="http://hostile.invalid"
 export OSPREY_BLUESKY_IDENTIFIER="hostile-identifier"
 export OSPREY_BLUESKY_PASSWORD="hostile-password"
-export OSPREY_SHIELD_ENDPOINT="http://hostile-shield.invalid"
 export POSTGRES_PASSWORD="hostile-pg"
 export CLICKHOUSE_PASSWORD="hostile-ch"
 export TAILNET_IP="203.0.113.9"
@@ -284,7 +281,7 @@ export LABEL_VALUE_SOURCE_DIDS='["did:plc:hostilehostilehostilehostile12"]'
 HOSTILE_RENDER="$WORK/hostile-render.yaml"
 render_base > "$HOSTILE_RENDER" || fail "hostile-env config render failed"
 unset OSPREY_BLUESKY_PDS_URL OSPREY_BLUESKY_IDENTIFIER OSPREY_BLUESKY_PASSWORD \
-    OSPREY_SHIELD_ENDPOINT POSTGRES_PASSWORD CLICKHOUSE_PASSWORD TAILNET_IP \
+    POSTGRES_PASSWORD CLICKHOUSE_PASSWORD TAILNET_IP \
     LABEL_VALUE_SOURCE_DIDS
 cmp -s "$CLEAN_RENDER" "$HOSTILE_RENDER" \
     || fail "sanitized-env self-check failed: hostile shell values changed the render"
@@ -544,14 +541,19 @@ french="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __acti
 [[ "${french:-0}" -ge 1 ]] \
     || fail "language-detection fixture did not fire FrenchPostRule with its PLANNED label"
 
-# (b) The resource-dependent scorers stayed inert: their rules never fired
-#     and their labels were never planned, with no models and no endpoint.
+# (b) The resource-dependent classifiers stayed inert: their rules never
+#     fired and their labels were never planned, with no staged models and
+#     no configured endpoints (empty url/base_url in
+#     config/classifiers.yaml — activation would be a config/staging
+#     change, not a smoke concern).
 inert_hate="$(chq "SELECT count() FROM default.osprey_execution_results WHERE HateScoredPostRule = 1 OR arrayExists(x -> position(x, 'example-hate') > 0, __atproto_label)")"
 inert_shield="$(chq "SELECT count() FROM default.osprey_execution_results WHERE ShieldFlaggedPostRule = 1 OR arrayExists(x -> position(x, 'example-shield-intolerance') > 0, __atproto_label)")"
 inert_title="$(chq "SELECT count() FROM default.osprey_execution_results WHERE SpamTitledStarterpackRule = 1 OR arrayExists(x -> position(x, 'example-spammy-starterpack') > 0, __atproto_label)")"
-[[ "${inert_hate:-0}" -eq 0 ]] || fail "hate scorer fired without a checkpoint (must be inert)"
-[[ "${inert_shield:-0}" -eq 0 ]] || fail "Shield scorer fired without an endpoint (must be inert)"
-[[ "${inert_title:-0}" -eq 0 ]] || fail "spam-title scorer fired without a checkpoint (must be inert)"
+inert_jev="$(chq "SELECT count() FROM default.osprey_execution_results WHERE JevFlaggedPostRule = 1 OR arrayExists(x -> position(x, 'example-jev-intolerance') > 0, __atproto_label)")"
+[[ "${inert_hate:-0}" -eq 0 ]] || fail "hate classifier fired without a staged checkpoint (must be inert)"
+[[ "${inert_shield:-0}" -eq 0 ]] || fail "LLM safety classifier fired without a base_url (must be inert)"
+[[ "${inert_title:-0}" -eq 0 ]] || fail "spam-title classifier fired without a staged checkpoint (must be inert)"
+[[ "${inert_jev:-0}" -eq 0 ]] || fail "System One classifier fired without a base_url (must be inert)"
 
 # (d) The no-match fixture produced no effects.
 no_match="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990106 AND arrayExists(x -> position(x, 'example-') > 0, __atproto_label)")"

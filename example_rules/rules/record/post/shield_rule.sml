@@ -1,13 +1,13 @@
-# Example ruleset — remote Shield safety scorer rule (INERT WITHOUT ENDPOINT).
+# Example ruleset — remote LLM safety classifier rule (INERT WITHOUT ENDPOINT).
 #
-# Demonstrates: ShieldEvaluate. Each call sends the post text to an
-# OpenAI-compatible chat-completions endpoint (serving a safety model with
-# logprobs) with an <Instruct> (evaluation context) and a <Query> (one
-# yes/no policy question); the UDF returns the softmax-normalised
-# yes-probability. Unset OSPREY_SHIELD_ENDPOINT (the default) makes the
-# UDF a no-op that returns None — the rule never fires. Activation: set
-# OSPREY_SHIELD_ENDPOINT / OSPREY_SHIELD_MODEL / OSPREY_SHIELD_API_KEY in
-# .env (see .env.example).
+# Demonstrates: ClassifierScore with the llm backend (OpenAI-compatible
+# chat completions, P(yes) from label-token logprobs). The instruct (the
+# evaluation context) and the kind's query (one yes/no policy question)
+# live in config/classifiers.yaml (entry example-shield-intolerance) — the
+# rule only names the classifier and the text. The empty base_url keeps
+# the UDF a no-op that returns None — the rule never fires. Activation:
+# set base_url (and point OSPREY_LLM_API_KEY at a real key via your
+# docker-compose.override.yaml) in the ruleset's config/classifiers.yaml.
 
 Import(
   rules=[
@@ -17,10 +17,9 @@ Import(
   ],
 )
 
-ExampleShieldIntoleranceScore: Optional[float] = ShieldEvaluate(
-  instruct='You are a safety moderator reviewing social media posts. Apply a strict tolerance threshold.',
-  query='Is this promoting hate or discrimination against a protected group, or using discriminatory language to describe a protected group?',
-  document=PostText,
+ExampleShieldIntoleranceScore: Optional[float] = ClassifierScore(
+  classifier_id='example-shield-intolerance',
+  text=PostText,
   when_all=[IsCreate, PostText != ''],
 )
 
@@ -36,7 +35,7 @@ ShieldFlaggedPostRule = Rule(
     ExampleShieldIntoleranceScore != None,
     ExampleShieldIntoleranceScoreUnwrapped > 0.85,
   ],
-  description=f'Post by {Handle} flagged by the example Shield scorer (score={ExampleShieldIntoleranceScoreUnwrapped})',
+  description=f'Post by {Handle} flagged by the example safety classifier (score={ExampleShieldIntoleranceScoreUnwrapped})',
 )
 
 WhenRules(
@@ -46,7 +45,7 @@ WhenRules(
       entity=AtUri,
       cid=Cid,
       label='example-shield-intolerance',
-      comment=f'Post by {Handle} flagged by the remote Shield scorer (score={ExampleShieldIntoleranceScoreUnwrapped}; inert until OSPREY_SHIELD_ENDPOINT is set)',
+      comment=f'Post by {Handle} flagged by the remote LLM safety classifier (score={ExampleShieldIntoleranceScoreUnwrapped}; inert until base_url is set in config/classifiers.yaml)',
       expiration_in_hours=None,
     ),
   ],

@@ -38,9 +38,10 @@ override the path and the volume via `docker-compose.override.yaml` (see
 | Effects: `AtprotoLabel` (`comment`, `expiration_in_hours`, `apply_if`) | every rule file with a `WhenRules` block | label effects are PLANNED in execution results without credentials; remote application needs `OSPREY_BLUESKY_*` in `.env` |
 | Effects: `AtprotoList` | `rules/record/follow/velocity_rule.sml` | same as above, plus a list URI owned by the emission identity (edit the placeholder) |
 | List-backed matching (`ListContains`, `CensorizedListContains` over `lists/*.yaml`) | `rules/record/post/pattern_rule.sml`, `rules/record/profile/display_name_rule.sml`, `rules/record/list/name_rule.sml` | none — the YAML lists ship with the ruleset |
-| Local ML scorer: `SkywatchSpamTitleScore` | `rules/record/starterpack/spam_title_rule.sml` | **inert by default**; stage the checkpoint under `models/` (see `models/README.md`) and set `OSPREY_SPAM_LOCAL_*` in `docker-compose.override.yaml` |
-| Local ML scorer: `SkywatchHateScore` | `rules/record/post/hate_score_rule.sml` | **inert by default**; stage the checkpoint and set `OSPREY_HATE_LOCAL_MODEL_DIR` (and `_SHA256`) in the override |
-| Remote scorer: `ShieldEvaluate` | `rules/record/post/shield_rule.sml` | **inert by default**; set `OSPREY_SHIELD_ENDPOINT` / `_MODEL` / `_API_KEY` in `.env` |
+| `ClassifierScore`: local title spam (`example-spam-title`) | `rules/record/starterpack/spam_title_rule.sml` | [Stage the student and encoder](../models/README.md) under `models/example-spam-title/`. |
+| `ClassifierScore`: local hate speech (`example-hate`) | `rules/record/post/hate_score_rule.sml` | Stage the checkpoint under `models/example-hate/`. |
+| `ClassifierScore`: LLM (`example-shield-intolerance`) | `rules/record/post/shield_rule.sml` | Set `base_url` in the [classifier registry](config/classifiers.yaml). |
+| `ClassifierScore`: System One (`example-jev-intolerance`) | `rules/record/post/jev_classifier_rule.sml` | Set `base_url` in the registry. Supply the key named by `api_key_env` if required. |
 | Language detection: `SkywatchDetectLanguage` | `rules/record/post/lang_detect_rule.sml` | **active by default** — lingua models ship inside the wheel; thresholds via `OSPREY_LANG_MIN_CONFIDENCE` |
 | `SIGNAL-ONLY` idiom (deliberately unwired rule) | `rules/account/index.sml` (`AccountStatusSignalRule`) | none — evaluates for ClickHouse signal, emits no effects |
 | Identity-event rules (handle pattern) | `rules/identity/impersonation_handle.sml` | none — active |

@@ -7,7 +7,7 @@ Last verified: 2026-12-20
 ## Tech Stack
 - Language: Python 3.14+ (GIL build)
 - Engine: Osprey rules engine (SML rule files)
-- ML inference: PyTorch (CPU wheels via the `pytorch-cpu` uv index) + transformers 5.x — in-process scorer UDFs (`SkywatchSpamTitleScore`, `SkywatchHateScore`); `lingua-language-detector` (Rust/PyO3, models inside the wheel) — in-process language detection (`SkywatchDetectLanguage`)
+- ML inference: PyTorch (CPU wheels via the `pytorch-cpu` uv index) + transformers 5.x — local backends of the generic `ClassifierScore` UDF (classifiers declared per ruleset in `config/classifiers.yaml`; remote `http`/`systemone`/`llm` backends need no ML stack, `llm` speaks OpenAI-compatible chat completions); `lingua-language-detector` (Rust/PyO3, models inside the wheel) — in-process language detection (`SkywatchDetectLanguage`)
 - Database: PostgreSQL (labels, metadata), ClickHouse (execution results)
 - Messaging: Kafka (event stream)
 - Cache: Redis
@@ -27,7 +27,7 @@ Last verified: 2026-12-20
 - `osprey_rpc/` - RPC / protobuf definitions
 - `skywatch_plugins/` - SkyWatch AT Protocol plugin implementation (UDFs, services, sinks)
 - `example_rules/` - the default public ruleset: a full-capability exemplar of the rule system with fictional patterns; `docker-compose.yaml` mounts it and sets `OSPREY_RULES_PATH=./example_rules/`
-- `models/` - gitignored local model checkpoints for in-process scorer UDFs (staging + provenance in `models/README.md`)
+- `models/` - gitignored local model checkpoints for `ClassifierScore` local backends, staged as `models/<classifier-id>/` per the ruleset's `config/classifiers.yaml` (staging + provenance in `models/README.md`)
 - `sidecars/` - statistical sidecars (git submodule → `skywatch-bsky/osprey-sidecars`), each a standalone project (not uv workspace members): `signup_anomaly/`, `url_overdispersion/`, `account_entropy/`, `url_cosharing/`, `quote_overdispersion/`, `quote_cosharing/`
 - `example_data/` - Test data generation scripts (`atproto_fixtures.py` emits the ATProto-shaped fixture set for the example ruleset)
 - `clickhouse-init/` - ClickHouse schema for the worker's `osprey_execution_results` table; sidecar schema lives in the sidecars repo at `clickhouse-init/` (`skywatch-bsky/osprey-sidecars`, opt-in install)
@@ -35,7 +35,7 @@ Last verified: 2026-12-20
 
 ## Public/private configuration boundary
 - `.env` (gitignored, real values) is what `docker compose` reads; `.env.example` is the tracked template. The compose files carry NO literal credentials — every `${VAR}` they reference must have a key in `.env.example` (enforced by `tests/test_compose_secrets.py`).
-- `docker-compose.override.yaml` (gitignored, operator topology: custom ruleset mount, 12 replicas, tailnet ClickHouse bindings, scorer checkpoints) auto-merges into plain `docker compose` invocations but NOT into explicit `-f` chains; `docker-compose.override.yaml.example` is the tracked, documented counterpart.
+- `docker-compose.override.yaml` (gitignored, operator topology: custom ruleset mount, 12 replicas, tailnet ClickHouse bindings, classifier checkpoints, `api_key_env` credential passthrough) auto-merges into plain `docker compose` invocations but NOT into explicit `-f` chains; `docker-compose.override.yaml.example` is the tracked, documented counterpart.
 - The worker resolves rules from `OSPREY_RULES_PATH` (default `./example_rules/`). The worker Dockerfile bakes `example_rules`, so a clean public clone builds the image. Custom or production rulesets live outside this fork; the operator override mounts their directory and points `OSPREY_RULES_PATH` at it.
 
 ## Implementation rule while the live stack runs from this checkout

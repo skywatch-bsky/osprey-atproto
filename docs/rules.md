@@ -277,7 +277,7 @@ def register_udfs():
     return [TextContains]
 ```
 
-Pure-computation UDFs like the one above extend `UDFBase` and implement `execute`. UDFs that perform I/O extend `AsyncUDFBase` instead and implement `async def async_execute`. The deployed async runtime runs those directly on the event loop, bounded by a class-level `timeout` (see `skywatch_plugins/src/udfs/AGENTS.md`). For a full walkthrough of one registered UDF and its SML usage, see the [language detection guide](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md).
+Pure-computation UDFs like the one above extend `UDFBase` and implement `execute`. UDFs that perform I/O extend `AsyncUDFBase` instead and implement `async def async_execute`. The deployed async runtime runs those directly on the event loop, bounded by a class-level `timeout` (see `skywatch_plugins/src/udfs/AGENTS.md`). For a full walkthrough of one registered UDF and its SML usage, see the [language detection guide](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md). For scoring text with local checkpoints, JSON scorer services, System One models, or OpenAI-compatible endpoints through the single `ClassifierScore` UDF, see the [classifier guide](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/classifiers.md).
 
 Usage in SML (illustrative — this rule is not part of the shipped `example_rules/` ruleset):
 

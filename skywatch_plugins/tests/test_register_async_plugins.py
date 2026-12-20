@@ -113,3 +113,26 @@ def test_all_skywatch_udfs_present_in_module_namespace() -> None:
     # (the parity test compares against sync, which could drift too).
     for udf in register_async_plugins.register_udfs():
         assert issubclass(udf, UDFBase)
+
+
+_LEGACY_SCORER_UDFS = (
+    'SkywatchHateScore',
+    'SkywatchSpamTitleScore',
+    'SkywatchPiiScore',
+    'AnalyzeSentiment',
+    'AnalyzeToxicity',
+    'ShieldEvaluate',
+)
+
+
+def test_registered_udf_surface() -> None:
+    """The generic ClassifierScore is registered and none of the six
+    purpose-built scorers it replaces remain (ticket #10 registration
+    surface; the legacy modules/tests themselves are removed in the same
+    change set)."""
+    registered = {udf.__name__ for udf in register_async_plugins.register_udfs()}
+
+    assert 'ClassifierScore' in registered
+    assert 'SkywatchDetectLanguage' in registered  # deliberately stays bespoke
+    leftovers = set(_LEGACY_SCORER_UDFS) & registered
+    assert not leftovers, f'legacy scorer UDFs must not be registered: {sorted(leftovers)}'

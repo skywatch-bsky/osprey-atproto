@@ -1,5 +1,6 @@
 # Example ruleset — app.bsky.graph.starterpack model. The name is a short
-# title — the right shape for the SkywatchSpamTitleScore title model.
+# title — the right shape for the example-spam-title classifier (the local
+# pooled-student title model in config/classifiers.yaml).
 
 Import(
   rules=['models/record/base.sml'],

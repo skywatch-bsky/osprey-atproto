@@ -15,7 +15,7 @@ import asyncio
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Sequence, Type
+from typing import TYPE_CHECKING, Any, Dict, Sequence, Type
 
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
 from osprey.async_worker.adaptor.plugin_manager import hookimpl_osprey_async
@@ -23,8 +23,10 @@ from osprey.engine.executor.execution_context import ExecutionResult
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.config import Config
 from osprey.worker.lib.instruments import metrics
+from osprey.worker.lib.sources_config import register_config_subkey
 from output_sinks.async_clickhouse_execution_results_sink import AsyncClickhouseExecutionResultsSink
 from output_sinks.async_ozone_label_sink import AsyncOzoneLabelSink
+from pydantic import BaseModel as _ClassifierConfigBase
 from services.async_local_db_labels_service import AsyncLocalDbLabelsService
 from shared.metrics import prom_metrics
 
@@ -51,8 +53,8 @@ from udfs.cache import (
     IncrementWindow,
 )
 from udfs.censorize import CheckCensorized, CleanString
+from udfs.classifier_score import ClassifierScore
 from udfs.domain import RootDomain
-from udfs.hate_score import SkywatchHateScore
 from udfs.lang_detect import SkywatchDetectLanguage
 from udfs.list import (
     CensorizedListContains,
@@ -62,13 +64,9 @@ from udfs.list import (
     RegexListContains,
     SimpleListContains,
 )
-from udfs.pii_score import SkywatchPiiScore
 from udfs.query_udfs.regex import Regex
 from udfs.resolve_host_ips import ResolveHostIps
 from udfs.resolve_urls import ResolveShortenedUrls
-from udfs.sentiment import AnalyzeSentiment
-from udfs.shield import ShieldEvaluate
-from udfs.spam_title import SkywatchSpamTitleScore
 from udfs.standard.verify import VerifyDocumentPublication, VerifyStandardPublication
 from udfs.string import (
     ExtractDomains,
@@ -80,7 +78,34 @@ from udfs.string import (
     SubstrCount,
 )
 from udfs.tokenize import Tokenize
-from udfs.toxicity import AnalyzeToxicity
+
+# --- Ruleset config surface -------------------------------------------------
+#
+# The engine validates every ruleset ``config/*.yaml`` against registered
+# config subkeys, so ``config/classifiers.yaml`` (the ClassifierScore
+# registry that ``udfs.classifiers.registry`` reads directly) needs the
+# top-level key admitted here, on the plugin side. This model is a
+# DELIBERATE passthrough: the classifier framework owns the schema
+# (``udfs/classifiers/config.py`` — two-tier validation, entries degrade to
+# inert at load with one-time logs, the worker never crashes on classifier
+# config), so duplicating field-level validation here would only drift.
+# Registering at import time is what makes ``osprey-cli push-rules
+# --dry-run`` and the worker agree: both bootstrap this plugin module before
+# they fetch the config registry (osprey.worker.lib.sources_config).
+
+
+@register_config_subkey('classifiers')
+class ClassifiersSourcesConfig(_ClassifierConfigBase):
+    """Permissive engine-side shape of ``config/classifiers.yaml``.
+
+    The engine hands the subkey's CONTENT (the classifier-id → entry
+    mapping) to ``parse_obj``, so this is a pydantic custom-root model:
+    every entry passes through verbatim for the classifier framework's own
+    parser (``udfs/classifiers/config.py``) to judge at load time.
+    """
+
+    __root__: Dict[str, Dict[str, Any]]
+
 
 # Sync sink default is 5s; the async runtime defaults to 2s. The native sinks
 # pin explicit budgets (matching their sync counterparts); Kafka keeps the
@@ -190,13 +215,8 @@ def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
         AtprotoTag,
         TidTimestampSeconds,
         TidCreatedAtDriftSeconds,
-        AnalyzeSentiment,
-        AnalyzeToxicity,
-        ShieldEvaluate,
-        SkywatchSpamTitleScore,
-        SkywatchHateScore,
+        ClassifierScore,
         SkywatchDetectLanguage,
-        SkywatchPiiScore,
         ResolveHostIps,
         ResolveShortenedUrls,
         VerifyDocumentPublication,

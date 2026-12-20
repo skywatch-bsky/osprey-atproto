@@ -49,3 +49,69 @@ def test_worker_read_trust_matches_ingestion_without_changing_emission_identity(
 
     assert set(json.loads(env_example['LABEL_VALUE_SOURCE_DIDS'])) == set(labelers)
     assert env_example['OSPREY_BLUESKY_LABELER_DID'] == 'did:plc:e4elbtctnfqocyfcml6h2lf7'
+
+
+# ---------------------------------------------------------------------------
+# Legacy scorer env surface (ticket #10 AC.2 regression test)
+# ---------------------------------------------------------------------------
+
+# The six legacy purpose/model/tuning env families of the removed
+# purpose-built scorer UDFs. Classifier configuration moved to the ruleset's
+# config/classifiers.yaml; api_key_env values there are operator-chosen
+# credential variable names in RULESET config, not legacy env surface, and
+# are deliberately NOT covered here (the shipped examples use non-legacy
+# names: OSPREY_CLASSIFIER_PII_API_KEY, OSPREY_LLM_API_KEY,
+# OSPREY_TYPESAFE_API_KEY).
+_LEGACY_SCORER_ENV_PREFIXES = (
+    'OSPREY_SHIELD_',
+    'OSPREY_PII_',
+    'OSPREY_SENTIMENT_',
+    'OSPREY_TOXICITY_',
+    'OSPREY_HATE_',
+    'OSPREY_SPAM_',
+)
+
+# Migration-mapping docs may name the legacy variables for old→new mapping
+# tables; they are never part of the scanned surface below (kept explicit so
+# widening the scan later cannot silently start failing on docs).
+_MIGRATION_DOC_ALLOWLIST = (
+    'skywatch_plugins/docs/classifiers.md',
+    'models/README.md',
+)
+
+
+def _legacy_env_offenders(rel_path: str, text: str) -> list[str]:
+    offenders: list[str] = []
+    for line_no, line in enumerate(text.splitlines(), start=1):
+        for prefix in _LEGACY_SCORER_ENV_PREFIXES:
+            if prefix in line:
+                offenders.append(f'{rel_path}:{line_no}: legacy env prefix {prefix}*')
+    return offenders
+
+
+def test_legacy_scorer_env_absent() -> None:
+    """The six legacy scorer env families appear nowhere in the shipped
+    surface: the compose files, .env.example, and any plugin module. This is
+    the executable AC.2 regression: classifier backend selection lives in the
+    ruleset's config/classifiers.yaml, never in environment variables."""
+    offenders: list[str] = []
+
+    for rel in (
+        'docker-compose.yaml',
+        'docker-compose.override.yaml.example',
+        '.env.example',
+    ):
+        path = _REPO_ROOT / rel
+        assert path.is_file(), f'expected contract file is missing: {path}'
+        offenders.extend(_legacy_env_offenders(rel, path.read_text(encoding='utf-8')))
+
+    src_root = _REPO_ROOT / 'skywatch_plugins' / 'src'
+    for path in sorted(src_root.rglob('*.py')):
+        rel = path.relative_to(_REPO_ROOT).as_posix()
+        assert rel not in _MIGRATION_DOC_ALLOWLIST, 'doc files must not live under src/'
+        offenders.extend(_legacy_env_offenders(rel, path.read_text(encoding='utf-8')))
+
+    assert not offenders, (
+        'legacy scorer env surface found (migration mapping belongs in the '
+        'allowlisted docs only):\n' + '\n'.join(offenders)
+    )

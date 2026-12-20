@@ -116,60 +116,23 @@ services:
       - OSPREY_PROM_METRICS_PORT=8089
       - OSPREY_PROM_METRICS_ADDR=0.0.0.0
 
-      # Shieldstral safety model (ShieldEvaluate UDF)
-      # Required for the grain (grain/shield_spam.sml) and post-text
-      # (shield_safety.sml) Shieldstral rules. Requires an OpenAI-compatible
-      # inference endpoint (e.g. vLLM serving Shieldstral) that supports
-      # logprobs in chat completions responses. Exact scoring additionally
-      # requires /tokenize and logprob_token_ids support (verified on vLLM);
-      # set OSPREY_SHIELD_SCORING=topk for endpoints without them.
-      # NOTE: the standard_site title rule no longer uses Shieldstral — it
-      # scores locally via SkywatchSpamTitleScore (OSPREY_SPAM_LOCAL_* below).
-      - OSPREY_SHIELD_ENDPOINT=${OSPREY_SHIELD_ENDPOINT}
-      - OSPREY_SHIELD_MODEL=${OSPREY_SHIELD_MODEL}
-      - OSPREY_SHIELD_API_KEY=${OSPREY_SHIELD_API_KEY}
-      - OSPREY_SHIELD_TIMEOUT=10
-      - OSPREY_SHIELD_CONNECT_TIMEOUT=2
-      - OSPREY_SHIELD_SCORING=exact
-
-      # Roblox PII classifier v2 shadow scorer (SkywatchPiiScore UDF,
-      # rules/record/post/pii/pii_score.sml). Scores via the
-      # shield.numina.systems edge; unset endpoint = inert rule.
-# PAUSED 2026-11-19: PII shadow scoring paused to drain Osprey kafka backlog
-# (scoring throughput < firehose ingest). Re-enable by uncommenting + recreate.
-#       - OSPREY_PII_ENDPOINT=https://shield.numina.systems/score
-# PAUSED 2026-11-19: PII shadow scoring paused to drain Osprey kafka backlog
-# (scoring throughput < firehose ingest). Re-enable by uncommenting + recreate.
-#       - OSPREY_PII_API_KEY=${OSPREY_PII_API_KEY}
-
-      # Local spam title scorer (SkywatchSpamTitleScore UDF, standard_site
-      # title rule). Checkpoints are gitignored under ./models (see
-      # models/README.md) and bind-mounted read-only. Unset checkpoint dir ⇒
-      # the UDF is a no-op (rule never fires) — that unset state is the
-      # designed public default; operators stage checkpoints and set the
-      # OSPREY_SPAM_LOCAL_* vars in docker-compose.override.yaml (see
-      # docker-compose.override.yaml.example). OSPREY_SPAM_LOCAL_SHA256 is
-      # the best.pt digest — the worker fails open on mismatch; update it
-      # together with the checkpoint.
-
-      # Local hate-speech scorer (SkywatchHateScore UDF, DynaBench R4 target
-      # model). Checkpoint is gitignored under ./models (see models/README.md)
-      # and bind-mounted read-only. Unset model dir ⇒ the UDF is a no-op
-      # (rule never fires). OSPREY_HATE_LOCAL_SHA256 is the model.safetensors
-      # digest — the worker fails open on mismatch; update it together with
-      # the checkpoint. Bounded admission (one running + one queued per
-      # worker) makes saturating load fail open with skipped_overloaded
-      # Nones instead of runtime node errors; watch the
-      # hate_score_evaluations{outcome="skipped_overloaded"} rate.
-      # HateBERT scorer taken offline 2026-11-17 (operator decision): DynaBench-R4
-      # is not Bluesky-calibrated and the sw:hatebert-* band tags fired at an
-      # unusable rate. Unset model dir => SkywatchHateScore is a documented no-op.
-      # To re-enable: uncomment and `docker compose up -d --force-recreate osprey-worker`.
-      # - OSPREY_HATE_LOCAL_MODEL_DIR=/osprey/models/dynabench-r4-target-v1
-      # - OSPREY_HATE_LOCAL_SHA256=96624a468e48566db8921a56d08126426da606f0c8c78cfb8ec9e407c7bd5ffa
-      # - OSPREY_HATE_LOCAL_TORCH_THREADS=2
-      # - OSPREY_HATE_POSITIVE_INDEX=1
-      # - OSPREY_HATE_LOCAL_SCORE_TIMEOUT=30
+      # Text classifiers (ClassifierScore UDF): backend selection, model
+      # paths and digests, endpoints, and credential env-var NAMES live in
+      # the ruleset's config/classifiers.yaml — not in the environment. The
+      # shipped examples are ALL inert by default (no staged models, empty
+      # url/base_url): a clean boot performs zero classifier network I/O and
+      # zero model-loader work. Local classifiers (example-hate,
+      # example-spam-title) activate by staging their checkpoints under
+      # models/<classifier-id>/ (bind-mounted read-only below; see
+      # models/README.md) — no compose or config edit. Remote classifiers
+      # (example-pii, example-shield-intolerance, example-jev-intolerance)
+      # activate by filling url/base_url in config/classifiers.yaml and
+      # passing their api_key_env variables to the workers via
+      # docker-compose.override.yaml (see docker-compose.override.yaml.example).
+      # Per-classifier outcomes and scores:
+      # osprey_classifier_evaluations{classifier,outcome},
+      # osprey_classifier_inference_outcomes{classifier,outcome},
+      # osprey_classifier_score{classifier,kind}.
 
       # Language detection (SkywatchDetectLanguage UDF, docs in
       # skywatch_plugins/docs/language-detection.md). Unlike the torch

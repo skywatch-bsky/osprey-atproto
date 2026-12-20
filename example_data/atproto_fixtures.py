@@ -14,8 +14,9 @@ Fixture classes (see `--list`):
   anchor (clear French ≈ 0.899); the language-detection rule is ACTIVE by
   default and MUST fire (planned example-french).
 - hate_scorer_post / shield_scorer_post / spam_title_starterpack: events
-  that REACH the resource-dependent scorers, which MUST stay inert with no
-  checkpoints and no Shield endpoint (scores return None; rules never fire).
+  that REACH the resource-dependent classifiers, which MUST stay inert with
+  no staged checkpoints and no configured url/base_url (scores return
+  None; rules never fire).
 - no_match_post: matches nothing.
 - identity_impersonation: an #identity event whose handle matches the
   fictional impersonation pattern.
@@ -172,12 +173,12 @@ def french_post() -> dict[str, Any]:
 
 
 def hate_scorer_post() -> dict[str, Any]:
-    """Reaches SkywatchHateScore; MUST stay inert without a checkpoint."""
+    """Reaches ClassifierScore('example-hate'); MUST stay inert without a checkpoint."""
     return _record_event(
         action_id=990_103,
         collection='app.bsky.feed.post',
         record={
-            'text': 'This ordinary post reaches the local hate-speech scorer, which is inert without a staged checkpoint.',
+            'text': 'This ordinary post reaches the local hate-speech classifier, which is inert without a staged checkpoint.',
             'langs': ['en'],
         },
         did=_did('hatescorertarget'),
@@ -185,12 +186,12 @@ def hate_scorer_post() -> dict[str, Any]:
 
 
 def shield_scorer_post() -> dict[str, Any]:
-    """Reaches ShieldEvaluate; MUST stay inert without an endpoint."""
+    """Reaches ClassifierScore('example-shield-intolerance'); MUST stay inert without a base_url."""
     return _record_event(
         action_id=990_104,
         collection='app.bsky.feed.post',
         record={
-            'text': 'This ordinary post reaches the remote Shield scorer, which is inert without OSPREY_SHIELD_ENDPOINT.',
+            'text': 'This ordinary post reaches the remote LLM safety classifier, which is inert without a configured endpoint.',
             'langs': ['en'],
         },
         did=_did('shieldscorertgt'),
@@ -198,7 +199,7 @@ def shield_scorer_post() -> dict[str, Any]:
 
 
 def spam_title_starterpack() -> dict[str, Any]:
-    """Reaches SkywatchSpamTitleScore; MUST stay inert without a checkpoint."""
+    """Reaches ClassifierScore('example-spam-title'); MUST stay inert without a checkpoint."""
     return _record_event(
         action_id=990_105,
         collection='app.bsky.graph.starterpack',
@@ -268,15 +269,15 @@ FIXTURES: list[tuple[str, str]] = [
     ),
     (
         'hate_scorer_post',
-        'reaches SkywatchHateScore → inert (no checkpoint)',
+        "reaches ClassifierScore('example-hate') → inert (no staged checkpoint)",
     ),
     (
         'shield_scorer_post',
-        'reaches ShieldEvaluate → inert (no endpoint)',
+        "reaches ClassifierScore('example-shield-intolerance') → inert (no configured base_url)",
     ),
     (
         'spam_title_starterpack',
-        'reaches SkywatchSpamTitleScore → inert (no checkpoint)',
+        "reaches ClassifierScore('example-spam-title') → inert (no staged checkpoint)",
     ),
     (
         'no_match_post',

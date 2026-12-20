@@ -44,6 +44,12 @@ uv run ruff format --check skywatch_plugins
 The root Ruff configuration enables automatic fixes, so `--no-fix` makes the lint command read-only.
 This package defines no standalone application command or dedicated build script in its manifest.
 
+## Text classifiers
+
+Use `ClassifierScore` to get a score for text. The rule names a classifier from the ruleset’s [classifier registry](../example_rules/config/classifiers.yaml). Use `score_kind` to request a specific score. A missing score returns `None`, not zero.
+
+The registry supports local checkpoints, HTTP services, OpenAI-compatible LLM services, and System One. The public examples require no scoring service or checkpoint to start. See the [classifier guide](docs/classifiers.md) for configuration and the [model instructions](../models/README.md) for local staging.
+
 ## Property tests
 
 Hypothesis generates inputs and reduces failures to smaller examples.

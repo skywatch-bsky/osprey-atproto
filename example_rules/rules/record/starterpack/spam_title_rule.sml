@@ -1,14 +1,16 @@
-# Example ruleset — starterpack spam-title scorer rule (INERT WITHOUT
+# Example ruleset — starterpack spam-title classifier rule (INERT WITHOUT
 # CHECKPOINT).
 #
-# Demonstrates: SkywatchSpamTitleScore, the title-shaped local scorer. A
-# starterpack name is a short title, so it is the natural target. The
-# checkpoint is an operator-staged artifact: unset
-# OSPREY_SPAM_LOCAL_CHECKPOINT_DIR (the default) makes the UDF a no-op that
-# returns None — the rule never fires. Activation: stage the checkpoint
-# under models/ (see models/README.md) and set the OSPREY_SPAM_LOCAL_*
-# variables in docker-compose.override.yaml (see
-# docker-compose.override.yaml.example, which carries the live example).
+# Demonstrates: ClassifierScore with a local pooled-student checkpoint, the
+# title-shaped local scorer. A starterpack name is a short title, so it is
+# the natural target — note the argument is `text`, not `document`. The
+# checkpoint is an operator-staged artifact: with
+# models/example-spam-title/ absent (the default), the classifier's
+# presence guard returns skipped_unconfigured — the UDF returns None and
+# the rule never fires. Activation: stage the student + encoder under
+# models/example-spam-title/{student,encoder} (see models/README.md). The
+# paths and digest live in config/classifiers.yaml (entry
+# example-spam-title) — staging alone activates the classifier.
 
 Import(
   rules=[
@@ -18,8 +20,9 @@ Import(
   ],
 )
 
-ExampleSpamTitleScore: Optional[float] = SkywatchSpamTitleScore(
-  document=StarterpackName,
+ExampleSpamTitleScore: Optional[float] = ClassifierScore(
+  classifier_id='example-spam-title',
+  text=StarterpackName,
   when_all=[IsCreate, StarterpackName != ''],
 )
 
@@ -35,7 +38,7 @@ SpamTitledStarterpackRule = Rule(
     ExampleSpamTitleScore != None,
     ExampleSpamTitleScoreUnwrapped > 0.9,
   ],
-  description=f'Starterpack by {Handle} scored {ExampleSpamTitleScoreUnwrapped} by the example spam-title scorer',
+  description=f'Starterpack by {Handle} scored {ExampleSpamTitleScoreUnwrapped} by the example spam-title classifier',
 )
 
 WhenRules(
@@ -45,7 +48,7 @@ WhenRules(
       entity=AtUri,
       cid=Cid,
       label='example-spammy-starterpack',
-      comment=f'Starterpack by {Handle} scored {ExampleSpamTitleScoreUnwrapped} by the local spam-title scorer (inert until OSPREY_SPAM_LOCAL_CHECKPOINT_DIR is set)',
+      comment=f'Starterpack by {Handle} scored {ExampleSpamTitleScoreUnwrapped} by the local spam-title classifier (inert until models/example-spam-title is staged; see config/classifiers.yaml)',
       expiration_in_hours=None,
     ),
   ],
