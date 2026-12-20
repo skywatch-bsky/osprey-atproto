@@ -64,7 +64,11 @@ every POST, so the connection-establishment phase fails fast into the
 a warning (one malformed value never skips the others). Each is enforced
 independently to ``0 < value < 60``: a >= 60 s operator budget would let the
 ``ClassifierScore`` UDF's 60 s class backstop override the backend's own
-fail-open classification, so it degrades to the default instead.
+fail-open classification, so it degrades to the default instead. Every POST's
+wire total is additionally clamped to ``_MAX_WIRE_SECONDS`` (59 s): aiohttp
+rounds totals above its whole-second ceiling threshold UP (deadline =
+``ceil(loop_time + total)``), so an unclamped fractional budget just under
+60 s — e.g. ``read_timeout: 59.9`` — could still wait past the backstop.
 
 **Aggregate budget (exact mode)**: one evaluation issues up to THREE POSTs
 (two tokenize + one inference). Their individual budgets additionally share
@@ -189,6 +193,15 @@ _DEFAULT_CONNECT_TIMEOUT = 2.0
 # reach); a >= 60 value would let the caller's outer timeout override the
 # backend's own fail-open classification, so it degrades to the default.
 _MAX_TIMEOUT = 60.0
+# aiohttp rounds every total above its whole-second ceiling threshold UP to
+# the next full second (deadline = ceil(loop_time + total), threshold 5 s),
+# adding up to — but strictly less than — one extra second. A fractional
+# operator budget just under _MAX_TIMEOUT (e.g. read_timeout: 59.9) could
+# therefore wire a deadline past 60 s even though the value itself passed
+# the "< 60" validation. Every wire total is clamped to this bound: with
+# total <= 59.0 the ceiling-rounded deadline always finishes strictly
+# before the 60 s class backstop.
+_MAX_WIRE_SECONDS = _MAX_TIMEOUT - 1.0
 # Aggregate wall-clock budget for ONE evaluation's internal calls. Exact mode
 # stacks up to three POSTs (two tokenize + one inference); without a shared
 # bound their full budgets could sum to ~3x read_timeout and let the UDF's
@@ -594,19 +607,46 @@ class _LabelTokens:
         caller's aggregate evaluation budget so tokenize I/O can never push
         the evaluation past the UDF's class backstop; ``0.0`` means the
         budget expired and the caller must fail open without I/O
-        (``_TokenizeBudgetExpired``). ``connect_timeout`` is applied as the
-        aiohttp ``connect`` budget on each POST.
+        (``_TokenizeBudgetExpired``). The same budget bounds the WAIT for
+        the per-key resolution lock: a caller whose deadline expires while
+        queued raises ``_TokenizeBudgetExpired`` at its own deadline, while
+        external cancellation still propagates unchanged.
+        ``connect_timeout`` is applied as the aiohttp ``connect`` budget on
+        each POST.
         """
         key = (tokenize_url, model)
         cached = self._cache.get(key)
         if cached is not None and self._plan(cached) == 'serve':
             return cached[0], cached[1]
-        if call_budget is not None and call_budget() <= 0:
+        # ONE budget read gates both the early expiry check and the bounded
+        # lock wait below, so callers never observe an extra consumption.
+        wait_budget = call_budget() if call_budget is not None else None
+        if wait_budget is not None and wait_budget <= 0:
             # The aggregate budget expired before this caller even queued on
             # the resolution lock: fail open without I/O and without waiting
             # behind a holder that cannot improve the situation.
             raise _TokenizeBudgetExpired
-        async with self._key_lock(key):
+        lock = self._key_lock(key)
+        lock_held = False
+        try:
+            if wait_budget is None:
+                await lock.acquire()
+                lock_held = True
+            else:
+                # The QUEUE WAIT is part of the caller's aggregate budget: a
+                # caller whose deadline expires behind a slow holder fails
+                # open at its own deadline instead of whenever the holder
+                # happens to finish. asyncio.timeout converts ONLY its own
+                # expiry into TimeoutError — an externally cancelled waiter
+                # propagates CancelledError unchanged (asyncio.Lock unlinks
+                # the queued waiter itself) — and ``lock_held`` covers the
+                # race where the acquire completed as the deadline fired, so
+                # the lock is released either way and can never leak.
+                try:
+                    async with asyncio.timeout(wait_budget):
+                        lock_held = await lock.acquire()
+                except TimeoutError:
+                    raise _TokenizeBudgetExpired from None
             cached = self._cache.get(key)
             if cached is not None and cached[2] is None:
                 # The pair resolved successfully moments ago but its commit
@@ -703,6 +743,12 @@ class _LabelTokens:
                 self._cache[key] = (yes_id, no_id, None, None)
             else:
                 self._cache[key] = (yes_id, no_id, now, now)
+        finally:
+            # Every exit from the critical section — success, early serve,
+            # classified failure, budget expiry, or cancellation mid-POST —
+            # releases the per-key lock for the next waiter.
+            if lock_held:
+                lock.release()
         if tokens_changed:
             _safe_log(
                 logging.WARNING,
@@ -746,16 +792,21 @@ class _LabelTokens:
         endpoint that protects chat completions usually protects /tokenize
         too. Redirects are refused so the credential is never replayed to
         another origin. ``timeout_seconds`` is the aiohttp total and
-        ``connect_timeout`` the connection-establishment budget; the
+        ``connect_timeout`` the connection-establishment budget, both
+        clamped to ``_MAX_WIRE_SECONDS`` so aiohttp's whole-second ceiling
+        can never push the deadline to the 60 s class backstop; the
         response's connection is released on every exit, including HTTP
         errors, unparseable bodies, and cancellation mid-read.
         """
+        wire_total = min(timeout_seconds, _MAX_WIRE_SECONDS)
         try:
             resp = await session.post(
                 tokenize_url,
                 json={'model': model, 'prompt': text, 'add_special_tokens': False},
                 headers=headers,
-                timeout=aiohttp.ClientTimeout(total=timeout_seconds, connect=connect_timeout or None),
+                timeout=aiohttp.ClientTimeout(
+                    total=wire_total, connect=min(connect_timeout, wire_total) or None
+                ),
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
@@ -788,8 +839,19 @@ class _LabelTokens:
 
             try:
                 data = await resp.json()
+            except asyncio.TimeoutError:
+                # The aiohttp total covers the body read too: a timeout while
+                # reading is transport evidence (read_timeout), not a missing
+                # capability — the POST phase above classifies it identically.
+                raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
             except (ValueError, aiohttp.ContentTypeError):
                 raise _LabelCapabilityError('/tokenize returned non-JSON') from None
+            except aiohttp.ClientError:
+                # Connection dropped or payload corrupted mid-body (truncated
+                # chunked body, ServerDisconnectedError): transport evidence.
+                # This clause must stay AFTER the ContentTypeError clause —
+                # ContentTypeError is itself a ClientError subclass.
+                raise _TokenizeTransportError(Outcome.CONNECTION_ERROR) from None
 
             ids = None
             if isinstance(data, dict):
@@ -1137,8 +1199,8 @@ class LlmBackend:
         # evaluation's own fail-open classification strictly below the UDF's
         # 60 s class backstop even when every call consumes its full budget.
         # The 58 s cap absorbs aiohttp's whole-second timer ceiling. topk
-        # mode makes a single call already bounded by read_timeout < 60 and
-        # tracks no deadline (per-call totals stay exactly read_timeout).
+        # mode makes a single call already bounded by read_timeout < 60
+        # (wire-clamped to _MAX_WIRE_SECONDS) and tracks no deadline.
         if self.scoring == _SCORING_EXACT:
             self._request_budget = min(self.read_timeout * _EXACT_MODE_CALLS, _MAX_TOTAL_BUDGET)
         else:
@@ -1189,12 +1251,21 @@ class LlmBackend:
         """Record a failed-open inference: breaker + outcome classification.
 
         The breaker is resolved FIRST so that terminal classification never
-        depends on fallible observability. No metrics here — the caller owns
-        outcome publication exactly once per evaluation.
+        depends on fallible observability. ``record_breaker=False`` marks an
+        outcome that observed NO endpoint evidence (the aggregate budget
+        expired — this backend's own scheduling constraint): the failure
+        counters stay untouched, but a permit that holds the granted
+        HALF_OPEN probe is still abandoned, because an unresolved probe
+        would strand the breaker in HALF_OPEN forever. ``abandon_probe``
+        ignores non-probe permits, so CLOSED-state and stale permits are
+        unaffected. No metrics here — the caller owns outcome publication
+        exactly once per evaluation.
         """
         kind = OUTCOME_FAILURE_KIND[outcome]
         if record_breaker:
             self._breaker.record_failure(kind, permit)
+        elif permit is not None:
+            self._breaker.abandon_probe(permit)
         cell['outcome'] = outcome.value
         if kind in BREAKER_WORTHY_KINDS:
             _safe_log(logging.WARNING, '%s: inference failed open (outcome=%s)', self._log_name, outcome.value)
@@ -1230,9 +1301,11 @@ class LlmBackend:
         """Per-call aiohttp total for the next POST, capped by the remaining
         aggregate evaluation budget.
 
-        Returns ``self.read_timeout`` when no deadline is tracked (topk
-        mode, or a clock fault at deadline stamping — per-call budgets are
-        already strictly below the class backstop on their own). Returns
+        Returns ``min(self.read_timeout, _MAX_WIRE_SECONDS)`` when no
+        deadline is tracked (topk mode, or a clock fault at deadline
+        stamping — per-call budgets are already strictly below the class
+        backstop on their own, and the wire clamp keeps aiohttp's
+        whole-second ceiling from pushing the deadline to 60 s). Returns
         ``0.0`` once the aggregate budget is exhausted: the caller must then
         classify its own ``read_timeout`` fail-open outcome instead of
         issuing a POST (a total of 0 would DISABLE aiohttp's timer, and a
@@ -1241,14 +1314,14 @@ class LlmBackend:
         call sites so it can never exceed the total.
         """
         if deadline is None:
-            return self.read_timeout
+            return min(self.read_timeout, _MAX_WIRE_SECONDS)
         try:
             remaining = deadline - float(self._clock())
         except Exception:
-            return self.read_timeout
+            return min(self.read_timeout, _MAX_WIRE_SECONDS)
         if not _is_finite_number(remaining) or remaining <= _MIN_CALL_SECONDS:
             return 0.0
-        return min(self.read_timeout, remaining)
+        return min(self.read_timeout, remaining, _MAX_WIRE_SECONDS)
 
     # -- async entry point ---------------------------------------------------
 
@@ -1542,8 +1615,25 @@ class LlmBackend:
 
                 try:
                     data = await response.json()
+                except asyncio.TimeoutError:
+                    # The aiohttp total covers the body read: a timeout while
+                    # reading is the same read_timeout transport evidence as
+                    # the POST phase — not a malformed payload.
+                    self._fail(Outcome.READ_TIMEOUT, permit, cell)
+                    resolved['value'] = True
+                    return None
                 except (ValueError, aiohttp.ContentTypeError):
                     self._fail(Outcome.INVALID_JSON, permit, cell)
+                    resolved['value'] = True
+                    return None
+                except aiohttp.ClientError:
+                    # Connection dropped or payload corrupted mid-body
+                    # (truncated chunked body, ServerDisconnectedError,
+                    # ClientPayloadError): transport evidence, classified
+                    # like the POST phase. This clause must stay AFTER the
+                    # ContentTypeError clause — ContentTypeError is itself a
+                    # ClientError subclass.
+                    self._fail(Outcome.CONNECTION_ERROR, permit, cell)
                     resolved['value'] = True
                     return None
                 if not isinstance(data, dict):

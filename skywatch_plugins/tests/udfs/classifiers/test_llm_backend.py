@@ -38,7 +38,7 @@ from udfs.classifiers.backends.llm import (
     _compute_binary_score,
     _derive_tokenize_url,
 )
-from udfs.classifiers.breaker import BreakerState, CircuitBreaker, FailureKind
+from udfs.classifiers.breaker import BreakerState, CircuitBreaker, FailureKind, Outcome
 from udfs.classifiers.config import LlmClassifierSpec
 from udfs.classifiers.shared_fetch import ScoreMemo, SingleFlight, text_sha256
 
@@ -70,6 +70,20 @@ class FakeClock:
 
     def advance(self, seconds):
         self.now += seconds
+
+
+class SteppingClock:
+    """Clock that consumes ``step`` seconds of aggregate budget on EVERY
+    read — models waits that drain the evaluation's deadline between two
+    reads without any I/O (e.g. a lock wait, or memo/cache bookkeeping)."""
+
+    def __init__(self, start=1000.0, step=30.0):
+        self.now = start
+        self.step = step
+
+    def __call__(self):
+        self.now += self.step
+        return self.now
 
 
 def _spec(**overrides) -> LlmClassifierSpec:
@@ -1306,6 +1320,97 @@ class TestHttpLayer:
         backend = _make_backend(session=session, scoring='topk')
         assert (await backend.evaluate(DOCUMENT)).outcome == 'read_timeout'
 
+    async def test_wire_total_clamped_strictly_below_class_budget(self):
+        """aiohttp rounds totals above its whole-second ceiling threshold UP
+        (deadline = ceil(loop_time + total)), so an unclamped fractional
+        budget just under 60 s — e.g. a legal ``read_timeout: 59.9`` — could
+        wire a deadline PAST the 60 s class backstop. The wire total is
+        clamped to 59.0 s: the ceiling-rounded worst case (total + <1 s)
+        still finishes strictly before 60 s."""
+        session = _routed_session([(ENDPOINT, _topk_success_resp())])
+        backend = _make_backend(session=session, scoring='topk', read_timeout=59.9)
+        assert backend.read_timeout == 59.9  # the configured budget itself is kept
+        await backend.evaluate(DOCUMENT)
+        total = _inference_calls(session)[0]['timeout'].total
+        assert total == 59.0
+        # Ceiling math: aiohttp waits ceil(loop_time + total) - loop_time,
+        # strictly less than total + 1. With total <= 59.0 the effective
+        # deadline can never reach the 60 s backstop.
+        assert total + 1.0 <= 60.0
+
+    async def test_call_budget_clamps_the_wire_total(self):
+        """``_call_budget`` without an aggregate deadline (topk mode) returns
+        the read_timeout wire-clamped, not raw."""
+        backend = _make_backend(session=_routed_session([]), scoring='topk', read_timeout=59.9)
+        assert backend._call_budget(None) == 59.0
+
+    async def test_tokenize_wire_total_clamped_without_aggregate_budget(self):
+        """A direct ``resolve`` (no aggregate budget) wires the tokenize POST
+        with the read_timeout clamped — total and connect alike."""
+        tokens = llm_mod._LabelTokens()
+        session = _routed_session(
+            [(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())]
+        )
+        yes_id, no_id = await tokens.resolve(
+            TOKENIZE_URL,
+            'mistralai/Shieldstral-1.0-3B',
+            session,
+            {},
+            59.9,
+            lambda: True,
+            lambda outcome: None,
+            connect_timeout=59.5,
+        )
+        assert (yes_id, no_id) == (YES_ID, NO_ID)
+        call = _tokenize_calls(session)[0]
+        assert call['timeout'].total == 59.0
+        assert call['timeout'].connect == 59.0  # connect is clamped to the total too
+
+    @pytest.mark.parametrize(
+        'json_exc,expected_outcome',
+        [
+            (asyncio.TimeoutError(), 'read_timeout'),
+            (aiohttp.ServerTimeoutError(), 'read_timeout'),
+            (aiohttp.ClientPayloadError('truncated chunk'), 'connection_error'),
+            (aiohttp.ServerDisconnectedError(), 'connection_error'),
+        ],
+    )
+    async def test_inference_body_read_errors_classified_as_transport(self, json_exc, expected_outcome):
+        """A failure while READING the inference body is endpoint evidence:
+        timeouts classify read_timeout and connection/payload failures
+        classify connection_error — exactly like the POST phase — never the
+        generic malformed_response of an unhandled escape."""
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        session = _routed_session([(ENDPOINT, _resp(200, json_exc=json_exc))])
+        backend = _make_backend(session=session, scoring='topk', breaker=breaker)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == expected_outcome
+        # Transport classification IS breaker evidence: one worthy failure.
+        assert breaker._consecutive_failures == 1
+
+    @pytest.mark.parametrize(
+        'json_exc,expected_outcome',
+        [
+            (asyncio.TimeoutError(), 'read_timeout'),
+            (aiohttp.ClientPayloadError('truncated chunk'), 'connection_error'),
+        ],
+    )
+    async def test_tokenize_body_read_errors_classified_as_transport(self, json_exc, expected_outcome):
+        """The same classification contract applies to the /tokenize body:
+        read timeouts and payload failures are transport evidence (both
+        breaker-worthy), not capability failures."""
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, _resp(200, json_exc=json_exc)),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend = _make_backend(session=session, breaker=breaker)
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == expected_outcome
+        assert breaker._consecutive_failures == 1
+
     async def test_session_reused_across_evaluations(self):
         session = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend = _make_backend(session=session, scoring='topk')
@@ -1594,6 +1699,36 @@ class TestCircuitBreakerInteraction:
         assert breaker._state is BreakerState.OPEN
         assert len(session.post.call_log) == 1  # the slow endpoint was reached once
 
+    async def test_fail_without_evidence_resolves_the_half_open_probe_both_ways(self):
+        """``_fail`` with ``record_breaker=False`` (budget expiry: no endpoint
+        evidence) must still resolve a granted HALF_OPEN probe — abandoned,
+        not stranded, and with NO new failure evidence — while the
+        ``record_breaker=True`` path keeps recording evidence."""
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        backend = _make_backend(session=_routed_session([]), breaker=breaker)
+        # Trip to OPEN, then rewind the open timestamp so a probe is granted.
+        breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
+        breaker._opened_at -= breaker.cooldown_seconds
+        permit = breaker.allow_request()
+        assert breaker._state is BreakerState.HALF_OPEN
+        assert breaker._consecutive_failures == 1
+
+        # Path A — no breaker evidence: the probe is abandoned, not stranded,
+        # and the failure streak is untouched.
+        cell = {}
+        backend._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
+        assert cell['outcome'] == 'read_timeout'
+        assert breaker._state is BreakerState.OPEN
+        assert breaker._consecutive_failures == 1
+
+        # Path B — genuine evidence: the probe resolution records the failure.
+        breaker._opened_at -= breaker.cooldown_seconds
+        fresh_probe = breaker.allow_request()
+        assert breaker._state is BreakerState.HALF_OPEN
+        backend._fail(Outcome.READ_TIMEOUT, fresh_probe, {}, record_breaker=True)
+        assert breaker._state is BreakerState.OPEN
+        assert breaker._consecutive_failures == 2
+
     async def test_interleaved_success_resets_failure_streak(self):
         breaker = CircuitBreaker(failure_threshold=2, cooldown_seconds=60.0)
         failing = _routed_session([(ENDPOINT, aiohttp.ClientConnectionError('down'))])
@@ -1839,6 +1974,125 @@ class TestLabelTokenConcurrency:
         # The owner's aborted 'yes' POST + the fresh resolution's two POSTs.
         assert len(_tokenize_calls(session)) == 3
 
+    async def test_lock_wait_honors_the_caller_aggregate_deadline(self):
+        """The queue wait for the per-key lock is part of the caller's
+        aggregate budget: a caller whose deadline expires while QUEUED fails
+        open with ``_TokenizeBudgetExpired`` at its own deadline — it must
+        not wait out the holder's full (potentially hung) resolution."""
+        gate = asyncio.Event()
+        started = asyncio.Event()
+
+        async def parked_tokenize(url, json=None, **kwargs):
+            started.set()
+            await gate.wait()  # the holder stalls mid-resolution, holding the lock
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session([(TOKENIZE_URL, parked_tokenize), (ENDPOINT, _exact_success_resp())])
+        tokens = llm_mod._LabelTokens()
+        owner = asyncio.create_task(
+            tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None)
+        )
+        await started.wait()  # holder owns the key lock, parked in its 'yes' POST
+        waiter = asyncio.create_task(
+            tokens.resolve(
+                TOKENIZE_URL,
+                'model',
+                session,
+                {},
+                10.0,
+                lambda: True,
+                lambda outcome: None,
+                call_budget=lambda: 0.1,  # the waiter's deadline is already nearly gone
+            )
+        )
+        loop = asyncio.get_running_loop()
+        t0 = loop.time()
+        with pytest.raises(llm_mod._TokenizeBudgetExpired):
+            await asyncio.wait_for(waiter, 5.0)
+        # Bailed at the waiter's own ~0.1 s deadline, NOT on holder completion
+        # (the holder is still parked; without the bounded wait this hangs).
+        assert loop.time() - t0 < 1.0
+        gate.set()
+        # The holder is unaffected and the committed pair is served afterwards.
+        assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
+        assert await tokens.resolve(
+            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
+        ) == (YES_ID, NO_ID)
+        assert len(_tokenize_calls(session)) == 2
+
+    async def test_deadline_bounded_lock_wait_preserves_cancellation(self):
+        """External cancellation while queued under the deadline-bounded
+        acquire still propagates CancelledError — it must never be
+        misclassified as budget expiry — and leaves the lock usable."""
+        gate = asyncio.Event()
+        started = asyncio.Event()
+
+        async def parked_tokenize(url, json=None, **kwargs):
+            started.set()
+            await gate.wait()
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session([(TOKENIZE_URL, parked_tokenize), (ENDPOINT, _exact_success_resp())])
+        tokens = llm_mod._LabelTokens()
+        owner = asyncio.create_task(
+            tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None)
+        )
+        await started.wait()
+        waiter = asyncio.create_task(
+            tokens.resolve(
+                TOKENIZE_URL,
+                'model',
+                session,
+                {},
+                10.0,
+                lambda: True,
+                lambda outcome: None,
+                call_budget=lambda: 30.0,  # plenty of budget: expiry must NOT be what fires
+            )
+        )
+        await asyncio.sleep(0.05)  # waiter queued on the same key's lock
+        waiter.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(waiter, 5.0)
+        gate.set()
+        assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
+        assert await tokens.resolve(
+            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
+        ) == (YES_ID, NO_ID)
+        assert len(_tokenize_calls(session)) == 2
+
+    async def test_lock_wait_expiry_fails_open_at_evaluation_level(self):
+        """End to end: an evaluation whose aggregate budget expires while
+        queued behind another caller's tokenize resolution classifies its own
+        ``read_timeout`` outcome, issues no I/O of its own, and records no
+        breaker evidence."""
+        gate = asyncio.Event()
+        started = asyncio.Event()
+
+        async def parked_tokenize(url, json=None, **kwargs):
+            started.set()
+            await gate.wait()
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session([(TOKENIZE_URL, parked_tokenize), (ENDPOINT, _exact_success_resp())])
+        tokens = llm_mod._LabelTokens()
+        holder = _make_backend(session=session, label_tokens=tokens)
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        waiter = _make_backend(
+            session=session, label_tokens=tokens, breaker=breaker, read_timeout=0.25
+        )
+        owner_task = asyncio.create_task(holder.evaluate(DOCUMENT))
+        await started.wait()  # holder owns the key lock, parked in its 'yes' POST
+        result = await asyncio.wait_for(waiter.evaluate('second post'), 5.0)
+        assert result.outcome == 'read_timeout'
+        assert result.score is None
+        # Budget expiry is OUR scheduling constraint: the breaker stays CLOSED.
+        assert breaker.allow_request() is not None
+        gate.set()
+        assert (await asyncio.wait_for(owner_task, 5.0)).score is not None
+        # Only the holder's two tokenize POSTs exist — the waiter issued none.
+        assert len(_tokenize_calls(session)) == 2
+
 
 # ---------------------------------------------------------------------------
 # Aggregate exact-mode budget (strictly below the 60 s class backstop)
@@ -1961,6 +2215,87 @@ class TestAggregateExactBudget:
         assert len(_tokenize_calls(slow)) == 1  # expiry gated the 'no' POST
         assert _inference_calls(slow) == []  # and the inference POST
         # Still no endpoint evidence: the breaker stays CLOSED.
+        assert breaker.allow_request() is not None
+
+    async def test_inference_gate_expiry_abandons_a_half_open_probe(self):
+        """Budget expiry at the inference gate (``record_breaker=False``:
+        no endpoint evidence) must still resolve a granted HALF_OPEN probe —
+        otherwise the consumed single-probe grant strands the breaker in
+        HALF_OPEN forever."""
+        clock = SteppingClock(1000.0, step=30.0)
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
+        breaker._opened_at -= breaker.cooldown_seconds
+
+        # Warm the label-token cache so the evaluation reaches the inference
+        # gate WITHOUT any tokenize I/O draining the deadline differently.
+        warm = _routed_session(
+            [
+                (TOKENIZE_URL, _tokenize_handler()),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        tokens = llm_mod._LabelTokens(clock=clock)
+        await tokens.resolve(
+            TOKENIZE_URL,
+            'mistralai/Shieldstral-1.0-3B',
+            warm,
+            {},
+            10.0,
+            lambda: True,
+            lambda outcome: None,
+        )
+
+        # Every clock read consumes 30 s of the 30 s aggregate budget, so the
+        # gate after evaluate-entry + memo/plan reads always finds it expired.
+        # No route exists: any POST would assert the test's assumptions away.
+        backend = _make_backend(
+            session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens
+        )
+        result = await backend.evaluate('fresh text')
+        assert result.outcome == 'read_timeout'
+        assert result.score is None
+        # The probe was resolved by abandonment: OPEN again (not stranded in
+        # HALF_OPEN), with NO failure evidence added by the expiry.
+        assert breaker._state is BreakerState.OPEN
+        assert breaker._consecutive_failures == 1
+        # A fresh probe can be granted once the (fresh) cooldown elapses.
+        breaker._opened_at -= breaker.cooldown_seconds
+        assert breaker.allow_request() is not None
+
+    async def test_tokenize_phase_expiry_abandons_a_half_open_probe(self):
+        """Budget expiry BETWEEN the two tokenize POSTs (``record_breaker=
+        False``) must likewise abandon a granted HALF_OPEN probe: the expiry
+        is this backend's scheduling constraint, not endpoint evidence, but
+        an unresolved probe would strand the breaker."""
+        clock = FakeClock(1000.0)
+        breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
+        breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
+        breaker._opened_at -= breaker.cooldown_seconds
+
+        def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
+            # The 'yes' POST consumes the whole 58 s aggregate budget.
+            clock.advance(58.0)
+            return _tokenize_handler()(url, json=json, **kwargs)
+
+        session = _routed_session(
+            [
+                (TOKENIZE_URL, budget_eating_tokenize),
+                (ENDPOINT, _exact_success_resp()),
+            ]
+        )
+        backend = _make_backend(
+            session=session, clock=clock, breaker=breaker, read_timeout=25
+        )
+        result = await backend.evaluate(DOCUMENT)
+        assert result.outcome == 'read_timeout'
+        assert result.score is None
+        assert len(_tokenize_calls(session)) == 1  # expiry gated the 'no' POST
+        assert _inference_calls(session) == []
+        # The probe was resolved by abandonment: OPEN, no new failure evidence.
+        assert breaker._state is BreakerState.OPEN
+        assert breaker._consecutive_failures == 1
+        breaker._opened_at -= breaker.cooldown_seconds
         assert breaker.allow_request() is not None
 
     async def test_resolve_budget_expiry_falls_back_and_keeps_retry_due(self):

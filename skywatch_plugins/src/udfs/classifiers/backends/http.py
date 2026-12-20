@@ -62,7 +62,9 @@ is unstable, and no exception reaches the executor.
 Timeout: the raw ``timeout`` tuning value degrades independently at
 construction (absent → 10 s default silently; invalid/out-of-range →
 default with a warning; must stay strictly below the ``ClassifierScore``
-60 s class budget, which backstops it).
+60 s class budget, which backstops it — including aiohttp's rounding of
+the request's absolute deadline UP to the next whole second, so only
+values whose rounded deadline stays below the budget are accepted).
 
 Cancellation: only caller cancellation propagates out of :meth:`HttpBackend.evaluate`;
 a cancelled request abandons any granted HALF_OPEN breaker probe (so the
@@ -144,7 +146,11 @@ _now = time.monotonic
 _DEFAULT_TIMEOUT = 10.0
 # Internal deadline must stay strictly below the ClassifierScore class
 # budget (60 s — asserted by the timeout-budget suite); the
-# class budget is a backstop that steady state must never reach.
+# class budget is a backstop that steady state must never reach. aiohttp
+# rounds the request's absolute deadline UP to the next whole second once
+# the total reaches its ceil threshold, adding up to one second of real
+# wait — so a value is accepted only when ceil(value) < _MAX_TIMEOUT,
+# which keeps the ROUNDED deadline strictly below the budget as well.
 _MAX_TIMEOUT = 60.0
 
 _USER_AGENT = 'skywatch-osprey-classifier/1.0'
@@ -225,10 +231,15 @@ def _contains_connect_timeout(exc: BaseException) -> bool:
 def _parse_timeout(value: Any, classifier_id: str, default: float = _DEFAULT_TIMEOUT) -> float:
     """Validate the raw ``timeout`` tuning value (field-level degradation).
 
-    Must be a finite number with ``0 < value < _MAX_TIMEOUT`` — anything
-    else (NaN, ±inf, ≤ 0, ≥ the ClassifierScore class backstop, or an int
-    too large for float()) falls back to the default with a warning.
-    Absent (None) → default silently. Each tuning value degrades
+    Must be a finite number whose REAL deadline stays strictly below
+    ``_MAX_TIMEOUT``: aiohttp rounds the request's absolute deadline UP to
+    the next whole second once the total reaches its ceil threshold, so the
+    actual wait can overshoot the requested value by nearly one second. The
+    acceptance bound is therefore ``0 < value`` and ``ceil(value) <
+    _MAX_TIMEOUT`` — anything else (NaN, ±inf, ≤ 0, a near-budget value
+    whose rounded deadline would reach the ClassifierScore class backstop,
+    or an int too large for float()) falls back to the default with a
+    warning. Absent (None) → default silently. Each tuning value degrades
     independently.
     """
     if value is None:
@@ -246,7 +257,7 @@ def _parse_timeout(value: Any, classifier_id: str, default: float = _DEFAULT_TIM
         numeric = float(value)
     except OverflowError:
         numeric = math.inf
-    if not math.isfinite(numeric) or numeric <= 0 or numeric >= _MAX_TIMEOUT:
+    if not math.isfinite(numeric) or numeric <= 0 or math.ceil(numeric) >= _MAX_TIMEOUT:
         _safe_log(
             logging.WARNING,
             'classifier %r: invalid timeout=%r; using default %r',
@@ -302,13 +313,16 @@ class HttpBackend:
         cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
     ):
         self.classifier_id = spec.classifier_id
+        # The per-instance log name is assigned before every fallible step:
+        # the credential resolver's exception handler logs with it, so a
+        # config failure must never observe this attribute missing.
+        self._log_name = f'ClassifierScore[{self.classifier_id}]'
         self.url = spec.url
         self.kinds_map: dict[str, str] = dict(spec.kinds)  # kind → response field
         self.primary = spec.primary
         self.timeout = _parse_timeout(spec.timeout, self.classifier_id)
         self.api_key = self._resolve_api_key(spec.api_key_env)
 
-        self._log_name = f'ClassifierScore[{self.classifier_id}]'
         clock_fn: Callable[[], float] = clock if clock is not None else _now
         self._breaker = CircuitBreaker(
             failure_threshold=failure_threshold,
@@ -510,10 +524,21 @@ class HttpBackend:
                 # unusable responses.
                 return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
 
+            # Read the body: transport faults on this leg (read timeout,
+            # dropped connection, payload error) classify as transport — a
+            # malformed_response requires a fully received payload to judge.
             try:
                 data = await response.json()
             except (ValueError, aiohttp.ContentTypeError):
                 return self._fail(Outcome.INVALID_JSON, permit, cell)
+            except asyncio.TimeoutError:
+                return self._fail(Outcome.READ_TIMEOUT, permit, cell)
+            except aiohttp.ClientPayloadError:
+                return self._fail(Outcome.CONNECTION_ERROR, permit, cell)
+            except aiohttp.ClientConnectionError:
+                return self._fail(Outcome.CONNECTION_ERROR, permit, cell)
+            except aiohttp.ClientError:
+                return self._fail(Outcome.CONNECTION_ERROR, permit, cell)
             if not isinstance(data, dict):
                 return self._fail(Outcome.INVALID_JSON, permit, cell)
 

@@ -16,7 +16,8 @@ network), mirroring ``tests/udfs/test_pii_score.py`` and
   failures are never memoized, and classifiers are isolated per instance;
 - outcome classification ported from shield: 429/5xx/4xx/3xx status labels,
   transport failure labels (connect timeout vs connection error vs read
-  timeout), invalid JSON, and all-or-nothing payload validation;
+  timeout — raised by the POST or while draining the body), invalid JSON,
+  and all-or-nothing payload validation;
 - circuit-breaker integration: breaker-worthy failures trip (fast-fail
   ``skipped_breaker_open``), deterministic 4xx never counts, cooldown
   expiry grants exactly one probe whose success closes the breaker;
@@ -29,18 +30,22 @@ network), mirroring ``tests/udfs/test_pii_score.py`` and
   the fakes, regression-tested against a real local aiohttp server with a
   bounded connector and never-ending bodies);
 - tuning-value degradation: the raw ``timeout`` value degrades independently
-  to the 10 s default (never reaching the 60 s class budget) with a warning.
+  to the 10 s default with a warning — never reaching the 60 s class budget
+  even after aiohttp's up-to-one-second deadline rounding. Credential
+  resolution failures (config provider or lookup errors) degrade to no
+  credential at construction, without crashing it.
 """
 
 import asyncio
 import contextlib
 import logging
+import math
 from unittest.mock import MagicMock, patch
 
 import aiohttp
 import pytest
-from aiohttp import web
 import udfs.classifiers.backends.http as http_mod
+from aiohttp import web
 from udfs.classifiers.backends.local import LocalScoreResult
 from udfs.classifiers.config import HttpClassifierSpec, parse_classifiers_yaml
 
@@ -206,6 +211,42 @@ async def test_no_authorization_header_when_env_unresolved(monkeypatch):
 
     assert result.outcome == 'score'
     assert 'Authorization' not in session.calls[0][1]['headers']
+
+
+def test_constructor_survives_config_provider_failure(caplog):
+    """CONFIG itself unavailable: construction must fail open with no
+    credential, and the warning must carry the per-instance log name —
+    which therefore has to be initialized before the credential lookup's
+    exception handling (regression: it used to be assigned only after this
+    resolver ran, so evaluating the warning's arguments raised
+    AttributeError inside __init__)."""
+    caplog.set_level(logging.WARNING, logger='udfs.classifiers.backends.http')
+    with patch('udfs.classifiers.backends.http.CONFIG.instance') as mock_config:
+        mock_config.side_effect = RuntimeError('config provider unavailable')
+        backend = http_mod.HttpBackend(_make_spec())
+
+    assert backend.api_key is None
+    assert backend._log_name == 'ClassifierScore[example-pii]'
+    assert 'failed to read config' in caplog.text
+    assert 'ClassifierScore[example-pii]' in caplog.text
+
+
+def test_constructor_survives_credential_lookup_failure(caplog):
+    """A raised credential lookup (not merely an unset env var) must also
+    fail open: no crash out of the constructor, no credential, warning
+    logged under the instance's log name."""
+    caplog.set_level(logging.WARNING, logger='udfs.classifiers.backends.http')
+
+    def raise_lookup(key):
+        raise KeyError('config storage closed')
+
+    with patch('udfs.classifiers.backends.http.CONFIG.instance') as mock_config:
+        mock_config.return_value.get_optional_str = raise_lookup
+        backend = http_mod.HttpBackend(_make_spec())
+
+    assert backend.api_key is None
+    assert 'failed to read config' in caplog.text
+    assert 'ClassifierScore[example-pii]' in caplog.text
 
 
 async def test_unconfigured_url_is_inert_without_any_io(monkeypatch):
@@ -565,6 +606,29 @@ async def test_transport_failures_classified(monkeypatch, exc, expected):
     assert result.outcome == expected
 
 
+@pytest.mark.parametrize(
+    ('exc', 'expected'),
+    [
+        (asyncio.TimeoutError(), 'read_timeout'),
+        (aiohttp.ClientPayloadError('body broke'), 'connection_error'),
+        (aiohttp.ClientConnectionError('connection reset mid-body'), 'connection_error'),
+    ],
+)
+async def test_body_read_transport_errors_classified_as_transport(monkeypatch, exc, expected):
+    """A transport fault raised while DRAINING the body is a transport
+    outcome — not malformed_response, which only a fully received payload
+    can earn."""
+    response = _FakeResponse(200, PAYLOAD, json_error=exc)
+    session = _SessionStub(lambda url, kwargs: _return(response))
+    _patch_session(monkeypatch, session)
+    backend = _make_backend()
+
+    result = await backend.evaluate('hello')
+
+    assert result.outcome == expected
+    assert response.released
+
+
 async def test_client_connection_error_with_timeout_cause_is_connect_timeout(monkeypatch):
     def raise_linked(url, kwargs):
         try:
@@ -582,10 +646,32 @@ async def test_client_connection_error_with_timeout_cause_is_connect_timeout(mon
 
 async def test_timeout_tuning_degrades_independently(monkeypatch, caplog):
     caplog.set_level(logging.WARNING, logger='udfs.classifiers.backends.http')
-    for raw, expected in [(None, 10.0), (25, 25.0), (0, 10.0), (-1, 10.0), ('x', 10.0), (60, 10.0), (float('inf'), 10.0)]:
+    for raw, expected in [
+        (None, 10.0),
+        (25, 25.0),
+        (0, 10.0),
+        (-1, 10.0),
+        ('x', 10.0),
+        (60, 10.0),
+        (59.5, 10.0),  # aiohttp rounds the armed deadline UP to the next whole second…
+        (59.99, 10.0),
+        (float('inf'), 10.0),
+    ]:
         backend = _make_backend(_make_spec(timeout=raw))
         assert backend.timeout == expected, raw
     assert 'invalid timeout' in caplog.text
+
+
+async def test_accepted_timeouts_keep_the_rounded_deadline_below_the_class_budget():
+    """Whatever timeout survives validation, the deadline aiohttp actually
+    arms — ceil(request start + timeout), rounded UP to the next whole
+    second — must land strictly before the ClassifierScore 60 s class
+    budget, which backstops the execution. The accepted ceiling is
+    therefore exactly 59.0 s: anything above it can round past 60 s."""
+    for raw in (0.001, 10.0, 25, 58.7, 59, 59.0):
+        backend = _make_backend(_make_spec(timeout=raw))
+        assert backend.timeout == raw, raw
+        assert math.ceil(backend.timeout) < 60, raw
 
 
 # ---------------------------------------------------------------------------
@@ -748,6 +834,8 @@ class _UnreadableBodyResponse:
         (200, None, ValueError('bad json'), 'invalid_json'),
         (200, ['not', 'a', 'dict'], None, 'invalid_json'),
         (200, {}, None, 'malformed_response'),
+        (200, None, asyncio.TimeoutError(), 'read_timeout'),
+        (200, None, aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
 async def test_response_is_released_on_every_failure_path(monkeypatch, status, payload, json_error, expected):
