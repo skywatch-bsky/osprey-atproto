@@ -427,6 +427,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
+        set -e
         for f in /docker-entrypoint-initdb.d/*.sql; do
           echo "Running $$f..."
           clickhouse-client --host clickhouse --password ${CLICKHOUSE_PASSWORD} --queries-file "$$f"
