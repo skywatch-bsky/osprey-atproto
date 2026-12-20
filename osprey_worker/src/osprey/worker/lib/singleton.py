@@ -11,7 +11,8 @@ class Singleton(Generic[T]):
 
     Factory dependencies must be acyclic. Cross-holder cycles can deadlock during
     concurrent initialization because each factory holds its own holder's lock.
-    Factories must not call another holder's instance() if it can depend on this holder.
+    A factory must not call another holder's instance() when that dependency can be
+    declared the other way around (the other holder depending on this one).
 
     Example usage:
     ```

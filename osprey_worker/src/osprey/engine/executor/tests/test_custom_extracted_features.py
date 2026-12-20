@@ -50,7 +50,7 @@ class TestEffect(EffectToCustomExtractedFeatureBase[List[str]]):
 
     @classmethod
     def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
-        # isinstance check just helps with typing. it shouldnt be possible for it to fail cuz Self type
+        # isinstance check just helps with typing. it shouldn't be possible for it to fail because of the Self type
         return TestEffectsExtractedFeature(values=[value for value in values if isinstance(value, TestEffect)])
 
 

@@ -16,8 +16,9 @@ card title "La « pire de toutes les COP » touche à sa fin sans accord et
 avec un **retard** historique" contains "retard" (French for "delay") — an
 English slur-list hit on a rule with no language gate at all.
 
-Cost profile (dev-host measurements; see `models/README.md` for the full
-tables and the heartbeat methodology): warm detection p50 ~0.9–1.7 ms /
+Cost profile (dev-host measurements; `models/README.md` holds the full
+tables and the heartbeat methodology, and is the authoritative record —
+the figures below are the same snapshot): warm detection p50 ~0.9–1.7 ms /
 p99 ~2–3 ms per call, genuinely-cold first-encounter max ~12–16 ms, one-time
 lazy build ~0.1 s; identical texts are served from an in-process LRU memo
 (4096 entries) without re-running the classifier, and a false `when_all`
@@ -29,13 +30,19 @@ under ~23 ms against a 50 ms budget.
 
 ## SML usage pattern
 
+The model variables below (`PostTextCleaned`, `ProfileDescriptionCleaned`,
+`IsCreate`, `Handle`, `AtUri`, `Cid`, …) come from ruleset model files. The
+public exemplar defines them under `example_rules/models/` (for example
+`record/post.sml` and `record/profile.sml`); see `example_rules/README.md`
+for the ruleset layout.
+
 The recipes below follow the ruleset model-file conventions shared by
 `example_rules/` (the public exemplar) and operator rulesets: PascalCase,
 no `_` prefix in shared model files (the `_` prefix is
 file-local). Detection is deterministic, so these variables behave like any
 other derived model field. **Every fenced `sml` block on this page is
 extracted and compiled against the real engine by
-`tests/udfs/test_lang_detect.py::TestGuideExamplesCompile`** — they cannot
+`skywatch_plugins/tests/udfs/test_lang_detect.py::TestGuideExamplesCompile`** — they cannot
 drift from what actually validates. Blocks tagged `sml-partial` are
 illustrative edits that reference ruleset-internal variables and are not
 compiled.
@@ -190,6 +197,10 @@ liveness probe on the RAW result —
   second mean "detected as not English" rather than "not detected as
   English".
 
+Apply the same pattern to every not-equal gate: embed-card and profile
+arms need their own liveness probe on the raw language result. The wiring
+block above demonstrates the post-text arm only.
+
 ## Recipes for the motivating fixes
 
 These are rule edits in an operator ruleset — production rules live in the
@@ -308,3 +319,14 @@ rising `low_confidence` share or an implausible language mix means the
 threshold or the input mix changed. The memo stores raw
 `(code, confidence)` values, so threshold changes never require cache
 invalidation.
+
+## Related documents
+
+- `models/README.md` — the full benchmark tables and heartbeat methodology
+  behind the cost profile above.
+- `skywatch_plugins/src/udfs/AGENTS.md` — the UDF contract this guide builds
+  on: bridge, memo, and fail-open outcome labels.
+- `docs/rules.md` — rule authoring; the wiring patterns here compose with the
+  effects (`WhenRules`) described there.
+- `skywatch_plugins/src/udfs/atproto/AGENTS.md` — the `AtprotoTag` UDF and its
+  effect, which these recipes apply.

@@ -9,7 +9,7 @@ from udfs.atproto.lib.exceptions import InvalidAtUriError
 
 # ref: https://github.com/bluesky-social/atproto/blob/a4af3494bd8263187bb3450193bcd2467ae6b788/packages/syntax/src/aturi.ts#L5C5-L5C98
 _ATP_URI_REGEX = r'^(at:\/\/)?((?:did:[a-z0-9:%-]+)|(?:[a-z0-9][a-z0-9.:-]*))(\/[^?#\s]*)?(\?[^#\s]+)?(#[^\s]+)?$'
-_ATP_RELATIVE_URI_REGEX = r'^(\/[^?#\s]*)?\?([^#\s]+)?(#[^\s]+)?$'  # modified to not include "?" in a group
+_ATP_RELATIVE_URI_REGEX = r'^(\/[^?#\s]*)?\?([^#\s]+)?(#[^\s]+)?$'  # modified from upstream: the literal '?' is matched outside the capture, so groups never include the leading '?'
 
 
 class AtUri:
@@ -64,7 +64,7 @@ class AtUri:
 
     @property
     def did(self) -> str:
-        """Alias for get hostname."""
+        """Alias for ``hostname`` (a DID when the authority is a DID)."""
         return self.host
 
     @property
@@ -87,7 +87,7 @@ class AtUri:
 
     @property
     def http(self) -> str:
-        """Convert instance to HTTP URI."""
+        """Return the full AT-URI string. (Name inherited from the upstream port; no HTTP URL is produced.)"""
         return str(self)
 
     @property

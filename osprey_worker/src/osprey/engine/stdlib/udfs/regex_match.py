@@ -42,10 +42,10 @@ class RegexMatch(RegexUDFBase, UDFBase[RegexMatchArguments, bool]):
 
 class RegexMatchMapArguments(RegexArgumentsBase):
     target: List[str]
-    """A target string to evaluate the regex pattern on."""
+    """Strings to test against the pattern."""
 
     mode: ConstExpr[str] = ConstExpr.for_default('mode', 'any')
-    """Are `all` or `any` matches required?"""
+    """Whether all targets or any target must match. Defaults to `any`."""
 
 
 class RegexMatchMap(RegexUDFBase, UDFBase[RegexMatchMapArguments, bool]):

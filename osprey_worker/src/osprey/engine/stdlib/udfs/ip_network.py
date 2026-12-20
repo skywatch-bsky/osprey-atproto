@@ -11,9 +11,10 @@ class Arguments(ArgumentsBase):
 
 
 class IpNetwork(UDFBase[Arguments, str]):
-    """Extracts the IPv4 Network from a provided IPv4 Address by normalizing the fourth octet to zero."""
+    """Return the IPv4 address with its last octet set to zero, or the full IPv6 address.
 
-    """Extracts the IPv6 Network from a provided IPv6 Address by normalizing the leading zeroes"""
+    The IPv6 hextets use lowercase hexadecimal without leading zeroes.
+    """
 
     category = UdfCategories.IP
 

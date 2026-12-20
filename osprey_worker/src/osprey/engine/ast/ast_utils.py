@@ -7,10 +7,8 @@ T = TypeVar('T', bound='ASTNode')
 
 
 def iter_fields(node: 'ASTNode') -> Iterator[str]:
-    """Figure out the fields to iterate over from a given class, given it's
+    """Figure out the fields to iterate over from a given class, given its
     annotations to define ordering.
-
-    For examples, see tests/ast_utils/test_iter_fields.py
     """
     # As of c-python 3.6, dict is guaranteed to be insertion-ordered. We can use this,
     # to make a simple ordered set.
@@ -80,7 +78,7 @@ def iter_nodes(root: 'ASTNode') -> Iterator['ASTNode']:
 
 
 def filter_nodes(root: 'ASTNode', ty: Type[T], filter_fn: Optional[Callable[[T], bool]] = None) -> Iterator[T]:
-    """Given a root, iterate over nodes, filtering out those who's type do not
+    """Given a root, iterate over nodes, filtering out those whose types do not
     match the given `ty`.
 
     Additional filtering can be provided by a filter_fn, which will take

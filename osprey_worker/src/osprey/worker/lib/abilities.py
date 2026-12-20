@@ -80,7 +80,7 @@ ItemT = TypeVar('ItemT', bound=Union[int, str, ExplicitHash])
 
 # Note:
 # If you modify how these abilities are parsed/validated, keep in mind that the
-# osprey/osprey_lib/storage/temporary_ability_token.py will break, as the tokens stored
+# osprey/worker/lib/storage/temporary_ability_token.py will break, as the tokens stored
 # in the temporary_ability_tokens table will be out-of-date with the new validation after deploy.
 # To fix this, simply truncate the temporary_ability_tokens table after deploying a change involving
 # ability validation.
@@ -90,12 +90,12 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
     Abilities cannot have allowances AND disallowances.
     """
 
-    #  This name is the name thats set in the `register` decorator
+    #  This name is the name that's set in the `register` decorator
     class_name: ClassVar[str]
     #  This name is needed for the config to load
     name: str
     # The root validator method ensures the following of the 3 variables below:
-    # - Only one of these 3 variables can be present in any given Ability, as they conflict with eachother
+    # - Only one of these 3 variables can be present in any given Ability, as they conflict with each other
     # - At least one of these 3 variables has to be present in any given Ability. Empty abilities are not allowed
     # - allow_specific and allow_all_except are sets so they cannot be empty if they are present
     # - allow_all cannot be false if it is present

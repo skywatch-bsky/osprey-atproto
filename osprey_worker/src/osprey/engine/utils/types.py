@@ -41,7 +41,7 @@ def _add_state_functions(cls_dict: Dict[str, object], field_names: Sequence[str]
 def add_slots(cls: TypeT) -> TypeT:
     """Adds slots to a dataclass.
 
-    We can't include this in some sort of `slotted_dataclass` wrapper around `dataclassses.dataclass` due to
+    We can't include this in some sort of `slotted_dataclass` wrapper around `dataclasses.dataclass` due to
     https://github.com/python/mypy/issues/5383
 
     Taken from https://github.com/ericvsmith/dataclasses/blob/master/dataclass_tools.py

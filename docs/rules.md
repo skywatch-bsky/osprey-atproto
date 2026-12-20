@@ -2,6 +2,13 @@
 
 ![images/rules_architecture.png](images/rules_architecture.png)
 
+Two prerequisites apply to any ruleset in this fork:
+
+- Declare every label a rule emits or reads in the ruleset's `config/labels.yaml` before rules reference it. The exemplar ruleset declares its labels in `example_rules/config/labels.yaml`.
+- Validate the ruleset from the repository root with `uv run osprey-cli push-rules <rules-dir> --dry-run`. The contract tests in `tests/test_example_rules.py` run the same validation for the public exemplar.
+
+The public default ruleset lives in `example_rules/`. Its layout, capabilities, and validation are described in [example_rules/README.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md). Production rulesets live outside this repository.
+
 ## Creating Rules
 
 Osprey rules are written in SML (Some Madeup Language) which is a subset of Python with additional restrictions to simplify rule writing. You may write rules that are specific to
@@ -21,7 +28,7 @@ Rules currently support the following concepts through the `Rule(...)` function 
 
     `when_all=[]`
 
-    The actual logic that will be used to evaluate Osprey rules is all encompassed as single comma-delimited list of signals within the `when_all` parameter of the `Rule(...)` function and supports the use of Labels, Plugins, UDFs and other values to help enrich heuristics.
+    All rule logic lives in the single comma-delimited list of signals within the `when_all` parameter of the `Rule(...)` function and supports the use of Labels, Plugins, UDFs and other values to help enrich heuristics.
 
     At present, when evaluating UDFs or abstracted variables, any `NULL` evaluations in the series will cause the entire rule function to evaluate as `NULL`, which may be undesirable.
 
@@ -29,9 +36,9 @@ Rules currently support the following concepts through the `Rule(...)` function 
 
     `description=f''`
 
-    There is an additional string description field that is able to be emitted alongside the rule itself to external systems such as logging and ticketing systems to help enrich work-streams that may benefit from plain-language context on what the rule criteria is and what the rule may intend to do.
+    There is an additional string description field that can be emitted alongside the rule itself to external systems such as logging and ticketing systems, so downstream systems get plain-language context about what the rule checks and does.
 
-    It may be helpful to include dynamic variables as well to help enrich operational workflows that may need to identify specific values related to the trigger criteria.
+    It can be helpful to include dynamic variables when operational workflows need the specific values that triggered the rule.
 
 
 An example is below of a simple rule using various signal evaluations and out-of-the-box UDFs.
@@ -180,7 +187,7 @@ The `WhenRules()` function allows for creating effects that trigger external ser
 `rules_any` parameter of `WhenRules()`. By default, operators and designers may utilize UDFs with predefined effects such as `DeclareVerdict()`, `LabelAdd()`, or `LabelRemove()` upon
 positive rule evaluation.
 
-Below is an example of the use of a WhenRules() block to verify and email and reject a request.
+Below is an example of the use of a WhenRules() block to verify an email and reject a request.
 
 ```python
 WhenRules(
@@ -209,8 +216,10 @@ to place any effects toward the bottom of workflows.
 After all rules are evaluated for an input event, a set of output sinks takes the resulting `ExecutionResult` and performs additional work based on that data. These may be defined
 as part of a plugin for performing domain specific work.
 
-Some default use cases include a `StdoutOutputSink` which simply outputs the result to the log, a `KafkaOutputSink` which pipes data to Kafka (used for Osprey UI), or the
-`LabelOutputSink` which can add some stateful data to be used in future rules executions.
+Some default use cases include a `StdoutOutputSink` which simply outputs the result to the log, a `KafkaOutputSink` which pipes data to Kafka (used for Osprey UI), or a labels sink,
+which applies label effects through the Ozone API so future rule runs can read that state. The engine ships `StdoutOutputSink` and `KafkaOutputSink` in
+`osprey_worker/src/osprey/worker/sinks/sink/`. The label sink in this fork is `OzoneLabelSink`, with `AsyncOzoneLabelSink` on the deployed async runtime. Both live in
+`skywatch_plugins/src/output_sinks/`. How the deployed runtime registers and runs these sinks is described in [Async Worker Runtime](async-worker-runtime.md).
 
 ```python
 class StdoutOutputSink(BaseOutputSink):
@@ -229,6 +238,8 @@ class StdoutOutputSink(BaseOutputSink):
         pass
 ```
 
+This example shows the engine's sync `BaseOutputSink` contract. Sinks registered on the deployed async runtime implement `AsyncBaseOutputSink` instead, with async `push` and `stop` methods.
+
 Passing data to these output sinks is standardized through the use of `Effects`, which are outputs of some functions, usually UDFs.
 
 ```python
@@ -239,11 +250,14 @@ def push(self, result: ExecutionResult) -> None:
 
 ## User Defined Functions (UDFs)
 
-User Defined Functions (UDFs) are plugins written in Python that enable users of Osprey to extend and customize their use of the Osprey SML. UDFs are implemented as Python functions and are registered
-as a plugin. They extend the `UDFBase` abstract base class with a set of arguments and an output. These will be executed whenever called in SML.
+User Defined Functions (UDFs) are plugins written in Python that enable users of Osprey to extend and customize their use of the Osprey SML. They extend the `UDFBase` abstract base class with a set of arguments and an output, and are registered as a plugin. These will be executed whenever called in SML.
+
+In this fork, UDFs live in `skywatch_plugins/src/udfs/` and are registered in `skywatch_plugins/src/register_async_plugins.py`, which is the sole registration surface (the legacy sync `register_plugins.py` adaptor was deleted).
+
+The UDF below is illustrative, not shipped code: no `skywatch_plugins/src/udfs/text_contains.py` exists in this fork, and the registration snippet shows the shape of the real `register_udfs` hookimpl in `skywatch_plugins/src/register_async_plugins.py` with the example UDF in place of the production list.
 
 ```python
-# example_plugins/text_contains.py
+# skywatch_plugins/src/udfs/text_contains.py
 class TextContainsArguments(ArgumentsBase):
     text: str
     phrase: str
@@ -257,13 +271,15 @@ class TextContains(UDFBase[TextContainsArguments, bool]):
         regex = re.compile(pattern, flags)
         return bool(regex.search(arguments.text))
 
-# example_plugins/register_plugins.py
-@hookimpl_osprey
+# skywatch_plugins/src/register_async_plugins.py
+@hookimpl_osprey_async
 def register_udfs():
     return [TextContains]
 ```
 
-Usage in SML:
+Pure-computation UDFs like the one above extend `UDFBase` and implement `execute`. UDFs that perform I/O extend `AsyncUDFBase` instead and implement `async def async_execute`. The deployed async runtime runs those directly on the event loop, bounded by a class-level `timeout` (see `skywatch_plugins/src/udfs/AGENTS.md`). For a full walkthrough of one registered UDF and its SML usage, see the [language detection guide](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md).
+
+Usage in SML (illustrative — this rule is not part of the shipped `example_rules/` ruleset):
 
 ```python
 # example_rules/post_contains_hello.sml
@@ -279,10 +295,10 @@ ContainsHello = Rule(
 ### Effect UDFs
 
 Plugins may also define external effects, which are useful for performing functionality in your primary service. Effects are simply passed to output sinks at the end of a rule run.
-These UDFs have an output that extends `EffectBase`, and can be called as a result of a `WhenRules`.
+These UDFs have an output that extends `EffectBase`, and can be called as a result of a `WhenRules`. The `BanUser` example below is illustrative as well — `skywatch_plugins/src/udfs/ban_user.py` does not exist in this fork.
 
 ```python
-# example_plugins/src/ban_user.py
+# skywatch_plugins/src/udfs/ban_user.py
 class BanUser(UDFBase[BanUserArguments, BanUserEffect]):
     category = UdfCategories.ENGINE
 
@@ -299,7 +315,7 @@ WhenRules(
 )
 ```
 
-UDF outputs can also implement the `CustomExtractedFeature` interface - which get persisted in the outputs for the UI. `EffectToCustomExtractedFeatureBase` can also be used when effects need additional processing for use in the UI.
+UDF outputs can also implement the `CustomExtractedFeature` interface - which is persisted in the outputs for the UI. `EffectToCustomExtractedFeatureBase` can also be used when effects need additional processing for use in the UI.
 
 ## Labels
 
@@ -321,7 +337,7 @@ It is possible to create new UDFs that also create entities by having the output
 
 ### Adding Labels
 
-Labels may be added in a `WhenRules()` clause. This will cause the labels output sink to tag the given entity with the given label at the end of the rules run.
+Labels may be added in a `WhenRules()` clause. This will cause the [labels output sink](#output-sinks) to tag the given entity with the given label at the end of the rules run.
 
 ```python
 WhenRules(
@@ -359,7 +375,7 @@ DidAddLabel(entity_type="UserId", label_name="likely_spammer")
 
 ### Nulls
 
-Nulls are the case where a rule or variable in SML does not exist. This can occur for many reasons - either a piece of data is missing or a rule didn't run. Unlike many programming languages, generally rules with null valued variables will not evaluate that rule (and thus, downstream rules will not evaluate either). The exception cases are when nulls are explicitly checked in a rule. For example:
+Nulls are the case where a rule or variable in SML does not exist. This can occur for many reasons - either a piece of data is missing or a rule didn't run. Unlike in many programming languages, a rule whose variables evaluate to null is not evaluated, and downstream rules that depend on it do not run either. The exception cases are when nulls are explicitly checked in a rule. For example:
 
 ```python
 Thing: int = JsonData(path='$.property_that_doesnt_exist')

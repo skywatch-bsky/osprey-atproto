@@ -205,7 +205,7 @@ class Scenario:
         Scenario('EXAMΡLE', 'example'),  # the 'P' is irregular
         Scenario('ｄｒｏｉｄ', 'droid'),  # the whole thing is irregular
         Scenario('🅳🆁🅾🅸🅳', 'droid'),
-        # todo: handle this garbage
+        # TODO: Define how normalization should handle these combining marks.
         # Scenario('\u032f\u034e\u0330\u032a\u032b', 'noidea'),
     ],
 )

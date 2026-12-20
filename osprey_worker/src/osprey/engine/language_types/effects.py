@@ -24,10 +24,10 @@ class EffectBase:
     ```
 
     Examples:
-    - :class:`osprey_engine.packages.osprey_language_types.verdicts.VerdictEffect`
-      - Used in :class:`osprey_engine.packages.osprey_stdlib.udfs.verdicts.DeclareVerdict`
-    - :class:`osprey_engine.packages.osprey_language_types.labels.LabelEffect`
-      - Used in :class:`osprey_engine.packages.osprey_stdlib.udfs.labels.LabelAdd` and :class:`osprey_engine.packages.osprey_stdlib.udfs.labels.LabelRemove`
+    - :class:`osprey.engine.language_types.verdicts.VerdictEffect`
+      - Used in :class:`osprey.engine.stdlib.udfs.verdicts.DeclareVerdict`
+    - :class:`osprey.engine.language_types.labels.LabelEffect`
+      - Used in :class:`osprey.engine.stdlib.udfs.labels.LabelAdd` and :class:`osprey.engine.stdlib.udfs.labels.LabelRemove`
     """
 
     rules: List[RuleT] = field(default_factory=list)

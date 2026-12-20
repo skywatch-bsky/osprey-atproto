@@ -4,7 +4,7 @@ The source grep (``grep -rn <name> skywatch_plugins/``) cannot catch the real
 hazard: ``osprey.worker.lib.storage.postgres`` patches psycopg with psycogreen
 at import time, and none of that shows up as a matching string in plugin
 source. This test imports every async-runtime module in a fresh interpreter
-and fails if anything in their import closure pulls in the legacy stack, the
+and fails if anything in their import closure pulls in the legacy stack,
 the postgres storage module.
 """
 

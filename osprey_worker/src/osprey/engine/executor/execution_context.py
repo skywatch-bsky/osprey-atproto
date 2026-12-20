@@ -297,7 +297,7 @@ class ExecutionContext:
         # this is idempotent, because we override `error_on_duplicate_key` to False when adding the custom extracted features
         for effect_type, effect_list in self._effects.items():
             # If the EffectToCustomExtractedFeatureBase matches, then we can collect these effect values
-            # into a custom extracted feature meant for lists and pack them into the extracted_features dict~
+            # into a custom extracted feature meant for lists and pack them into the extracted_features dict
             if issubclass(effect_type, EffectToCustomExtractedFeatureBase):
                 # extra type asserting
                 type_checked_list = [effect for effect in effect_list if isinstance(effect, effect_type)]
@@ -310,10 +310,10 @@ class ExecutionContext:
                     continue
                 custom_extracted_feature = effect_type.build_custom_extracted_feature_from_list(type_checked_list)
                 self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_key=False)
-                # NOTE(ayubun): to add more types of effect-supported custom extracted features, we can add more `elif`s here~
+                # NOTE(ayubun): to add more types of effect-supported custom extracted features, we can add more `elif`s here
 
         # NOTE(ayubun): we collect outputs as the base extracted features, and compare against all custom extracted features
-        # for any conflicting keys. we append a double underscore to the custom extracted feature keys to do our best to avoid conflicts.
+        # for any conflicting keys. we prepend a double underscore to the custom extracted feature keys to do our best to avoid conflicts.
         # i'm *pretty sure* that it's not possible for double underscored features to be outputted by the executor, but might as well be safe!
 
         base_extracted_features = self.get_outputs()
@@ -325,8 +325,8 @@ class ExecutionContext:
                 f'{", ".join(conflicting_keys)}'
             )
 
-        # NOTE(ayubun): finally, we can return the base and custom combined. with python's union operator, dicts on the the right side
-        # will override ones on the left side in the event of any key conflicts (*・ｖ・)
+        # NOTE(ayubun): finally, we can return the base and custom combined. with python's union operator, dicts on the right side
+        # will override ones on the left side in the event of any key conflicts
         return self._custom_extracted_features | base_extracted_features
 
     def get_udf_helper(self, udf: HasHelperInternal[HelperT]) -> HelperT:
@@ -425,7 +425,7 @@ class ExecutionResult:
     effects: Mapping[Type[EffectBase], Sequence[EffectBase]]
     error_infos: Sequence[NodeErrorInfo]
     # leaving it up to the users of `validator_results`, but maybe we want to enforce
-    # some kind of typing when outputing `validator_results`
+    # some kind of typing when outputting `validator_results`
     validator_results: Dict[Any, Any] = field(default_factory=dict)
     sample_rate: int = 100
     trace_id: Optional[str] = None
@@ -462,8 +462,7 @@ class ExecutionResult:
 
     def get_verdicts_pb2_proto(self) -> Verdicts:
         """
-        returns a pb2 protobuf of the verdicts declared by the action, along with some extra metadata~
-        ╰(*°▽°*)╯
+        returns a pb2 protobuf of the verdicts declared by the action, along with some extra metadata
         """
         return Verdicts(
             action_id=self.action.action_id,

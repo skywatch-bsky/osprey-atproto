@@ -100,7 +100,7 @@ GIL enabled: False
 The original singleton failed the contention test with three factory calls. The guarded version passes.
 The pinned grpcio binary probe failed: `grpcio==1.75.1 has no usable wheels`.
 The separate kafka-python probe passed: `kafka 2.0.3 GIL enabled: False`.
-See findings §6.4 for dependency trackers and the boundary of this evidence.
+Dependency trackers and the boundary of this evidence are covered in §6.4 of the findings document from this audit, which is not tracked in this repository.
 
 ## Regression gates
 

@@ -1686,8 +1686,9 @@ def create_censorize_regex(
 
     regex = ''
 
-    # if we're not including substrings, start with forcing word boundary at the beginning of the string
-    # q: i think we could actually use '\b' in python, but i'm not certain
+    # When not including substrings, require the start of the string or a
+    # non-word character before the token. The matching right boundary is
+    # added at the end of the pattern.
     if not include_substrings:
         regex += r'(^|\W)'
 
@@ -1701,9 +1702,9 @@ def create_censorize_regex(
             regex += re.escape(char_variation)
         regex += ']'
 
-        # if this isn't the last character in the token, we want to allow for "space" characters that people
-        # often use, i.e. 'c#a#t' or 'c_a_t'. note that we are not adding unicode zerowidths here, since it
-        # is probably best to use CleanString() to handle these before hand
+        # Between token characters, allow the listed punctuation separators
+        # (for example, 'c#a#t' or 'c_a_t'). Zero-width characters are not
+        # included here. Normalize them with CleanString() first.
         if index < len(token) - 1:
             regex += r'[,.+/|&%#!@_]*'
 

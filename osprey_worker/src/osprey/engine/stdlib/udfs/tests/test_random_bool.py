@@ -14,9 +14,9 @@ pytestmark: List[Callable[[Any], Any]] = [
 
 
 def test_random_bool(execute: ExecuteFunction) -> None:
-    """
-    If this test flakes even one single time then patch out random.random and play the lottery
-    """
+    """These assertions rely on random outcomes with very low failure probabilities.
+
+    A failure can be a flake."""
     assert execute('r = RandomBool(percentage=0.00000000000001)') == {'r': False}
     assert execute('r = RandomBool(percentage=0.99999999999999)') == {'r': True}
 

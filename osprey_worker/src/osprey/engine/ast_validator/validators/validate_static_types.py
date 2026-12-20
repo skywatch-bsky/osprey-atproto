@@ -396,7 +396,7 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
         operand_type_str = to_display_str(operand_type)
 
         if isinstance(unary_operation.operator, grammar.Not):
-            # Check if the unwrapped type is an boolean
+            # Check if the unwrapped type is a boolean
             compat_item = is_compatible_type(operand_type, bool).unwrap()
             has_valid_transition = compat_item is not None and isinstance(compat_item.unwrapped_to_type, type(bool))
             has_valid_transition_without_unwrap = compat_item is not None and compat_item.unwrapped_to_type is None
@@ -622,7 +622,7 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                     # and the comparison below should return Ok.
                     item_type = get_list_item_type(right_type)
                     compat_left_item = is_compatible_type(left_type, item_type).unwrap()
-                    # We don't gave a good way from here to unwrap items in the list, so don't allow it.
+                    # We don't have a good way from here to unwrap items in the list, so don't allow it.
                     compat_item_left = is_compatible_type(item_type, left_type, allow_unwrap=False).unwrap()
 
                     has_valid_transition = compat_left_item is not None or compat_item_left is not None
@@ -848,7 +848,7 @@ def _get_binary_operation_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTr
         grammar.BitwiseXor: [int_transition],
         grammar.BitwiseAnd: [int_transition],
     }
-    # Key on the sting value of the original operator
+    # Key on the string value of the original operator
     return {operation.original_operator: transitions for operation, transitions in operation_to_transitions.items()}
 
 
@@ -881,7 +881,7 @@ def _get_binary_comparison_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeT
         grammar.In: in_transitions,
         grammar.NotIn: in_transitions,
     }
-    # Key on the sting value of the original comparator
+    # Key on the string value of the original comparator
     return {
         comparator.original_comparator: transitions for comparator, transitions in comparators_to_transitions.items()
     }

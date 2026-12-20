@@ -39,7 +39,7 @@ class _NodeInfo:
 
 
 class CycleError(ValueError):
-    """Subclass of ValueError raised by TopologicalSorterif cycles exist in the graph
+    """Subclass of ValueError raised by TopologicalSorter if cycles exist in the graph
 
     If multiple cycles exist, only one undefined choice among them will be reported
     and included in the exception. The detected cycle can be accessed via the second
@@ -164,7 +164,7 @@ class TopologicalSorter:
         """Marks a set of nodes returned by "get_ready" as processed.
 
         This method unblocks any successor of each node in *nodes* for being returned
-        in the future by a a call to "get_ready"
+        in the future by a call to "get_ready"
 
         Raises :exec:`ValueError` if any node in *nodes* has already been marked as
         processed by a previous call to this method, if a node was not added to the
@@ -183,7 +183,7 @@ class TopologicalSorter:
             if nodeinfo is None:
                 raise ValueError(f'node {node!r} was not added using add()')
 
-            # If the node has not being returned (marked as ready) previously, inform the user.
+            # If the node has not been returned (marked as ready) previously, inform the user.
             stat = nodeinfo.npredecessors
             if stat != _NODE_OUT:
                 if stat >= 0:

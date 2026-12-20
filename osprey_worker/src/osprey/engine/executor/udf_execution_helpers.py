@@ -16,8 +16,8 @@ ValueT = TypeVar('ValueT')
 
 
 class HasHelperInternal(Generic[HelperT]):
-    """Internal HasHelper that can be used for artisinally created providers.
-    Not intended to be used directly except for some .
+    """Internal HasHelper that can be used for artisanally created providers.
+    Not intended to be used directly.
     """
 
     def accessor_get(self, execution_context: ExecutionContext, key: KeyT, lock: bool = False) -> ValueT:  # type: ignore[type-var]

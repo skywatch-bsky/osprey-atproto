@@ -27,7 +27,7 @@ guard.
 
 Caching stores raw fetched values (never final status) so the comparison
 always recomputes against the current record's AT-URI. `''` from
-`cache_client.get_str` is an unambiguous miss sentinel: empty fetched values
+`async_cache_client.get_str` is an unambiguous miss sentinel: empty fetched values
 are never written to value keys, and HTTP failures write only to the `*err:`
 marker keys. This makes the design fail-safe when Redis is down (reads miss,
 values refetch; no false 'verified'). The `stdverify:pub:` mapping holds a
@@ -60,7 +60,7 @@ _WELL_KNOWN_PREFIX = '/.well-known/site.standard.publication'
 _HEADERS = {
     'User-Agent': 'Mozilla/5.0 (compatible; SkyWatch/1.0; +https://github.com/skywatch-bsky/skywatch-automod)',
     # The verification body is a plain-text AT-URI; requesting identity keeps
-    # urllib3 from transparently decompressing an attacker-chosen encoding
+    # the client from transparently decompressing an attacker-chosen encoding
     # into memory before our size cap applies.
     'Accept-Encoding': 'identity',
 }
@@ -243,13 +243,10 @@ def _address_is_global(ip_str: str) -> bool:
 
 
 def _canonical_host(hostname: str) -> Optional[str]:
-    """Canonicalize a hostname to the ASCII form requests/urllib3 resolve.
-
-    Requests normalizes Unicode IDN hostnames to punycode (via the idna
-    package, uts46=True) before urllib3 resolves them, so the preflight
-    validation and the connection pin must both be keyed by that canonical
-    form — otherwise the pin lookup misses and falls through to a fresh,
-    unpinned DNS resolution. IP literals pass through unchanged.
+    """Canonicalize a hostname to the ASCII (IDNA, uts46) form the fetch client
+    resolves, so the preflight validation and the connection pin are keyed
+    identically — otherwise the pin lookup misses and the connect falls through
+    to a fresh, unpinned DNS resolution. IP literals pass through unchanged.
     """
     if not hostname:
         return None

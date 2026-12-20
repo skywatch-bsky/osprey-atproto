@@ -45,5 +45,5 @@ class NodeExecutorRegistry:
     def construct_executor_for(
         self, node: ASTNode, validated_sources: 'ValidatedSources'
     ) -> 'BaseNodeExecutor[Any, Any]':
-        """Constructs an executor for a AST node using the registered executor for that node type."""
+        """Constructs an executor for an AST node using the registered executor for that node type."""
         return self._registered_executors[node.__class__](node, validated_sources)

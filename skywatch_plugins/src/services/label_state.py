@@ -2,10 +2,10 @@
 """Pure row-to-label-state translation shared by the sync and async labels
 services.
 
-Kept free of any storage imports (the sync service's module pulls in
+Kept free of any storage imports: the sync service's module pulls in
 ``osprey.worker.lib.storage.postgres``, whose sync-driver session machinery
-must stay off the async path), so the async labels service can share the
-translation without importing that closure.
+must stay off the async path. The async labels service therefore shares
+this translation without importing that module's import closure.
 """
 
 from datetime import datetime, timezone

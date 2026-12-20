@@ -1,421 +1,143 @@
-# Setup Guide
+# Development setup
 
-This guide provides comprehensive instructions for setting up a development environment for Osprey.
+This guide sets up a development environment for this fork, `skywatch-bsky/osprey-atproto`. To install and run the public stack, start with [Install and run](https://github.com/skywatch-bsky/osprey-atproto#install-and-run) in the root README.
+
+Some guides in this book inherit workflows from the upstream ROOST project. The pages under `development/` match this fork's tooling. Verify commands against this repository before you rely on them.
 
 ## Prerequisites
 
-- **Operating System**: macOS, Linux, or Windows (with WSL recommended)
-- **[Python](https://www.python.org/) 3.14 or higher** (check with `python --version`)
-- **[Git](https://git-scm.com/)** for version control
-- **[uv](https://docs.astral.sh/uv/)** for Python package management
+- macOS, Linux, or Windows with WSL
+- [Python](https://www.python.org/) 3.14 or higher. The repository pins 3.14 in `.python-version`.
+- [Git](https://git-scm.com/) for version control
+- [uv](https://docs.astral.sh/uv/) for Python package management
+- Docker with Compose, for the service stack
 
-## Project Setup
+## Set up the repository
 
-### 1. Clone the Repository
+1. Clone the repository:
 
-```bash
-git clone git@github.com:roostorg/osprey.git
-cd osprey
-```
+   ```bash
+   git clone https://github.com/skywatch-bsky/osprey-atproto.git
+   cd osprey-atproto
+   ```
 
-### 2. Install Dependencies
+2. Install the dependencies:
 
-```bash
-# Install all dependencies including development tools
-uv sync
-```
+   ```bash
+   uv sync
+   ```
 
-This command will:
+   This creates a virtual environment and installs the locked versions from `uv.lock`. The default dependency groups include the development tools: `ruff`, `ty`, `pre-commit`, `pytest-asyncio`, and `hypothesis`.
 
-- Create a virtual environment automatically
-- Install all production dependencies
-- Install development dependencies (ruff, ty, pre-commit) automatically
-- Use the locked versions from `uv.lock` for reproducible builds
+   **Note**: `uv sync` includes development dependencies by default. Use `uv sync --no-dev` if you only want production dependencies.
 
-**Note**: `uv sync` includes development dependencies by default. Use `uv sync --no-dev` if you only want production dependencies.
+3. Install the git hooks:
 
-### 3. Set Up Pre-commit Hooks
+   ```bash
+   uv run pre-commit install
+   ```
 
-```bash
-uv run pre-commit install
-```
+   This makes git run the pre-commit checks before each commit.
 
-This installs git hooks that automatically run code quality checks before each commit.
+4. Verify the setup from the repository root:
 
-### 4. Verify Setup
+   ```bash
+   uv run ruff check
+   uv run ruff format --diff
+   uv run ty check
+   uv run pre-commit run --all-files
+   ```
 
-Run these commands to ensure everything is working correctly:
+   All four commands should pass on a clean checkout. Run them again before you push.
 
-```bash
-# Check linting configuration
-uv run ruff check
+## Run the stack
 
-# Check formatting
-uv run ruff format --diff
+`docker compose up` starts the worker and its supporting services. The root README covers provisioning `.env`, initializing the `sidecars` submodule, and what to expect after boot:
 
-# Run type checking
-uv run ty check
+- [Install and run](https://github.com/skywatch-bsky/osprey-atproto#install-and-run)
 
-# Test pre-commit hooks
-uv run pre-commit run --all-files
-```
+The worker runs the async runtime. See [Async Worker Runtime](async-worker-runtime.md) for how it executes rules, UDFs, and output sinks.
 
-**Expected Results:**
-
-- Ruff should report "All checks passed!" or show specific issues to fix
-- MyPy should run without errors
-- Pre-commit should run all hooks successfully
-
-### 5. Getting Started
-
-```bash
-docker compose up -d
-```
-
-or using the wrapper script
-
-```bash
-./start.sh
-```
-
-This starts up many services, including:
-- **Osprey Worker**: The main engine that processes input events given the rules and UDFs
-  (runs the async runtime — see [Async Worker Runtime](async-worker-runtime.md))
-  - **Test Data Producer**: Optional with `--profile test_data`
-- **Kafka** (KRaft mode): Message streaming for user generated events
-- **Postgres**: A database that the Worker uses for various reasons, such as the Postgres-backed Labels Service (in the example plugins)
-
-### 6. Access the Application
-
-- Worker Service: [localhost:5001](http://localhost:5001)
+If another deployment already runs from a different checkout of this repository, do not run `docker compose up` or `docker compose down` from your checkout. The Compose files use fixed container names and host ports. For isolated verification, use `./scripts/smoke_public_boot.sh`; see [Test and check changes](https://github.com/skywatch-bsky/osprey-atproto#test-and-check-changes) in the root README.
 
 ## Plugins
 
-In Osprey, UDFs and output sinks are designed to be easily portable. This is done through a plugin system based on pluggy. Our plugin package lives in `skywatch_plugins/`, see `skywatch_plugins/src/register_plugins.py`:
+UDFs, output sinks, and UDF helpers register through pluggy hook implementations. This fork uses the async registration surface in `skywatch_plugins/src/register_async_plugins.py`; it is the only registration surface, because the sync adaptor was removed. The hooks carry the `@hookimpl_osprey_async` decorator. The simplified signatures:
 
 ```python
-@hookimpl_osprey
+@hookimpl_osprey_async
 def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
-    # Register custom user-defined functions
+    # Return the UDF classes the worker loads.
 
-@hookimpl_osprey
-def register_output_sinks(config: Config) -> Sequence[BaseOutputSink]:
-    # Define output destinations
-    # By default it prints the execution results to the console
+@hookimpl_osprey_async
+def register_async_output_sinks(config: Config) -> Sequence[AsyncBaseOutputSink]:
+    # Return the async sinks that receive execution results.
 
-@hookimpl_osprey
-def register_ast_validators() -> None:
-    # Register AST validators
+@hookimpl_osprey_async
+def register_udf_helpers(config: Config) -> Sequence[tuple[Type[UDFBase[Any, Any]], Any]]:
+    # Bind services to UDFs, such as the async labels service used by HasLabel.
 ```
+
+The real file also wires sinks and helpers to configuration values. Domain notes live in `skywatch_plugins/src/services/AGENTS.md`, `skywatch_plugins/src/output_sinks/AGENTS.md`, and `skywatch_plugins/src/udfs/AGENTS.md`.
 
 ## Rules
 
-Rules are written in SML with YAML config inside a ruleset directory. This repository ships `example_rules/`, the default public ruleset used by the compose stack. The worker resolves rules from `OSPREY_RULES_PATH`, which [entrypoint.sh](../entrypoint.sh) passes to `osprey-async-cli run` as `--rules-path` (default `./example_rules/`). To run your own ruleset, mount its directory and set `OSPREY_RULES_PATH` in the compose override; see [Substituting your own ruleset](../README.md#substituting-your-own-ruleset). The private production ruleset lives in its own repository, not in this fork.
+Rules are written in SML with YAML config inside a ruleset directory. This repository ships `example_rules/`, the default public ruleset used by the compose stack. The worker resolves rules from `OSPREY_RULES_PATH`, which [entrypoint.sh](https://github.com/skywatch-bsky/osprey-atproto/blob/main/entrypoint.sh) passes to `osprey-async-cli run` as `--rules-path` (default `./example_rules/`). To run your own ruleset, mount its directory and set `OSPREY_RULES_PATH` in the compose override; see [Substituting your own ruleset](https://github.com/skywatch-bsky/osprey-atproto#substituting-your-own-ruleset). The private production ruleset lives in its own repository, not in this fork.
 
 [More about rules →](rules.md)
 
-## Release Process
+## Releases
 
-Osprey uses [Semantic Versioning](https://semver.org/) (SemVer) with a 1.x.y series. This is a lightweight, bootstrap release process so downstream users can depend on version tags instead of commit hashes. The process may evolve as project usage grows.
+This fork keeps the upstream bootstrap release process: [Semantic Versioning](https://semver.org/) with a `1.x.y` series, so downstream users can depend on version tags instead of commit hashes. There is no fixed cadence; releases are event-driven.
 
-### Patch releases (1.x.y)
+### Release checklist
 
-Patch releases are backward-compatible fixes or small improvements already merged to `main`.
-
-Cut a patch release when:
-
-- Downstream users need a stable version tag, or
-- Meaningful fixes have accumulated and CI is green
-
-There is no fixed cadence; releases are event-driven.
-
-### Patch release checklist
-
-Before cutting a release:
-
-- [ ] Code quality CI passing on `main` (see [Code Quality Checks](https://github.com/roostorg/osprey/actions))
+- [ ] The Code Quality Checks workflow passes on `main` ([Actions](https://github.com/skywatch-bsky/osprey-atproto/actions/workflows/code-quality.yml))
 - [ ] No breaking changes
-- [ ] [CHANGELOG.md](../CHANGELOG.md) updated (if applicable)
+- [ ] [CHANGELOG.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/CHANGELOG.md) is updated, if applicable
 
-### How to cut a release
+### Cut a release
 
-1. Ensure the checklist above is satisfied.
-2. In GitHub: **Releases** → **Draft a new release**.
-3. Choose or create a tag `X.Y.Z` (e.g. `1.0.1`) from `main`.
-4. Publish the release.
+1. In GitHub, open **Releases** and select **Draft a new release**.
+2. Choose or create a tag `X.Y.Z` (for example `1.0.1`) from `main`.
+3. Publish the release.
 
-Publishing the release triggers existing automation:
+Publishing triggers the release automation in this fork:
 
-- **osprey-rpc**: build and attach sdist (and zip) to the release ([release-osprey-rpc](https://github.com/roostorg/osprey/blob/main/.github/workflows/release-osprey-rpc.yml)).
+- [release-osprey-rpc.yml](https://github.com/skywatch-bsky/osprey-atproto/blob/main/.github/workflows/release-osprey-rpc.yml) builds the `osprey_rpc` sdist and a zip, and attaches both to the release.
 
-Downstreams can depend on version tags (e.g. `1.0.1`) instead of commit SHAs.
+The [Release Contract workflow](https://github.com/skywatch-bsky/osprey-atproto/blob/main/.github/workflows/release-contract.yml) runs the public contract tests on every pull request and push to `main`.
 
-## Test Data
+## Test data
 
-Generate sample JSON actions:
-```bash
-docker compose --profile test_data up osprey-kafka-test-data-producer -d
-```
-
-Produces user login events with timestamps, user IDs, and IP addresses to `osprey.actions_input` topic.
-
-## Development Workflow
-
-### Branch Management
-
-- **Branch naming convention**: Use `github_username/description` format (e.g., `caidanw/feature-auth`, `caidanw/fix-database-timeout`)
-- **Base branch**: Always branch from `main`
-- **Create new branch**: `git checkout -b username/feature-name`
-
-### Code Quality Standards
-
-#### Automated Checks
-
-Every commit automatically runs:
-
-1. **Trailing whitespace removal**
-2. **End-of-file fixing**
-3. **YAML/JSON/TOML validation**
-4. **Ruff linting and formatting**
-
-#### Manual Checks
-
-Before pushing, run:
+To generate optional legacy sample events in a test deployment:
 
 ```bash
-# Comprehensive linting check
-uv run ruff check
-
-# Format all code
-uv run ruff format
-
-# Check all four workspace source trees against the committed baseline
-uv run ty check
-
-# Run all pre-commit hooks
-uv run pre-commit run --all-files
+docker compose --profile test_data up kafka-test-data-producer -d
 ```
 
-### Commit Standards
+The producer sends one synthetic event per second to the `osprey.actions_input` topic. Each event is a `create_post` action with post text, a user ID, an IP address, and a timestamp, generated from the templates in [example_data/](https://github.com/skywatch-bsky/osprey-atproto/tree/main/example_data). For AT Protocol-shaped fixtures for the example rules, use `example_data/atproto_fixtures.py`. Review the active rules and output sinks before sending sample events.
 
-Follow [Conventional Commits](https://www.conventionalcommits.org/) format:
+## Development workflow
 
-```
-feat: add user authentication system
-fix: resolve database connection timeout
-docs: update API documentation
-refactor: simplify rule evaluation logic
-```
+See [Development Workflow](development/workflow.md) for branch management, code quality standards, commit standards, and the change workflow.
 
-**Examples:**
+## Development tools overview
 
-- `feat:` - New features
-- `fix:` - Bug fixes
-- `docs:` - Documentation changes
-- `refactor:` - Code refactoring
-- `test:` - Adding or updating tests
-- `chore:` - Maintenance tasks
-
-### Making Changes
-
-1. **Create a new branch:**
-
-   ```bash
-   git checkout -b username/feature-name
-   ```
-
-2. **Make your changes**
-
-3. **Run quality checks:**
-
-   ```bash
-   uv run ruff check --fix
-   uv run ruff format
-   ```
-
-4. **Test your changes** (if tests exist)
-
-5. **Commit your changes:**
-
-   ```bash
-   git add .
-   git commit -m "feat: descriptive commit message"
-   ```
-
-   Pre-commit hooks will run automatically and may fix formatting issues.
-
-6. **Push your branch:**
-
-   ```bash
-   git push origin username/feature-name
-   ```
-
-## Development Tools Overview
-
-### Ruff - Linting and Formatting
-
-**Purpose**: Replaces Black, isort, Flake8, and other tools
-
-**Configuration**: Located in `pyproject.toml` under `[tool.ruff]`
-
-**Key Rules Enabled**:
-
-- `E` - pycodestyle errors
-- `F` - pyflakes
-- `I` - isort (import sorting)
-- `B006` - flake8-bugbear (mutable default arguments)
-
-**Commands**:
-
-```bash
-# Check for issues
-uv run ruff check
-
-# Fix auto-fixable issues
-uv run ruff check --fix
-
-# Format code
-uv run ruff format
-
-# Check specific files
-uv run ruff check path/to/file.py
-```
-
-### ty - Type Checking
-
-Configure ty in the root `pyproject.toml` under `[tool.ty]`, with an explicit Python 3.14 target.
-It checks all four workspace source directories, excluding tests and generated protobuf files.
-`ty-baseline.json` records existing diagnostics. New diagnostics fail the check without disabling whole rules.
-
-```bash
-uv run ty check
-```
-
-After fixing existing diagnostics, update and review the baseline:
-
-```bash
-uv run ty check --update-baseline
-uv run ty check
-```
-
-Do not update the baseline to hide new errors. Its format is a preview feature, so review regeneration after ty upgrades.
-The locked ty version needs no `--preview` flag. See [tool details](development/tools.md#ty---type-checking) for scope and baseline policy.
-
-### Pre-commit - Git Hooks
-
-**Purpose**: Automated quality checks before commits
-
-**Configuration**: Located in `.pre-commit-config.yaml`
-
-**Commands**:
-
-```bash
-# Run all hooks on staged files
-uv run pre-commit run
-
-# Run all hooks on all files
-uv run pre-commit run --all-files
-
-# Run specific hook
-uv run pre-commit run ruff
-
-# Update hook versions
-uv run pre-commit autoupgrade
-
-# Bypass hooks (emergency only)
-git commit --no-verify
-```
-
-### UV - Package Management
-
-**Purpose**: Fast Python package manager and environment management
-
-**Key Commands**:
-
-```bash
-# Install dependencies
-uv sync
-
-# Add new dependency
-uv add package-name
-
-# Add development dependency
-uv add --group dev package-name
-
-# Remove dependency
-uv remove package-name
-
-# Run command in environment
-uv run command-name
-
-# Update dependencies
-uv lock --upgrade
-```
+See [Development Tools Overview](development/tools.md) for Ruff, ty, pre-commit, uv, and single-file script conventions.
 
 ## Troubleshooting
 
-### Common Issues
+See [Troubleshooting](development/troubleshooting.md) for common setup issues and fixes.
 
-#### "uv: command not found"
+### Getting help
 
-**Solution**: Install uv using the installation script or pip:
+1. Check this documentation for common setup issues.
+2. Read the error message. It often names the failing command or file.
+3. Run the failing command with verbose flags for more output.
+4. Check the configuration files: `pyproject.toml`, `.pre-commit-config.yaml`, and `docker-compose.yaml`.
 
-```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-# Then restart your terminal
-```
+## Next steps
 
-#### Pre-commit hooks failing
-
-**Solution**: Run hooks manually to see detailed errors:
-
-```bash
-uv run pre-commit run --all-files
-```
-
-#### MyPy errors on protobuf files
-
-**Solution**: Protobuf generated files are excluded in configuration. If you see errors, check that files match the exclusion patterns in `pyproject.toml`.
-
-#### Import errors during type checking
-
-**Solution**: Ensure all dependencies are installed:
-
-```bash
-uv sync
-```
-
-### Getting Help
-
-1. **Check this documentation** for common setup issues
-2. **Review error messages** carefully - they often contain solutions
-3. **Run commands with verbose flags** for more detailed output
-4. **Check configuration files** (`pyproject.toml`, `.pre-commit-config.yaml`)
-
-## Next Steps
-
-- Check the [contributing guidelines](https://github.com/roostorg/.github/blob/main/CONTRIBUTING.md) for project-specific rules
-- Explore the codebase structure in `osprey_worker/`, `osprey_common/`, and `osprey_rpc/`
-
-## IDE Setup Recommendations
-
-### VS Code
-
-Install these extensions for the best development experience:
-
-- **Python** (Microsoft)
-- **Ruff** (Astral Software)
-- **MyPy Type Checker** (Microsoft)
-
-**Settings** (add to `.vscode/settings.json`):
-
-```json
-{
-  "python.defaultInterpreterPath": ".venv/bin/python",
-  "ruff.enable": true,
-  "ruff.organizeImports": true,
-  "python.analysis.typeCheckingMode": "basic"
-}
-```
-
-This completes the development setup! You're now ready to contribute to Osprey.
+- Explore the code: `osprey_worker/` (rules engine and async runtime), `osprey_rpc/` (protobuf definitions), `skywatch_plugins/` (UDFs, services, sinks), and `example_rules/` (default ruleset).
+- Read the [IDE setup](development/ide.md) recommendations.

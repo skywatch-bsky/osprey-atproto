@@ -57,9 +57,9 @@ class LabelsServiceBase(ABC):
         Batching can optimize the number of RPCs that are sent out during executions,
         which has been observed to provide noticeable performance benefits.
 
-        The order that the entieties are supplied in the incoming sequence will match the order the results are returned.
+        The order that the entities are supplied in the incoming sequence will match the order the results are returned.
 
-        By default, this will just call read_labels in a for-loop, but it is encouraged to implemenent your own batch
+        By default, this will just call read_labels in a for-loop, but it is encouraged to implement your own batch
         endpoints and logic for the aforementioned performance benefits.
         """
         results: list[Result[EntityLabels, Exception]] = []

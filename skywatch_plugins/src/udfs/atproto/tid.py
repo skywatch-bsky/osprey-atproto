@@ -68,8 +68,9 @@ class TidCreatedAtDriftSeconds(UDFBase[TidCreatedAtDriftSecondsArguments, Option
     Accepts the record path (collection/rkey) and extracts the TID from it.
     Positive values mean createdAt is ahead of the TID — the record claims
     to have been created after the rkey was generated. Legitimate clients
-    generate TID and set createdAt at the same time, so drift beyond a few
-    seconds indicates automated tooling with pre-staged record batches.
+    generate the TID and set createdAt at about the same time, so drift
+    beyond a few seconds can be a signal of automated tooling that
+    pre-stages record batches.
     """
 
     category = UdfCategories.DATETIME

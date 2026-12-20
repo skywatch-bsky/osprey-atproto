@@ -189,7 +189,7 @@ class ArgumentSpec(BaseModel):
 
 
 class ArgumentsBase:
-    """The container object that holds all all arguments a call node is called with. There are 2 phases of arguments,
+    """The container object that holds all arguments a call node is called with. There are 2 phases of arguments,
     the first, being when the function is parsed statically. We'll only have access to literal values - these can be
     used to pre-compute values while building the execution graph, for example, parsing/validating JSONpath expressions
     or the likes. And the second, with fully resolved values from the execution graph.

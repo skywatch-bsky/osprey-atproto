@@ -12,9 +12,13 @@ logger = get_logger('did_from_uri')
 
 class DidFromUriArguments(ArgumentsBase):
     uri: Optional[str]
+    """The AT-URI to extract the DID from. Absent or empty input returns None
+    (SML resolves absent optionals to ''); malformed URIs raise."""
 
 
 class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):
+    """Return the DID portion of an AT-URI authority, or None for absent/empty input."""
+
     category = UdfCategories.STRING
 
     def execute(self, execution_context: ExecutionContext, arguments: DidFromUriArguments) -> Optional[str]:

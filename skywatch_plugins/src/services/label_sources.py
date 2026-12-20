@@ -14,7 +14,11 @@ _DID_PATTERN = re.compile(r'^did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]
 
 
 def resolve_labeler_dids(config: Config) -> list[str]:
-    """Return a nonempty trusted read set, falling back on invalid configuration."""
+    """Return a nonempty trusted read set from LABEL_VALUE_SOURCE_DIDS.
+
+    Unset or invalid configuration falls back to the emission DID, then to
+    the built-in fallback DID.
+    """
     raw: str | None = None
     try:
         raw = config.get_str('LABEL_VALUE_SOURCE_DIDS', '')

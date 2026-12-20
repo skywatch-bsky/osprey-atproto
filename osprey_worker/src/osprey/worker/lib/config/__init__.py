@@ -94,7 +94,7 @@ class Config:
 
     def get_float(self, key: str, default: float) -> float:
         """Like `expect_float`, returning a default value if the key does not exist.
-        Will still throw a type error, if the value was not a string."""
+        Will still throw a type error for unconvertible values — anything that is not a float and not a string that `float()` can parse."""
         try:
             return self.expect_float(key)
         except KeyError:
@@ -154,7 +154,7 @@ class Config:
             return default
 
     def expect_int(self, key: str) -> int:
-        """Gets a int value from the dictionary in a type-safe way, throwing a `TypeError` if the value is not a
+        """Gets an int value from the dictionary in a type-safe way, throwing a `TypeError` if the value is not a
         int, and a `KeyError` if the key does not exist."""
         value = self._config_dict[key]
         if isinstance(value, str):
@@ -192,7 +192,7 @@ class Config:
         return value
 
     def get_str_list(self, key: str, default: List[str]) -> List[str]:
-        """Like `get_str`, returning a default value if the key does not exist.
+        """Like `expect_str_list`, returning a default value if the key does not exist.
         Will still throw a type error, if the value was not a List[str]."""
         try:
             return self.expect_str_list(key)
@@ -200,7 +200,7 @@ class Config:
             return default
 
     def register_configuration_callback(self, configuration_callback: ConfigurationCallback) -> None:
-        """Invokes a callback when the the underlying configuration is available."""
+        """Invokes a callback when the underlying configuration is available."""
         if self._underlying_config_dict is not None:
             configuration_callback(self)
         else:

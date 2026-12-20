@@ -24,12 +24,15 @@ _CACHE_PREFIX = 'resolved-url:'
 
 class ResolveShortenedUrlsArguments(ArgumentsBase):
     urls: List[str]
+    """URLs to resolve. The output preserves the input order and duplicates."""
+
     list: str
     """Name of the YAML list file containing shortener domains (e.g. 'url_shorteners')"""
 
 
 class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, List[str]]):
-    # Worst case: one 3 s budget per URL in the longest list.
+    # Each HTTP request (HEAD, then a GET fallback) gets the 3 s budget. The
+    # 30 s class timeout bounds the whole UDF across all input URLs.
     timeout = 30.0
 
     async def async_execute(

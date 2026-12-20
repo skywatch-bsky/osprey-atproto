@@ -56,7 +56,7 @@ def _graph_data_pre_processing(data: GraphData) -> None:
             node.type == NodeType.FILE and '{ActionName}' in node.data['name']
         ):
             """
-            All of these nodes seemed to be directly involved in the pathing for rules. However, they themselves dont
+            All of these nodes seemed to be directly involved in the pathing for rules. However, they themselves don't
             really provide good info, so we want to delete them while keeping their path meaning.
             """
             data.delete_node_and_preserve_edges(node_id)
@@ -69,9 +69,9 @@ def _graph_data_pre_processing(data: GraphData) -> None:
             NodeType.BINARY_COMPARISON,
         ]:
             """
-            This final cleanup stage is a way to *slightly more intelligently* delete nodes without risking path
+            This final cleanup stage is a way to slightly more intelligently delete nodes without risking path
             meaning. To make sure the nodes aren't a part of the core path, we check their children to make sure that
-            detatching wont leave the child orphaned. If it will, we will preserve the edge.
+            detaching won't leave the child orphaned. If it will, we will preserve the edge.
             Note: I'm not certain that this is necessary, but it seems to work pretty well to preserve the paths. It
             might be worth extra experimentation later, but for MVP-sake, I think this is good.
             """
@@ -198,7 +198,7 @@ def process_graph_data(
     show_label_downstream: bool,
 ) -> None:
     """
-    Applys any necessary filtering to compact the graph to a more human-readable format!
+    Applies any necessary filtering to compact the graph to a more human-readable format!
     """
     _graph_data_pre_processing(data)
     _merge_label_add_nodes_with_whenrules_nodes(data)
@@ -215,7 +215,7 @@ def _render_graph(
     show_label_downstream: bool = True,  # Downstream for label view
 ) -> 'RenderedDigraph':
     """
-    A more testable helper method for the above render_graph() method.
+    A testable helper method for rendering an execution graph.
     See: test_render_graph.py
     """
     if action_names_to_render is None:

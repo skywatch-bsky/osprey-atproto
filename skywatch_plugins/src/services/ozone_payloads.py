@@ -12,7 +12,10 @@ from typing import Any
 
 
 def ozone_subject(entity_id: str, cid: str | None) -> dict[str, str]:
-    """Build the Ozone event subject for a DID or AT-URI entity."""
+    """Build the Ozone event subject for a DID or AT-URI entity.
+
+    For AT-URI subjects, ``cid`` serializes as an empty string when not supplied.
+    """
     subject: dict[str, str] = {}
     if entity_id.startswith('did:'):
         subject['$type'] = 'com.atproto.admin.defs#repoRef'

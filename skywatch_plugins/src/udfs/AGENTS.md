@@ -1,6 +1,6 @@
 # UDFs (SkyWatch Plugin)
 
-Last verified: 2026-12-01
+Last verified: 2026-12-19
 
 ## Purpose
 This package extends the Osprey SML rules language with SkyWatch-specific
@@ -64,13 +64,15 @@ post can evaluate a UDF thousands of times per minute.
   operator-provided rulesets (production rules live in the separate private
   `skywatch-bsky/osprey-ruleset` repository), via registered names;
   `register_async_plugins.py` wires registration.
-- **Boundary**: Consume Redis exclusively through the shared `cache_client` —
-  a second Redis client would bypass its sentinel/cluster support and its
-  silent-degradation posture. Do not import from `services/` or
-  `output_sinks/`.
+- **Boundary**: Consume Redis exclusively through the shared cache clients —
+  `async_cache_client` on the async path and `cache_client` on the
+  transitional legacy sync path. A second Redis client would bypass their
+  sentinel/cluster support and silent-degradation posture. Do not import
+  from `services/` or `output_sinks/`.
 
 ## Key Decisions
-- When Redis is down, `cache_client` returns defaults/no-ops; network-resolving
+- When Redis is down, `async_cache_client` (async path) and `cache_client`
+  (transitional legacy sync path) return defaults/no-ops; network-resolving
   UDFs are designed so that this turns their cache layers into documented
   degradation paths instead of outages.
 - `get_str`'s miss default is `''`, so negative-cache sentinels must be
@@ -96,10 +98,12 @@ post can evaluate a UDF thousands of times per minute.
   something inherited by writing a new one.
 - In the resolvers, cache keys are built from the normalized input, so input
   variants share entries; excluded and short-circuit paths perform zero I/O.
-- Tests mock I/O at module seams (`resolver`, `cache_client`, injectable
+- Tests mock I/O at module seams (`resolver`, `async_cache_client`, injectable
   `_now`) and never touch live network, Redis, or Postgres.
 
 ## Key Files
+Key Files covers the modules with non-obvious contracts. The full registered
+set is the return list of `register_udfs` in `register_async_plugins.py`.
 - `cache.py` - `Cache*` UDF classes and compatibility re-exports from `shared.cache`.
 - `../shared/cache.py` - `CacheClient`, `AsyncCacheClient`, their singletons, and TTL constants.
   Infrastructure callers import here to keep service imports independent of UDFs.

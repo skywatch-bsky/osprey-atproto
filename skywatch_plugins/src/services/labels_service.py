@@ -35,9 +35,8 @@ class PostgresLabelsService(LabelsServiceBase):
     def __init__(self, database: str = 'osprey_db') -> None:
         """
         Initialize the PostgreSQL labels service.
-        Note: This will not init the postgres connection; To do that,
-        initialize() must be called (which is called by the LabelsProvider
-        by default)
+        Note: this does not open the PostgreSQL connection; call initialize()
+        to do that (the LabelsProvider does so by default).
 
         Args:
             database: The database name to use. Defaults to 'osprey_db'.
@@ -82,14 +81,17 @@ class PostgresLabelsService(LabelsServiceBase):
         5. The caller modifies the labels IN PLACE
         6. On exit, writes the modified labels and commits the transaction
 
-        The key insight: The caller modifies the yielded labels object directly,
-        and this context manager persists those changes atomically.
+        The caller modifies the yielded labels object directly, and this
+        context manager persists those changes atomically on exit.
 
-        For systems that don't need locking (e.g., in-memory stores), this can
-        be simplified to:
+        For systems that don't need locking (e.g., in-memory stores), the
+        equivalent sketch is:
+
         ```py
         labels = self.read_labels(entity)
         yield labels
+        # persist the modified labels
+        ```
         """
         entity_key = str(entity)
 

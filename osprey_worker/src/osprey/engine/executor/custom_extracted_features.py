@@ -15,7 +15,7 @@ class CustomExtractedFeature(ABC, Generic[SerializableT]):
     Custom extracted features are used to add additional information to the `ExecutionResult.extracted_features` dict.
     They are defined by implementing the `feature_name` and `get_serializable_feature` methods.
 
-    When added to the `ExecutionResult.extracted_features`, the `feature_name` will have a double underscore appended to it.
+    When added to the `ExecutionResult.extracted_features`, the `feature_name` will have a double underscore prepended to it.
     This is to avoid conflicts with base extracted features (variables).
     """
 

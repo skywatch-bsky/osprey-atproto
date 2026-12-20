@@ -46,7 +46,7 @@ class BatchPubsubPublisherClient(BasePubsubPublisherClient):
         future.add_done_callback(self._remove_from_buffer)
 
     # if we're batching (batch_size >1) messages are not guaranteed to be flushed
-    # when program exists, make sure to call this method.
+    # when the program exits, make sure to call this method.
     def stop(self) -> None:
         # temp metrics to see if we're catching messages during flush
         metrics.increment(metric='batch_pubsub_publisher.stop.count')

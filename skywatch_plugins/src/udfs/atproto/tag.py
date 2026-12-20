@@ -24,8 +24,7 @@ class AtprotoTagArguments(ArgumentsBase):
 
 @dataclass
 class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[List[str]]):
-    """Stores a tag effect of a WhenRules(...) invocation, which stores the tag mutations that should occur once
-    a given action has finished classification."""
+    """Effect emitted by WhenRules(...) to apply a tag mutation after classification."""
 
     entity: str
     """The entity that the effect will be applied on."""

@@ -1,6 +1,31 @@
 # Writing Rules
 
-Osprey rules are written in SML, a sort of subset of Python (think Starlark). You can write rules that are specific to certain types of events that happen on a network or rules that take effect regardless of event type, depending on the type of behavior or patterns you are looking for.
+> [!NOTE]
+> This page is an earlier draft kept for reference. The current rule-writing
+> guide is [docs/rules.md](../../rules.md), which the docs navigation
+> ([SUMMARY.md](../../SUMMARY.md)) lists. The walkthrough below describes a
+> fictional network and keeps the original teaching examples. For a complete
+> ruleset that runs in this repository, see
+> [example_rules/README.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md). The companion
+> guide for Python UDFs is [Writing UDFs](WRITING_UDFS.md).
+
+Osprey rules are written in SML, a subset of Python with additional restrictions. You can write rules that are specific to certain types of events that happen on a network or rules that take effect regardless of event type, depending on the type of behavior or patterns you are looking for.
+
+## Before you start
+
+A ruleset needs three things before the worker will load it:
+
+- A `main.sml` entry point that reaches every rule through `Require` chains.
+- Models under `models/` that define the features your rules read.
+- A `config/labels.yaml` that declares every label your rules emit.
+
+You can validate a ruleset without deploying it:
+
+```bash
+uv run osprey-cli push-rules example_rules --dry-run
+```
+
+The `example_rules/` directory is the public exemplar ruleset. Its README maps every rule-language capability to the file that demonstrates it.
 
 ## Structuring Rules
 
@@ -36,7 +61,7 @@ Inside of each directory, you may maintain an `index.sml` file that will define 
 
 ## Models
 
-Before you actually write a rule, you’ll need to define a “model” for an event type. For this example, we will assume that you run a social media website that lets users create posts, either at the “top level” or as a reply to another top level post. Each post may include text, mentions of other users on your network, and an optional link embed in the post. Let’s say that the event’s JSON structure looks like this:
+Before you actually write a rule, you'll need to define a "model" for an event type. For this example, we will assume that you run a social media website that lets users create posts, either at the "top level" or as a reply to another top level post. Each post may include text, mentions of other users on your network, and an optional link embed in the post. Let's say that the event's JSON structure looks like this:
 
 ```json
 {
@@ -82,9 +107,9 @@ ReplyId: Entity[str] = JsonData(
 )
 ```
 
-The `JsonData` UDF (more on UDFs to follow) lets us take the event’s JSON and define features based on the contents of that JSON. These features can then be referenced in other rules that we import the `models/record/post.sml` model into. If you have any values inside your JSON object that may not always be present, you can set `required` to `False`, and these features will be `None` whenever the feature is not present.
+The `JsonData` UDF (more on UDFs to follow) lets us take the event's JSON and define features based on the contents of that JSON. These features can then be referenced in other rules that we import the `models/record/post.sml` model into. If you have any values inside your JSON object that may not always be present, you can set `required` to `False`, and these features will be `None` whenever the feature is not present.
 
-Note that we did not actually create any features for things like `userId` or `handle`. That is because these values will be present in *any* event. It wouldn’t be very nice to have to copy these features into each event type’s model. Therefore, we will actually create a `base.sml` model that defines these features which are always present. Inside of `models/base.sml`, let’s define these.
+Note that we did not actually create any features for things like `userId` or `handle`. That is because these values will be present in *any* event. It wouldn't be very nice to have to copy these features into each event type's model. Therefore, we will actually create a `base.sml` model that defines these features which are always present. Inside of `models/base.sml`, let's define these.
 
 ```python
 EventType = JsonData(
@@ -110,7 +135,7 @@ AccountAgeSeconds: int = JsonData(
 )
 ```
 
-Here, instead of simply using `JsonData`, we instead use the `EntityJson` UDF. More on this later, but as a rule of thumb, you likely will want to have values for things like a user’s ID set to be entities. This will help more later, such as when doing data explorations within the Osprey UI.
+Here, instead of simply using `JsonData`, we instead use the `EntityJson` UDF. More on this later, but as a rule of thumb, you likely will want to have values for things like a user's ID set to be entities. This will help later, when you explore execution results in ClickHouse.
 
 ### Model Hierarchy
 
@@ -123,9 +148,9 @@ This type of hierarchy prevents duplication (which Osprey does not allow) and en
 
 ## Rules
 
-More in-depth documentation on rule writing can be found in `docs/WRITING-RULES.md`, however we’ll offer a brief overview here. 
+More in-depth documentation on rule writing can be found in [docs/rules.md](../../rules.md), however we'll offer a brief overview here.
 
-Let's imagine we want to flag accounts whose first post mentions at least one user and includes a link. We’ll create a `.sml` file at `rules/record/post/first_post_link.sml` for our rules logic. This file will include both the conditions which will result in the rule evaluating to `True`, as well as the actions that we want to take if that rule does indeed evaluate to `True`.
+Let's imagine we want to flag accounts whose first post mentions at least one user and includes a link. We'll create a `.sml` file at `rules/record/post/first_post_link.sml` for our rules logic. This file will include both the conditions which will result in the rule evaluating to `True`, as well as the actions that we want to take if that rule does indeed evaluate to `True`.
 
 ```python
 # First, import the models that you will need inside of this rule
@@ -151,16 +176,17 @@ FirstPostLinkRule = Rule(
 WhenRules(
 	rules_any=[FirstPostLinkRule],
 	then=[
-		ReportRecord(
+		LabelAdd(
 			entity=PostId,
-			comment='This was the first post by a user and included a link',
-			severity=3,
+			label='first-post-link',
 		),
 	],
 )
 ```
 
-We also want to make sure this rule runs *only* whenever the event is a post event. Since we have a well defined project structure, this is pretty easy. We’ll start by modifying the `main.sml` at the project root to include a single, simple `Require` statement.
+`LabelAdd` is an effect UDF from the engine standard library (`osprey_worker/src/osprey/engine/stdlib/udfs/labels.py`). Effects are collected at the end of a rule run and handed to the output sinks. Rules in this repository usually emit `AtprotoLabel` effects instead, which the Ozone label sink delivers as Bluesky labels. `example_rules/rules/record/post/pattern_rule.sml` shows a wired `WhenRules` block with `AtprotoLabel`. Whatever label you emit, declare it in the ruleset's `config/labels.yaml` before rules reference it.
+
+We also want to make sure this rule runs *only* whenever the event is a post event. Since we have a well defined project structure, this is pretty easy. We'll start by modifying the `main.sml` at the project root to include a single, simple `Require` statement.
 
 ```bash
 Require(
@@ -200,6 +226,6 @@ Require(
 
 ## UDFs
 
-Ultimately, SML is only a subset of Python that makes writing rules logic easy and readable, but isn't always powerful enough for what you need to do. That is where UDFs come into
-play. UDFs (User Defined Functions) allow you to write Python code that can then be called by SML. As rules become more complex, you will likely find new needs that you want to fill. That's great! UDFs will allow you to expand the power of Osprey in whatever way you need. For
-more information on writing UDFs, see `docs/WRITING-UDFS.md`.
+Ultimately, SML is only a subset of Python that makes writing rules logic easy and readable, but isn't always powerful enough for what you need to do. That is where UDFs come into play. UDFs (User Defined Functions) allow you to write Python code that can then be called by SML. As rules become more complex, you will likely find new needs that you want to fill.
+
+For more information on writing UDFs, see [Writing UDFs](WRITING_UDFS.md).

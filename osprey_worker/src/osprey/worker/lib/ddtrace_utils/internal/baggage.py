@@ -139,7 +139,7 @@ class _BaggageFilter(TraceFilter):
             # Use the internal field rather than `set_tags` because we want
             # to actually replace the prefixed keys with the unprefixed ones,
             # whereas `set_tags` would append the unprefixed keys without removing
-            # the unprefixed ones.
+            # the prefixed ones.
             # This can significantly affect the number of bytes we emit to Datadog.
             span._meta = tags
 

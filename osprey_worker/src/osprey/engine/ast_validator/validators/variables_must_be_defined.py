@@ -43,10 +43,9 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                         known_identifiers.add(node.identifier)
 
                     elif isinstance(node.context, Load) and not is_function_call(node):
-                        # So, we didn't find the identifier, perhaps it exists elsewhere? Since
-                        # identifiers are unique across all rules, we can try and search for it,
-                        # using the index we built with `UniqueStoredNames`, and suggest a
-                        # useful error message, perhaps.
+                        # The identifier isn't defined locally. Since identifiers are unique
+                        # across all rules, search the `UniqueStoredNames` index to suggest a
+                        # more specific error.
                         if node.identifier not in known_identifiers:
                             # Identifier was found, but wasn't imported.
                             if node.identifier in identifier_index:
@@ -107,7 +106,7 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                                 )
 
                 elif isinstance(node, Assign):
-                    # This checks against saying `Foo = Foo`.
+                    # Detects self-referential assignments like `Foo = Foo`.
                     target_identifier = node.target.identifier
                     for name_node in filter_nodes(
                         node.value,

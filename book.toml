@@ -1,6 +1,6 @@
 [book]
-title = "Osprey Documentation"
-authors = ["ROOST"]
+title = "Osprey for AT Protocol"
+authors = ["ROOST", "skywatch-bsky"]
 language = "en"
 src = "docs"
 
@@ -8,8 +8,8 @@ src = "docs"
 build-dir = "book"
 
 [output.html]
-edit-url-template = "https://github.com/roostorg/osprey/edit/main/{path}"
-git-repository-url = "https://github.com/roostorg/osprey"
+edit-url-template = "https://github.com/skywatch-bsky/osprey-atproto/edit/main/{path}"
+git-repository-url = "https://github.com/skywatch-bsky/osprey-atproto"
 
 [output.html.print]
 enable = false

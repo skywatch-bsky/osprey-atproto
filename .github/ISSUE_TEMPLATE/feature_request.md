@@ -7,8 +7,11 @@ assignees: ''
 
 ---
 
+**Which area does this concern?**
+[public stack, ruleset, plugins/UDFs, operations, documentation]
+
 **Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+A clear and concise description of the problem, and who benefits from the change.
 
 **What solution would you like?**
 A clear and concise description of what you want to happen.

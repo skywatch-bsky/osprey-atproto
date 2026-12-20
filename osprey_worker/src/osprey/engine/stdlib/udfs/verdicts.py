@@ -11,8 +11,9 @@ class VerdictArguments(ArgumentsBase):
 
 
 class DeclareVerdict(UDFBase[VerdictArguments, EffectBase]):
-    """Adds a verdict to the current action. This (and all declared verdicts) will be sent back to the
-    synchronous caller if the action was processed synchronously~"""
+    """Add a verdict to the current action.
+
+    If the action is processed synchronously, return the verdict to the synchronous caller."""
 
     category = UdfCategories.ENGINE
 

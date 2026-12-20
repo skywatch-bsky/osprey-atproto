@@ -20,7 +20,7 @@ class ImportGraphResult:
 
 class ImportsMustNotHaveCycles(BaseValidator, HasResult[ImportGraphResult]):
     """
-    Validates that imports do not have cyclic dependency. The result of this validator is the
+    Validates that imports do not have cyclic dependencies. The result of this validator is the
     topologically sorted source list, which can be used by the execution graph compiler to
     iterate over the sources to build cross-source dependency chains in a single pass, as well
     as the import graph itself, which is used by validators that need to know about the import

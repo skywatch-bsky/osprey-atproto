@@ -16,10 +16,10 @@ if TYPE_CHECKING:
     from osprey.engine.ast_validator.validation_context import ValidationContext
 
 
-# NEED TO EXCLUDE, but validate_static_types depends on this
+# Needs exclude_from_query_validation, but validate_static_types depends on this
 class ValidateDynamicCallsHaveAnnotatedRValue(SourceValidator):
     """
-    Validates that if a dynamic function is called, it's got an RValue Type
+    Validates that if a dynamic function is called, it has an RValue type
     """
 
     def __init__(self, context: 'ValidationContext'):
