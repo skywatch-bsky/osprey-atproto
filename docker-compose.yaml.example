@@ -143,9 +143,9 @@ services:
       # lang_detect_confidence / lang_detect_results metrics; recorded
       # anchors: clear French 0.899, emoji+URL noise 0.281). Values are read
       # at worker start — changes take effect after a worker restart.
-      # - OSPREY_LANG_DETECT_ENABLED=true
-      # - OSPREY_LANG_MIN_CONFIDENCE=0.5
-      # - OSPREY_LANG_DETECT_TIMEOUT=5
+      - OSPREY_LANG_DETECT_ENABLED=true
+      - OSPREY_LANG_MIN_CONFIDENCE=0.5
+      - OSPREY_LANG_DETECT_TIMEOUT=5
 
     volumes:
       - ./osprey_worker:/osprey/osprey_worker
