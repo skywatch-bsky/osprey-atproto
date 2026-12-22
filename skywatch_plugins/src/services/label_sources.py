@@ -9,15 +9,17 @@ from osprey.worker.lib.osprey_shared.logging import get_logger
 
 logger = get_logger(__name__)
 
-_FALLBACK_LABELER_DID = 'did:plc:e4elbtctnfqocyfcml6h2lf7'
 _DID_PATTERN = re.compile(r'^did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]+)*$')
 
 
 def resolve_labeler_dids(config: Config) -> list[str]:
-    """Return a nonempty trusted read set from LABEL_VALUE_SOURCE_DIDS.
+    """Return the trusted read set from LABEL_VALUE_SOURCE_DIDS.
 
-    Unset or invalid configuration falls back to the emission DID, then to
-    the built-in fallback DID.
+    Precedence: a valid LABEL_VALUE_SOURCE_DIDS array wins outright; a valid
+    OSPREY_BLUESKY_LABELER_DID emission DID follows; FALLBACK_LABELER_DID is
+    honored only after the source array and the emitter both fail. When none
+    of the three yields a valid DID, warn and return an empty set: services
+    then trust no read source, never all of them.
     """
     missing: list[str] = []
     raw: str | list[str] | None = None
@@ -47,4 +49,16 @@ def resolve_labeler_dids(config: Config) -> list[str]:
             return [emission_did]
     except Exception as error:
         logger.error(f'Failed to read OSPREY_BLUESKY_LABELER_DID: {error}')
-    return [_FALLBACK_LABELER_DID]
+
+    try:
+        fallback_did = config.get_str('FALLBACK_LABELER_DID', '')
+        if isinstance(fallback_did, str) and _DID_PATTERN.fullmatch(fallback_did):
+            return [fallback_did]
+    except Exception as error:
+        logger.error(f'Failed to read FALLBACK_LABELER_DID: {error}')
+
+    logger.warning(
+        'No trusted label read source configured: set LABEL_VALUE_SOURCE_DIDS (or '
+        'OSPREY_BLUESKY_LABELER_DID / FALLBACK_LABELER_DID); label reads will return no labels'
+    )
+    return []

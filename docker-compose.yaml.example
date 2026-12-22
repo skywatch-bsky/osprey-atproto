@@ -112,6 +112,7 @@ services:
       # Keep in sync with the LABEL_VALUE_SOURCE_DIDS value in .env.example
       # and the labelers.yaml labeler list.
       - LABEL_VALUE_SOURCE_DIDS=${LABEL_VALUE_SOURCE_DIDS}
+      - FALLBACK_LABELER_DID=${FALLBACK_LABELER_DID:-}
 
       - OSPREY_PROM_METRICS_PORT=8089
       - OSPREY_PROM_METRICS_ADDR=0.0.0.0
