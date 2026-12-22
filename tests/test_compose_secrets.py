@@ -10,18 +10,33 @@ They verify the open-core boundary:
 - AC.1: no literal credentials in the compose files; ``docker compose config``
   renders with everything interpolated.
 - AC.2: every ``${VAR}`` the compose files reference has a key in
-  ``.env.example``; the private files (``.env``,
-  ``docker-compose.override.yaml``) are gitignored.
+  ``.env.example`` — including empty-fallback interpolations (``${VAR:-}``).
+  The private files (``.env``, ``docker-compose.override.yaml``) are
+  gitignored.
+- Fallback passthrough: the worker's ``${FALLBACK_LABELER_DID:-}`` passes an
+  operator-set custom value through to the rendered container environment and
+  falls back to empty when the variable is truly unset (absent from the
+  process environment and the env file), with no unset-variable warning.
 
-Only the ``docker compose config`` subprocess test may skip (it requires a
-docker binary); the pure YAML / ``.env.example`` / check-ignore tests never
-skip when git is present, and git availability is asserted as a job
-prerequisite in CI (the release-contract job fails the run on a missing
-prerequisite instead of letting these tests silently skip).
+The tracked compose files are the ``docker-compose.yaml.example`` template and
+``docker-compose.test.yaml``; ``docker-compose.yaml`` is the operator-rendered
+copy (``cp docker-compose.yaml.example docker-compose.yaml``). Every render
+pins the template explicitly with ``-f`` (an operator's live
+``docker-compose.override.yaml`` never auto-merges into explicit ``-f``
+chains) and ``--env-file .env.example`` (independent of the checkout's
+``.env``).
+
+Only the ``docker compose`` subprocess tests may skip (they require a docker
+binary); the pure YAML / ``.env.example`` / check-ignore tests never skip
+when git is present, and git availability is asserted as a job prerequisite
+in CI (the release-contract job fails the run on a missing prerequisite
+instead of letting these tests silently skip).
 """
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import shutil
 import subprocess
@@ -31,15 +46,15 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-BASE_COMPOSE_FILES = (
-    REPO_ROOT / 'docker-compose.yaml',
+# Tracked compose files: the rendered-from template plus the test overlay.
+# The rendered docker-compose.yaml (cp from the template) is operator-local
+# and never tracked.
+COMPOSE_FILES = (
+    REPO_ROOT / 'docker-compose.yaml.example',
     REPO_ROOT / 'docker-compose.test.yaml',
 )
 
-# Files whose ${VAR} references must be covered by .env.example. The base
-# compose files plus the tracked override example (its TAILNET_IP reference
-# is likewise provisioned from .env).
-COMPOSE_FILES = BASE_COMPOSE_FILES + (REPO_ROOT / 'docker-compose.override.yaml.example',)
+ENV_EXAMPLE = REPO_ROOT / '.env.example'
 
 # Literal credential-assignment shapes that must never appear in the
 # tracked compose files. Only GENERIC shapes live here — operator-specific
@@ -57,6 +72,10 @@ LITERAL_CREDENTIAL_PATTERNS = (
 
 ENV_VAR_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}')
 
+WORKER_SERVICE = 'osprey-worker'
+FALLBACK_DID_VAR = 'FALLBACK_LABELER_DID'
+CUSTOM_DID = 'osprey-contract-custom-did'
+
 
 def _read(path: Path) -> str:
     if not path.exists():
@@ -65,7 +84,7 @@ def _read(path: Path) -> str:
 
 
 def _env_example_keys() -> set[str]:
-    text = _read(REPO_ROOT / '.env.example')
+    text = _read(ENV_EXAMPLE)
     keys = set()
     for line in text.splitlines():
         line = line.strip()
@@ -131,23 +150,19 @@ def test_docker_compose_config_renders() -> None:
     """AC.1: `docker compose config` renders fully interpolated, no warnings.
 
     Skips only when no docker binary exists (the sole permitted skip in this
-    file). The env file is the real `.env` when present (operator checkout)
-    and `.env.example` otherwise (public clone — CI copies it to `.env`
-    before any compose invocation, which this mirrors).
+    file besides the passthrough render). The env file is `.env.example`,
+    so the render is independent of the operator checkout's `.env`.
     """
     if shutil.which('docker') is None:
         pytest.skip('docker binary not available on this host')
-    env_file = REPO_ROOT / '.env'
-    if not env_file.exists():
-        env_file = REPO_ROOT / '.env.example'
     proc = subprocess.run(
         [
             'docker',
             'compose',
             '-f',
-            'docker-compose.yaml',
+            'docker-compose.yaml.example',
             '--env-file',
-            str(env_file),
+            str(ENV_EXAMPLE),
             'config',
         ],
         cwd=REPO_ROOT,
@@ -164,3 +179,68 @@ def test_docker_compose_config_renders() -> None:
     dsn = re.search(r'postgresql://osprey:([^@]*)@postgresosprey', rendered)
     assert dsn is not None, 'no interpolated Postgres DSN found in rendered config'
     assert dsn.group(1) != '', 'POSTGRES_PASSWORD interpolated to an empty value'
+
+
+def _worker_fallback_did(process_env: dict[str, str], env_file: Path) -> str:
+    """Render the tracked compose files and return the worker's
+    FALLBACK_LABELER_DID value exactly as docker compose resolved it."""
+    if shutil.which('docker') is None:
+        pytest.skip('docker binary not available on this host')
+    proc = subprocess.run(
+        [
+            'docker',
+            'compose',
+            '-f',
+            'docker-compose.yaml.example',
+            '-f',
+            'docker-compose.test.yaml',
+            '--env-file',
+            str(env_file),
+            'config',
+            '--format',
+            'json',
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env=process_env,
+    )
+    assert proc.returncode == 0, f'docker compose config failed:\n{proc.stderr}'
+    assert 'variable is not set' not in proc.stderr, f'unset-variable warning: {proc.stderr}'
+    config = json.loads(proc.stdout)
+    worker_env = config['services'][WORKER_SERVICE].get('environment') or {}
+    return worker_env[FALLBACK_DID_VAR]
+
+
+@pytest.mark.parametrize(
+    ('case', 'expected'),
+    [
+        ('custom', CUSTOM_DID),
+        ('truly-unset', ''),
+    ],
+)
+def test_fallback_did_passthrough(case: str, expected: str, tmp_path: Path) -> None:
+    """The worker's ${FALLBACK_LABELER_DID:-} passthrough contract.
+
+    custom: an operator-set value reaches the worker environment exactly.
+    truly-unset: with the variable absent from the process environment AND
+    the env file (a copy of .env.example with the key stripped), compose
+    interpolates the empty fallback — no key, no warning.
+    """
+    if case == 'custom':
+        process_env = {**os.environ, FALLBACK_DID_VAR: CUSTOM_DID}
+        env_file = ENV_EXAMPLE
+    else:
+        process_env = {key: value for key, value in os.environ.items() if key != FALLBACK_DID_VAR}
+        env_file = tmp_path / 'env-without-fallback-did'
+        env_file.write_text(
+            '\n'.join(
+                line
+                for line in _read(ENV_EXAMPLE).splitlines()
+                if not ('=' in line and line.split('=', 1)[0].strip() == FALLBACK_DID_VAR)
+            )
+            + '\n',
+            encoding='utf-8',
+        )
+    assert _worker_fallback_did(process_env, env_file) == expected

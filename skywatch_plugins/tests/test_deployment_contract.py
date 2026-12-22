@@ -97,8 +97,8 @@ def test_legacy_scorer_env_absent() -> None:
     offenders: list[str] = []
 
     for rel in (
-        'docker-compose.yaml',
-        'docker-compose.override.yaml.example',
+        'docker-compose.yaml.example',
+        'docker-compose.test.yaml',
         '.env.example',
     ):
         path = _REPO_ROOT / rel
