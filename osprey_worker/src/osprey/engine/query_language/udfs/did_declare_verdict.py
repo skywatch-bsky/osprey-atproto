@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from typing import Dict
-
 from clickhouse_connect.driver.binding import format_str
 from osprey.engine import shared_constants
 from osprey.engine.ast_validator.validation_context import ValidationContext
@@ -29,11 +27,3 @@ class DidDeclareVerdict(QueryUdfBase[Arguments, bool]):
 
     def to_clickhouse_query(self) -> str:
         return f'has({shared_constants.VERDICT_DIMENSION_NAME}, {format_str(self.verdict)})'
-
-    def to_druid_query(self) -> Dict[str, object]:
-        return {
-            'type': 'arrayContainsElement',
-            'column': shared_constants.VERDICT_DIMENSION_NAME,
-            'elementMatchType': 'STRING',
-            'elementMatchValue': self.verdict,
-        }

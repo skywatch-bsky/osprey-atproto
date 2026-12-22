@@ -1,6 +1,5 @@
 # pattern: Functional Core
 import re
-from typing import Dict
 
 from clickhouse_connect.driver.binding import format_str
 from osprey.engine.ast import grammar
@@ -44,6 +43,3 @@ class RegexMatch(QueryUdfBase[Arguments, bool]):
     def to_clickhouse_query(self) -> str:
         column = '`' + self.item.replace('\\', '\\\\').replace('`', '\\`') + '`'
         return f'match({column}, {format_str(self.regex)})'
-
-    def to_druid_query(self) -> Dict[str, object]:
-        return {'type': 'regex', 'dimension': self.item, 'pattern': self.regex}

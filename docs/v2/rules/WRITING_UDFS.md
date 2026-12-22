@@ -200,9 +200,9 @@ For I/O UDFs in this repository, prefer `AsyncUDFBase`. `skywatch_plugins/src/ud
 
 ## Query UDFs
 
-Query UDFs are a special type of UDF: instead of running inside rules, they are used in queries against stored execution results. A query UDF extends `QueryUdfBase` (also in `osprey.engine.udf.base`) and translates the query into the storage engine's language - `to_clickhouse_query()` and/or `to_druid_query()`.
+Query UDFs are a special type of UDF: instead of running inside rules, they are used in queries against stored execution results. A query UDF extends `QueryUdfBase` (also in `osprey.engine.udf.base`) and translates the query into ClickHouse syntax with `to_clickhouse_query()`. The deployed runtime uses ClickHouse for execution-result queries.
 
-The engine ships query UDFs such as `DidDeclareVerdict`, `DidMutateLabel`, and `RegexMatch` in `osprey_worker/src/osprey/engine/query_language/udfs/`. The plugin ships `Regex` in `skywatch_plugins/src/udfs/query_udfs/regex.py`, which implements both translations and is listed in `register_udfs()` in `register_async_plugins.py` alongside the regular UDFs. Start from those files when you need a new query UDF.
+The engine ships query UDFs such as `DidDeclareVerdict`, `DidMutateLabel`, and `RegexMatch` in `osprey_worker/src/osprey/engine/query_language/udfs/`. The plugin ships `Regex` in `skywatch_plugins/src/udfs/query_udfs/regex.py`, which implements ClickHouse translation and is listed in `register_udfs()` in `register_async_plugins.py` alongside the regular UDFs. Start from those files when you need a new query UDF.
 
 ## Where to go next
 

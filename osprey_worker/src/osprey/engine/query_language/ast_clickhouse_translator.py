@@ -6,7 +6,11 @@ from osprey.engine.ast import grammar
 from osprey.engine.ast_validator.validation_context import ValidatedSources
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
-from osprey.engine.query_language.ast_druid_translator import get_comparison_dimension, get_comparison_value
+from osprey.engine.query_language.ast_comparison import (
+    ClickhouseTransformException,
+    get_comparison_dimension,
+    get_comparison_value,
+)
 from osprey.engine.udf.base import QueryUdfBase
 
 
@@ -38,13 +42,6 @@ class BaseAstTranslator(ABC):
     @abstractmethod
     def transform_Call(self, node: grammar.Call) -> Any:
         pass
-
-
-class ClickhouseTransformException(Exception):
-    """Some error happened while trying to transform the Osprey AST into a ClickHouse query"""
-
-    def __init__(self, node: grammar.ASTNode, error: str) -> None:
-        super().__init__(f'{error}: {node.__class__.__name__}')
 
 
 class ClickhouseTranslator(BaseAstTranslator):
