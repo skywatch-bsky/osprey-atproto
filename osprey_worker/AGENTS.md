@@ -1,6 +1,6 @@
 # Osprey Engine and Worker Runtime
 
-Last verified: 2026-12-20
+Last verified: 2026-12-22
 
 ## Purpose and layout
 This member contains the rules engine, shared worker infrastructure, and the sole deployed worker runtime.
@@ -16,7 +16,7 @@ This member contains the rules engine, shared worker infrastructure, and the sol
 - Do not add new execution behavior to the legacy non-async worker path. Change `osprey.worker` only when the async runtime directly consumes the shared contract.
 
 ## Maintenance
-The engine and async runtime form one workspace member. This fork has structurally diverged from upstream discord/osprey: gevent was replaced with the asyncio runtime (`osprey-async-cli`), and the coordinator component was removed. Upstream changes therefore arrive as manual porting efforts, not cherry-picks — realistically only engine-core pieces (SML parser, AST, type system, UDF framework) port cleanly; runtime and coordination surfaces must be re-implemented against the fork's asyncio architecture.
+The engine and async runtime form one workspace member. This fork has structurally diverged from upstream discord/osprey: gevent was replaced with the asyncio runtime (`osprey-async-cli`), and the coordinator component was removed. Upstream changes therefore arrive as manual porting efforts, not cherry-picks. Port engine-core pieces (SML parser, AST, type system, UDF framework) only when they preserve the fork's deployed contracts. Keep execution-result queries ClickHouse-only when porting upstream code. Runtime and coordination surfaces must be re-implemented against the fork's asyncio architecture.
 
 ## Verification
 From the repository root, `uv run pytest osprey_worker -q` tests this member, including the production-startup import audit against `example_rules/` by default. The audit resolves relative rules paths against the workspace root; an explicitly configured `OSPREY_RULES_PATH` must contain a nonempty `main.sml` or the audit fails. Database-backed tests require a disposable PostgreSQL instance configured through `POSTGRES_HOSTS`.
