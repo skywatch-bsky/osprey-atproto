@@ -9,9 +9,8 @@ ruleset touched.
 import logging
 
 import pytest
-import yaml
-
 import udfs.classifiers.registry as registry
+import yaml
 from udfs.classifiers.config import HttpClassifierSpec, SequenceClassificationSpec
 
 HTTP_ENTRY = {

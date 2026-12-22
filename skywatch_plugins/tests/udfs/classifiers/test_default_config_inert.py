@@ -31,7 +31,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
-
 from udfs.classifiers.backends import build_backend, primary_kind
 from udfs.classifiers.config import ConfigError, parse_classifiers_yaml
 

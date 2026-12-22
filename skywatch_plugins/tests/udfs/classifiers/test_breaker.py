@@ -12,8 +12,8 @@ import logging
 
 import pytest
 from udfs.classifiers.breaker import (
-    FailureKind,
     CircuitBreaker,
+    FailureKind,
 )
 
 

@@ -27,7 +27,6 @@ import threading
 from typing import Union
 
 import yaml
-
 from udfs.classifiers.config import (
     ClassifierSpec,
     ConfigError,
