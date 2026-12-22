@@ -66,9 +66,7 @@ def test_unparseable_yaml_yields_empty_registry_and_error_log(tmp_path, caplog, 
 
     with caplog.at_level(logging.ERROR, logger='udfs.classifiers.registry'):
         assert registry.get_spec('anything') is None
-    assert any(
-        'failed to load classifiers config' in rec.message for rec in caplog.records
-    )
+    assert any('failed to load classifiers config' in rec.message for rec in caplog.records)
 
 
 def test_empty_yaml_file_yields_empty_registry(tmp_path, monkeypatch):

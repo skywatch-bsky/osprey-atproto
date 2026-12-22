@@ -458,8 +458,7 @@ class SystemOneBackend:
         else:
             state = text
         questions = {
-            kind: {'type': 'noul', 'instructions': instructions}
-            for kind, instructions in self.kinds_map.items()
+            kind: {'type': 'noul', 'instructions': instructions} for kind, instructions in self.kinds_map.items()
         }
         return {'model': self.model, 'state': state, 'questions': questions}
 
@@ -531,15 +530,11 @@ class SystemOneBackend:
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except asyncio.TimeoutError:
             transport_outcome = Outcome.READ_TIMEOUT
         except aiohttp.ClientConnectionError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except aiohttp.ClientError:
             transport_outcome = Outcome.CONNECTION_ERROR
 

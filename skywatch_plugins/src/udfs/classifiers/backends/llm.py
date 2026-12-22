@@ -677,17 +677,13 @@ class _LabelTokens:
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                yes_id = await self._tokenize_one(
-                    tokenize_url, model, session, headers, budget, connect_timeout, 'yes'
-                )
+                yes_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'yes')
                 if not begin_io():
                     raise _PermitRevoked
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                no_id = await self._tokenize_one(
-                    tokenize_url, model, session, headers, budget, connect_timeout, 'no'
-                )
+                no_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'no')
                 # The pair must be valid ATOMICALLY: equal ids would collapse
                 # the two token_id keys and (with the decoded-text fallback)
                 # could fabricate a score from a broken tokenizer. Handled
@@ -752,8 +748,7 @@ class _LabelTokens:
         if tokens_changed:
             _safe_log(
                 logging.WARNING,
-                '%s: canonical label token ids changed on re-resolution '
-                '(tokenizer redeployed under the same model?)',
+                '%s: canonical label token ids changed on re-resolution (tokenizer redeployed under the same model?)',
                 self._log_name,
             )
         _safe_log(
@@ -804,9 +799,7 @@ class _LabelTokens:
                 tokenize_url,
                 json={'model': model, 'prompt': text, 'add_special_tokens': False},
                 headers=headers,
-                timeout=aiohttp.ClientTimeout(
-                    total=wire_total, connect=min(connect_timeout, wire_total) or None
-                ),
+                timeout=aiohttp.ClientTimeout(total=wire_total, connect=min(connect_timeout, wire_total) or None),
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
@@ -1228,9 +1221,7 @@ class LlmBackend:
         self._breaker = breaker if breaker is not None else CircuitBreaker(log_name=self._log_name)
         self._memo = memo if memo is not None else ScoreMemo(clock=self._clock)
         self._single_flight = (
-            single_flight
-            if single_flight is not None
-            else SingleFlight(memo=self._memo, log_name=self._log_name)
+            single_flight if single_flight is not None else SingleFlight(memo=self._memo, log_name=self._log_name)
         )
         self._label_tokens = label_tokens if label_tokens is not None else _LABEL_TOKENS
         self._session_getter = session_getter if session_getter is not None else _get_session
@@ -1287,7 +1278,7 @@ class LlmBackend:
             _safe_log(
                 logging.WARNING,
                 '%s: endpoint does not support exact scoring (requires /tokenize and '
-                "logprob_token_ids); failing open — configure scoring: topk for "
+                'logprob_token_ids); failing open — configure scoring: topk for '
                 'OpenAI-compatible servers without the vLLM extensions',
                 self._log_name,
             )
@@ -1359,9 +1350,7 @@ class LlmBackend:
                     deadline = deadline_start + self._request_budget
             except Exception:
                 deadline = None
-            score = await self._single_flight.run(
-                key, lambda: self._fetch_and_score(text, query, cell, deadline)
-            )
+            score = await self._single_flight.run(key, lambda: self._fetch_and_score(text, query, cell, deadline))
             if score is not None:
                 return LlmScoreResult(OUTCOME_SCORE, score, cell.get('duration'))
             return LlmScoreResult(cell.get('outcome') or OUTCOME_SCORE_UNAVAILABLE)

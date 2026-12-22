@@ -105,9 +105,10 @@ OUTCOME_CONSTRUCTION_FAILED = 'construction_failed'
 # Guard skips (unconfigured/invalid kind/empty text/when_all), breaker
 # fast-fails, score_unavailable, and load failures are evaluations-only —
 # no inference was attempted (or, for load failures, nothing inferable ran).
-_INFERENCE_ATTEMPT_OUTCOMES = (
-    frozenset(outcome.value for outcome in Outcome) - {'success'}
-) | {'inference_error', 'inference_timeout'}
+_INFERENCE_ATTEMPT_OUTCOMES = (frozenset(outcome.value for outcome in Outcome) - {'success'}) | {
+    'inference_error',
+    'inference_timeout',
+}
 
 # Local-family load failures drive the model_loaded gauge to 0.
 _LOAD_FAILURE_OUTCOMES = frozenset({'model_load_failed', 'dependency_missing'})
@@ -242,7 +243,9 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             except Exception:
                 _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
 
-    def _publish_score(self, classifier_id: str, is_local: bool, kind: str, score: float, duration: Optional[float]) -> None:
+    def _publish_score(
+        self, classifier_id: str, is_local: bool, kind: str, score: float, duration: Optional[float]
+    ) -> None:
         """Success observability: one evaluation increment, one histogram
         observation under the concrete kind label, one duration observation,
         and the local model_loaded gauge."""
@@ -255,9 +258,9 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             numeric_duration = _coerce_finite_score(duration)
             if numeric_duration is not None and numeric_duration >= 0:
                 try:
-                    prom_metrics.classifier_inference_duration_seconds.labels(
-                        classifier=classifier_id
-                    ).observe(numeric_duration)
+                    prom_metrics.classifier_inference_duration_seconds.labels(classifier=classifier_id).observe(
+                        numeric_duration
+                    )
                 except Exception:
                     _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
         if is_local:

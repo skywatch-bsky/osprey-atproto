@@ -162,11 +162,7 @@ class LlmClassifierSpec:
 
 
 ClassifierSpec = (
-    SequenceClassificationSpec
-    | PooledStudentSpec
-    | HttpClassifierSpec
-    | SystemOneClassifierSpec
-    | LlmClassifierSpec
+    SequenceClassificationSpec | PooledStudentSpec | HttpClassifierSpec | SystemOneClassifierSpec | LlmClassifierSpec
 )
 
 
@@ -213,7 +209,7 @@ def _parse_entry(classifier_id: str, entry: object) -> 'ClassifierSpec | ConfigE
 
     backend = entry.get('backend')
     if not isinstance(backend, str) or backend not in BACKENDS:
-        return _error(classifier_id, f"unknown backend {backend!r}; expected one of {sorted(BACKENDS)}")
+        return _error(classifier_id, f'unknown backend {backend!r}; expected one of {sorted(BACKENDS)}')
 
     if backend == 'local':
         return _parse_local(classifier_id, entry)
@@ -231,7 +227,7 @@ def _non_empty_str(value: object) -> bool:
 def _parse_local(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
     family = entry.get('family')
     if not isinstance(family, str) or family not in LOCAL_FAMILIES:
-        return _error(classifier_id, f"unknown family {family!r}; expected one of {sorted(LOCAL_FAMILIES)}")
+        return _error(classifier_id, f'unknown family {family!r}; expected one of {sorted(LOCAL_FAMILIES)}')
 
     sha256 = entry.get('sha256')
     if not _non_empty_str(sha256):
@@ -318,7 +314,8 @@ def _parse_declared_kinds(
         if not _non_empty_str(value):
             return _error(
                 classifier_id,
-                f'kinds.{kind} must carry a non-empty string {field_key!r}' if field_key
+                f'kinds.{kind} must carry a non-empty string {field_key!r}'
+                if field_key
                 else f'kinds.{kind} must be a non-empty response field name',
             )
         parsed[kind] = value
@@ -338,7 +335,7 @@ def _resolve_primary(
     if not isinstance(primary, str) or primary not in kinds:
         return _error(
             classifier_id,
-            f"primary {primary!r} must be one of the declared kinds {sorted(kinds)}",
+            f'primary {primary!r} must be one of the declared kinds {sorted(kinds)}',
         )
     return primary
 

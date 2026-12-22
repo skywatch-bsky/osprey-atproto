@@ -492,15 +492,11 @@ class HttpBackend:
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except asyncio.TimeoutError:
             transport_outcome = Outcome.READ_TIMEOUT
         except aiohttp.ClientConnectionError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except aiohttp.ClientError:
             transport_outcome = Outcome.CONNECTION_ERROR
 

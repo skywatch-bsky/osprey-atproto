@@ -479,10 +479,7 @@ async def test_concurrent_same_text_only_the_flight_owner_carries_duration(monke
 
     owner = asyncio.create_task(backend.evaluate('hello', 'asking'))
     await _wait_until(lambda: len(session.calls) == 1)  # owner's request in flight
-    siblings = [
-        asyncio.create_task(backend.evaluate('hello', kind))
-        for kind in ('giving', 'asking')
-    ]
+    siblings = [asyncio.create_task(backend.evaluate('hello', kind)) for kind in ('giving', 'asking')]
     await asyncio.sleep(0.05)  # let the siblings join the flight
     session.gate.set()
 

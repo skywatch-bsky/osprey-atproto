@@ -105,8 +105,11 @@ def test_sequence_classification_parses_fully():
 
 
 def test_sequence_classification_tuning_fields_default_to_none():
-    entry = {k: v for k, v in VALID_SEQUENCE_CLASSIFICATION.items()
-             if k not in ('torch_threads', 'score_timeout', 'max_in_flight')}
+    entry = {
+        k: v
+        for k, v in VALID_SEQUENCE_CLASSIFICATION.items()
+        if k not in ('torch_threads', 'score_timeout', 'max_in_flight')
+    }
     spec = _parse_one(entry)
     assert spec.torch_threads is None
     assert spec.score_timeout is None
