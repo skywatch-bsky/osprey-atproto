@@ -62,7 +62,7 @@ services:
       clickhouse:
         condition: service_healthy
     deploy:
-      replicas: 1
+      replicas: 12
     ports:
       - "127.0.0.1::8089"
     command: ["osprey-worker"]
