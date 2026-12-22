@@ -361,6 +361,7 @@ if not isinstance(worker_env, dict):
     failures.append('osprey-worker: expected a mapping-form environment after config render')
 else:
     worker_env['OSPREY_CLICKHOUSE_BATCH_SIZE'] = '1'
+    worker_env['OSPREY_KAFKA_OFFSET_RESET'] = 'earliest'
 
 if failures:
     print('\n'.join(failures), file=sys.stderr)
@@ -523,8 +524,10 @@ while (( SECONDS < deadline )); do
     [[ "${fixture_rows:-0}" -ge "$FIXTURE_COUNT" ]] && break
     sleep 3
 done
-[[ "${fixture_rows:-0}" -ge "$FIXTURE_COUNT" ]] \
-    || fail "only ${fixture_rows:-0}/$FIXTURE_COUNT fixture rows reached ClickHouse within 180s"
+if [[ "${fixture_rows:-0}" -lt "$FIXTURE_COUNT" ]]; then
+    run_compose logs --no-color --tail=100 osprey-worker >&2 || true
+    fail "only ${fixture_rows:-0}/$FIXTURE_COUNT fixture rows reached ClickHouse within 180s"
+fi
 info "all $FIXTURE_COUNT fixture events processed into ClickHouse"
 
 # --- assertions -----------------------------------------------------------------
