@@ -159,16 +159,15 @@ _MIN_ALPHA_CHARS = 3
 
 _LOCAL_MODEL_RETRY_SECONDS = 60.0
 
-# Bounded admission. Detection is sub-millisecond-typical (measured warm
-# p50 ~0.9-1.7 ms) against hate_score's ~60 ms torch forward pass, so a wider
-# bound than hate's 2 is right: 8 admitted calls (one running + seven queued)
-# before overload fails open.
+# Bounded admission. Detection is sub-millisecond-typical, far cheaper than
+# a torch forward pass, so a wider bound than the classifiers' default 2 is
+# right: 8 admitted calls (one running + seven queued) before overload fails
+# open.
 _MAX_IN_FLIGHT = 8
 
 # Internal deadline for one admitted execution (queue wait + load-or-cache +
 # detection). The class-level ``timeout`` below stays purely a backstop
-# above this; the measured one-time lazy build is 0.10 s and steady state is
-# sub-millisecond, so 5 s already covers pathological cold-start disks.
+# above this; 5 s covers even a cold first build on slow disks.
 _DEFAULT_LANG_TIMEOUT = 5.0
 _CLASS_TIMEOUT = 60.0
 
@@ -368,12 +367,11 @@ def _build_detector() -> Any:
     """Build the lingua detector. All lingua imports live inside this body —
     the module itself must import without lingua.
 
-    LAZY model loading (no ``with_preloaded_language_models()``) is a
-    measured decision, not an oversight: eager preloading buys nothing (the
-    one-time build is ~0.1 s either way) and on a page-cache-cold install
-    preloading 75 models in one GIL-held span can briefly exceed the loop
-    budget, while lazy first-encounter loads stay small and interleaved
-    (recorded in ``models/README.md``).
+    LAZY model loading (no ``with_preloaded_language_models()``) is
+    deliberate, not an oversight: eager preloading buys nothing and on a
+    page-cache-cold install preloading 75 models in one GIL-held span can
+    briefly exceed the loop budget, while lazy first-encounter loads stay
+    small and interleaved.
 
     Raises ``ImportError`` when lingua is unavailable; everything else
     propagates for the loader to classify.
@@ -548,9 +546,8 @@ def _reset_admission() -> None:
 # Dedicated single-worker executor: the bridge for lingua's GIL-held native
 # compute. One worker = single-flight detection (the detector is a
 # process-wide singleton) and no CPU oversubscription; the event loop stays
-# responsive to the extent the recorded heartbeat measurement shows (see
-# module docs — lazy load is part of the measured design, never
-# eager-preload on this bridge).
+# responsive under the heartbeat gates (see module docs — lazy load is part
+# of the design, never eager-preload on this bridge).
 _LANG_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='lang-detect')
 
 

@@ -35,8 +35,7 @@ post can evaluate a UDF thousands of times per minute.
   `http`/`systemone`/`llm` backends are native async over the shared aiohttp
   session with a per-classifier circuit breaker. `lang_detect` uses a
   measured single-worker thread bridge (`_LANG_EXECUTOR`) with LAZY model
-  loading — never eager-preload on the bridge, per the recorded heartbeat
-  numbers in `models/README.md` — a wider admission bound (max eight
+  loading — never eager-preload on the bridge — a wider admission bound (max eight
   in-flight; detection is sub-ms-typical), a deterministic-result LRU memo
   of raw `(code, confidence)` (no TTL — pure function), and a
   no-linguistic-content guard that rejects URL/mention/emoji-only text
@@ -173,13 +172,12 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
   lingua — models ship inside the wheel (provenance is the `uv.lock` pin;
   no `models/` staging, no `OSPREY_*_MODEL_DIR`), so the UDF is enabled by
   default with the `OSPREY_LANG_DETECT_ENABLED` kill switch. Measured
-  single-worker thread bridge with LAZY model loading (the recorded
-  heartbeat numbers are in `models/README.md`), wider bounded admission
+  single-worker thread bridge with LAZY model loading, wider bounded admission
   (max eight in-flight, worker-owned slots), a no-linguistic-content guard
   (URL/mention/emoji-only text → deterministic `None`, no model call), and
   a bounded LRU memo of raw `(code, confidence)` so differently-configured
   instances re-apply their own threshold without re-running detection.
-  Rules-integration guide with engine-validated SML snippets:
+  Rules-integration guide:
   `skywatch_plugins/docs/language-detection.md`.
 
 ## Gotchas

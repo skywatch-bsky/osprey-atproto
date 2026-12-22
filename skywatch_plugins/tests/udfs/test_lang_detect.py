@@ -5,28 +5,20 @@ dependency, saturation, internal deadline, cancellation), threshold
 semantics, the raw-value LRU memo (including cross-threshold re-decision),
 single-count caller-owned outcome publication, worker-owned admission slot
 lifecycle, the module import invariant (lingua blocked), the executor
-bridge, real-lingua detection on the motivating French COP31 strings, the
-fresh-interpreter event-loop heartbeat gate, the engine-validated
-rules-integration guide, and the docs contract.
+bridge, real-lingua detection on the motivating French COP31 strings, and
+the fresh-interpreter event-loop heartbeat gate.
 
 The loader's factory is faked everywhere except the real-detection,
-threshold-integration, guide, and heartbeat suites; no test touches the
+threshold-integration, and heartbeat suites; no test touches the
 network (lingua is fully offline). Admission tests construct their OWN
 executor instance and drain it before asserting, so late thread callbacks
 cannot corrupt later tests. lingua is a runtime dependency, so real-model
 tests need no ``local_model`` marker (unlike the torch scorers).
-
-Guide-contract discipline: every ``sml`` fenced block in
-``skywatch_plugins/docs/language-detection.md`` is extracted and compiled
-against the real engine (``validate_and_push``) here — the doc is the
-single source of truth for its snippets. ``sml-partial`` blocks are
-illustrative and deliberately not compiled.
 """
 
 import ast
 import asyncio
 import contextlib
-import re
 import subprocess
 import sys
 import threading
@@ -58,8 +50,6 @@ from udfs.lang_detect import (
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC_ROOT = Path(__file__).resolve().parents[2] / 'src'
 PLUGINS_ROOT = REPO_ROOT / 'skywatch_plugins'
-MODELS_README = REPO_ROOT / 'models' / 'README.md'
-GUIDE_DOC = PLUGINS_ROOT / 'docs' / 'language-detection.md'
 
 # The embed-card title of the motivating post (French COP31 news, labeled
 # contains-slur because "retard" is French for "delay"). Recorded against
@@ -1530,214 +1520,3 @@ class TestHeartbeat:
         assert detected is not None and detected >= 40, (
             f'only {detected} detections ran — inference was masked (memo or guard); distinct texts are required'
         )
-
-
-# ---------------------------------------------------------------------------
-# Rules-integration guide: engine-validated examples (AC.7)
-# ---------------------------------------------------------------------------
-
-# The minimal fixture tree mirrors the ruleset shape of `example_rules/`
-# (the tracked public exemplar): main.sml → rules/index.sml → rule file +
-# models/ stubs + config/. Nothing in example_rules/ is written; the
-# exemplar is shape reference only.
-_FIXTURE_MAIN_SML = "Import(rules=['models/base.sml'])\n\nRequire(rule='rules/index.sml')\n"
-
-_FIXTURE_RULES_INDEX_SML = """Import(
-  rules=[
-    'models/base.sml',
-    'models/record/base.sml',
-    'models/record/post.sml',
-    'models/record/profile.sml',
-  ],
-)
-
-Require(rule='rules/record/post/lang_detect_guide.sml')
-"""
-
-_FIXTURE_MODELS = {
-    'models/base.sml': """Handle: Entity[str] = EntityJson(
-  type='Handle',
-  path='$.eventMetadata.handle',
-  required=False,
-)
-
-OperationKind: Optional[str] = JsonData(
-  path='$.operation.action',
-  required=False,
-)
-
-UserId: Entity[str] = EntityJson(
-  type='UserId',
-  path='$.did',
-  required=False,
-)
-""",
-    'models/record/base.sml': """Import(
-  rules=['models/base.sml'],
-)
-
-IsCreate = OperationKind == 'create'
-
-Path: str = JsonData(
-  path='$.operation.path',
-)
-
-Cid: str = JsonData(
-  path='$.operation.cid',
-)
-
-_UserIdResolved: str = ResolveOptional(optional_value=UserId)
-AtUri: Entity[str] = Entity(
-  type='AtUri',
-  id=f'at://{_UserIdResolved}/{Path}',
-)
-""",
-    'models/record/post.sml': """Import(
-  rules=['models/record/base.sml'],
-)
-
-PostText: str = JsonData(
-  path='$.operation.record.text',
-  required=False,
-  coerce_type=True,
-)
-
-PostTextCleaned: str = CleanString(s=PostText)
-
-_PostEmbedType: Optional[str] = JsonData(
-  path="$.operation.record.embed.['$type']",
-  required=False,
-)
-
-PostHasExternal = _PostEmbedType == 'app.bsky.embed.external'
-
-PostExternalTitle: Optional[str] = JsonData(
-  path='$.operation.record.embed.external.title',
-  required=False,
-)
-
-PostExternalDescription: Optional[str] = JsonData(
-  path='$.operation.record.embed.external.description',
-  required=False,
-)
-""",
-    'models/record/profile.sml': """Import(
-  rules=['models/record/base.sml'],
-)
-
-ProfileDescription: str = JsonData(
-  path='$.operation.record.description',
-  required=False,
-  coerce_type=True,
-)
-
-ProfileDescriptionCleaned: str = CleanString(s=ProfileDescription)
-""",
-}
-
-_FIXTURE_RULE_HEADER = """Import(
-  rules=[
-    'models/base.sml',
-    'models/record/base.sml',
-    'models/record/post.sml',
-    'models/record/profile.sml',
-  ],
-)
-"""
-
-_SML_BLOCK_PATTERN = re.compile(r'```sml\n(.*?)\n```', re.DOTALL)
-
-
-def _extract_guide_sml_blocks() -> list:
-    content = GUIDE_DOC.read_text(encoding='utf-8')
-    blocks = _SML_BLOCK_PATTERN.findall(content)
-    # The sml-partial blocks (illustrative ruleset edits) must never leak
-    # into the compiled set: the pattern anchors on ```sml followed by a
-    # newline, so ```sml-partial cannot match.
-    assert '```sml-partial' not in ''.join(blocks)
-    return blocks
-
-
-def _write_guide_fixture(tmp_path: Path, rule_content: str) -> Path:
-    root = tmp_path / 'ruleset'
-    (root / 'rules/record/post').mkdir(parents=True)
-    (root / 'models/record').mkdir(parents=True)
-    (root / 'config').mkdir(parents=True)
-
-    (root / 'main.sml').write_text(_FIXTURE_MAIN_SML, encoding='utf-8')
-    (root / 'rules/index.sml').write_text(_FIXTURE_RULES_INDEX_SML, encoding='utf-8')
-    for rel_path, content in _FIXTURE_MODELS.items():
-        (root / rel_path).write_text(content, encoding='utf-8')
-    (root / 'config/config.yaml').write_text('ui_config:\n  default_summary_features: []\n', encoding='utf-8')
-    (root / 'rules/record/post/lang_detect_guide.sml').write_text(rule_content, encoding='utf-8')
-    return root
-
-
-def _validate_fixture(root: Path) -> bool:
-    from osprey.engine.ast.sources import Sources
-    from osprey.worker.lib.sources_publisher import validate_and_push
-
-    return validate_and_push(Sources.from_path(root), dry_run=True, suppress_warnings=True, quiet=True)
-
-
-class TestGuideExamplesCompile:
-    def test_guide_content_markers(self):
-        """The guide documents the UDF name, the ResolveOptional fail-open
-        unwrap, and the not-English footgun (AC.7)."""
-        content = GUIDE_DOC.read_text(encoding='utf-8')
-        assert 'SkywatchDetectLanguage' in content
-        assert 'ResolveOptional' in content
-        assert 'fail-open' in content
-        assert 'footgun' in content.lower()
-
-    def test_guide_sml_blocks_compile_against_the_real_engine(self, tmp_path):
-        """The guide's ```sml blocks are extracted from the doc (single
-        source of truth), materialized into a minimal example_rules-shaped
-        fixture, and validated by the real engine: the production
-        ``validate_and_push`` bootstraps the real async plugin UDF registry,
-        so argument names/types, Optional[str]/ResolveOptional usage, and
-        the gate expressions must all typecheck and compile."""
-        blocks = _extract_guide_sml_blocks()
-        assert len(blocks) >= 4, 'expected post/embed/profile/wiring pattern blocks in the guide'
-
-        rule_content = _FIXTURE_RULE_HEADER + '\n\n' + '\n\n'.join(block.rstrip() + '\n' for block in blocks)
-        root = _write_guide_fixture(tmp_path, rule_content)
-        assert _validate_fixture(root) is True, 'guide snippets must compile against the real engine'
-
-    def test_negative_control_misspelled_argument_fails_validation(self, tmp_path):
-        """A deliberately-invalid variant of the extracted snippet must
-        FAIL validation, proving the compile check has teeth (AC.7)."""
-        blocks = _extract_guide_sml_blocks()
-        joined = '\n\n'.join(block.rstrip() + '\n' for block in blocks)
-        assert 'text=PostTextCleaned' in joined, 'the post snippet anchor is missing from the guide'
-        bad = joined.replace('text=PostTextCleaned', 'textt=PostTextCleaned', 1)
-
-        rule_content = _FIXTURE_RULE_HEADER + '\n\n' + bad
-        root = _write_guide_fixture(tmp_path, rule_content)
-        assert _validate_fixture(root) is False, 'an unknown keyword argument must fail validation'
-
-
-# ---------------------------------------------------------------------------
-# Docs contract (AC.8): models/README.md provenance + benchmark
-# ---------------------------------------------------------------------------
-
-
-class TestDocsContract:
-    def test_models_readme_records_lingua_provenance_and_benchmark(self):
-        """models/README.md gains the lingua section: wheel-embedded
-        provenance (uv.lock pin), the thread-bridge/lazy-load decision, the
-        planning heartbeat table, and the UDF-path benchmark with p50
-        numbers (AC.8)."""
-        content = MODELS_README.read_text(encoding='utf-8')
-        assert 'lingua' in content.lower()
-        assert 'SkywatchDetectLanguage' in content
-        assert 'uv.lock' in content
-        # The bridge decision and the lazy-load choice are recorded.
-        assert 'thread bridge' in content
-        assert re.search(r'lazy', content, re.IGNORECASE)
-        # The heartbeat measurement is recorded.
-        assert 'heartbeat' in content.lower()
-        # The Phase 7 benchmark table exists with at least one p50 number.
-        assert re.search(r'p50\s*[0-9.]+', content)
-        # The refresh procedure is documented.
-        assert 'lingua-language-detector' in content

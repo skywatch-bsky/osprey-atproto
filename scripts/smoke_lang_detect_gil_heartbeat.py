@@ -23,25 +23,19 @@ script therefore runs one fresh subprocess per scenario:
 
 Invoked with no ``--scenario``, the script is the orchestrator: it spawns both
 children, prints the summary table, and exits non-zero if any max stall exceeds the
-budget (default 50 ms) or any sanity check fails. Reference numbers recorded on the
-dev host (2026-11-25, Python 3.14, Linux x86_64, 32 CPUs, isolated per-scenario
-processes):
-
-  baseline 5.52-5.69 ms | eager build stall 5.80 ms | lazy build stall 6.09 ms
-  genuinely-cold first encounters: per-call p50 2.11 / p90 4.13 / max 12.12 ms,
-  max stall 15.32 ms | warm n=450: p50 0.91 / p90 1.41 / p99 2.03 / max 3.46 ms,
-  max stall 18.63-22.52 ms | sanity: French COP31 string -> FRENCH 0.899,
-  emoji+URL noise -> ENGLISH 0.281.
+budget (default 50 ms) or any sanity check fails (a clear French string must
+detect as FRENCH and the emoji+URL noise input as ENGLISH — the FST models
+are deterministic).
 
 Measurement discipline: the heartbeat is armed before the first dispatch, all
 timestamps are ``time.monotonic()``, each phase takes a trailing post-completion
 sample (0.25 s) so stalls that surface after the awaited work completes are
 counted, and each phase row prints the child's baseline alongside it.
 
-The UDF design this gate protects (see skywatch_plugins/docs/language-detection.md
-and models/README.md): single-worker thread bridge with LAZY model loading. If a
-deployment host fails this budget, the documented escalation is a single-child
-process bridge — future work, not part of the current design.
+The UDF design this gate protects (see skywatch_plugins/docs/language-detection.md):
+single-worker thread bridge with LAZY model loading. If a deployment host fails
+this budget, the escalation is a single-child process bridge — future work, not
+part of the current design.
 """
 
 from __future__ import annotations

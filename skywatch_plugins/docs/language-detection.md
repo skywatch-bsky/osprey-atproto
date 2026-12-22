@@ -16,17 +16,14 @@ card title "La « pire de toutes les COP » touche à sa fin sans accord et
 avec un **retard** historique" contains "retard" (French for "delay") — an
 English slur-list hit on a rule with no language gate at all.
 
-Cost profile (dev-host measurements; `models/README.md` holds the full
-tables and the heartbeat methodology, and is the authoritative record —
-the figures below are the same snapshot): warm detection p50 ~0.9–1.7 ms /
-p99 ~2–3 ms per call, genuinely-cold first-encounter max ~12–16 ms, one-time
-lazy build ~0.1 s; identical texts are served from an in-process LRU memo
-(4096 entries) without re-running the classifier, and a false `when_all`
+Cost profile: identical texts are served from an in-process LRU memo
+(4096 entries) without re-running detection, and a false `when_all`
 gate skips inference entirely. Inputs are truncated to their first 8192
 characters (detection is ngram-frequency-based — a prefix carries the
 signal), bounding guard and inference cost on hostile record sizes.
-Observed event-loop stalls through the single-worker thread bridge stay
-under ~23 ms against a 50 ms budget.
+Detection is sub-millisecond-typical; the event-loop budget is enforced
+live by `scripts/smoke_lang_detect_gil_heartbeat.py` (deployment host)
+and the fresh-interpreter heartbeat test, not by recorded figures.
 
 ## SML usage pattern
 
@@ -40,12 +37,8 @@ The recipes below follow the ruleset model-file conventions shared by
 `example_rules/` (the public exemplar) and operator rulesets: PascalCase,
 no `_` prefix in shared model files (the `_` prefix is
 file-local). Detection is deterministic, so these variables behave like any
-other derived model field. **Every fenced `sml` block on this page is
-extracted and compiled against the real engine by
-`skywatch_plugins/tests/udfs/test_lang_detect.py::TestGuideExamplesCompile`** — they cannot
-drift from what actually validates. Blocks tagged `sml-partial` are
-illustrative edits that reference ruleset-internal variables and are not
-compiled.
+other derived model field. Blocks tagged `sml-partial` are illustrative
+edits that reference ruleset-internal variables.
 
 Post text:
 
@@ -322,8 +315,6 @@ invalidation.
 
 ## Related documents
 
-- `models/README.md` — the full benchmark tables and heartbeat methodology
-  behind the cost profile above.
 - `skywatch_plugins/src/udfs/AGENTS.md` — the UDF contract this guide builds
   on: bridge, memo, and fail-open outcome labels.
 - `docs/rules.md` — rule authoring; the wiring patterns here compose with the
