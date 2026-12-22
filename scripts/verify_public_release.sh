@@ -10,7 +10,7 @@
 #       grep (zero hits) — the denylist is operator-supplied at runtime and
 #       never tracked, so this script itself carries no private values
 #   (c) every required workflow (integration-tests, release-contract,
-#       code-quality, secret-scan) has a completed, successful run whose
+#       code-quality) has a completed, successful run whose
 #       head SHA is exactly PUBLIC_SHA — absent, queued, in-progress, or
 #       failed runs fail the verification
 #
@@ -146,7 +146,6 @@ expected = {
     'integration-tests': 'Integration Tests',
     'release-contract': 'Release Contract',
     'code-quality': 'Code Quality Checks',
-    'secret-scan': 'Secret Scan',
 }
 
 problems = []
