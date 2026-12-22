@@ -58,6 +58,7 @@ services:
       - ./example_rules:/osprey/example_rules
       - ./entrypoint.sh:/osprey/entrypoint.sh
       - ./property_profiles.py:/osprey/property_profiles.py:ro
+      - ./models/README.md:/osprey/models/README.md:ro
       - ./labelers.yaml:/osprey/labelers.yaml:ro
       - ./.env.example:/osprey/.env.example:ro
       - ./docker-compose.yaml.example:/osprey/docker-compose.yaml.example:ro
