@@ -1,7 +1,7 @@
 import inspect
 import textwrap
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, Generic, Optional, Sequence, Tuple, Type, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Optional, Sequence, Tuple, Type, TypeVar, cast
 
 import typing_inspect
 from osprey.engine.executor.execution_context import ExecutionContext
@@ -250,14 +250,7 @@ class BatchableUDFBase(Generic[Arguments, RValue, BatchableArguments], UDFBase[A
 class QueryUdfBase(Generic[Arguments, RValue], UDFBase[Arguments, RValue]):
     """A base class for all UDFs intended to be used in queries."""
 
-    # This is never actually executed in our rules engine, it's converted to a Druid query. Re-define it here so that
-    # subclasses don't have to define it to be non-abstract. We take it on honor system that this returns the right
-    # type.
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> RValue:
-        raise NotImplementedError
-
-    @abstractmethod
-    def to_druid_query(self) -> Dict[str, object]:
         raise NotImplementedError
 
     @abstractmethod

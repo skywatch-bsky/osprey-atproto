@@ -1,7 +1,7 @@
 """Guards that the deleted bulk label sink surface stays deleted.
 
-The druid deployment path was retired; the sink module, its analytics event,
-and its constants/models helper package must not come back.
+The legacy deployment path was retired. The bulk label sink, its
+analytics event, and its constants/models helper package must not return.
 """
 
 import importlib.util

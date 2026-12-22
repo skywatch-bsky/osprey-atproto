@@ -1,6 +1,4 @@
 # pattern: Functional Core
-from typing import Dict
-
 from clickhouse_connect.driver.binding import format_str
 from osprey.engine import shared_constants
 from osprey.engine.ast_validator.validation_context import ValidationContext
@@ -41,17 +39,6 @@ class DidAddLabel(DidMutateLabel):
         )
         return f'has({shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_NAME}, {format_str(mutation)})'
 
-    def to_druid_query(self) -> Dict[str, object]:
-        return {
-            'type': 'like',
-            'dimension': shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_NAME,
-            'pattern': '%'
-            + shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_VALUE(
-                self.entity_type, self.label_name, LabelStatus.ADDED
-            )
-            + '%',
-        }
-
 
 @register
 class DidRemoveLabel(DidMutateLabel):
@@ -71,14 +58,3 @@ class DidRemoveLabel(DidMutateLabel):
             self.entity_type, self.label_name, LabelStatus.REMOVED
         )
         return f'has({shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_NAME}, {format_str(mutation)})'
-
-    def to_druid_query(self) -> Dict[str, object]:
-        return {
-            'type': 'like',
-            'dimension': shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_NAME,
-            'pattern': '%'
-            + shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_VALUE(
-                self.entity_type, self.label_name, LabelStatus.REMOVED
-            )
-            + '%',
-        }

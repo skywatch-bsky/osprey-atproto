@@ -363,8 +363,8 @@ def execute(execute_with_result: ExecuteWithResultFunction) -> ExecuteFunction:
             # Raise the first error, that should help track it down more easily.
             raise result.error_infos[0].error
         extracted_features = result.extracted_features
-        # TODO: This needs to be less messy, but for now, we lodge this extra data into the extracted features,
-        # as it's needed for druid indexing, but not for tests, so we'll yank these here.
+        # Runtime metadata and effect outputs share this map with extracted features.
+        # Engine tests compare rule-extracted features, so remove these runtime-only fields.
         del extracted_features['__timestamp']
         del extracted_features['__action_id']
         del extracted_features['__error_count']
