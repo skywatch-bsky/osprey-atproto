@@ -30,7 +30,7 @@ common = [
     { name = "deepmerge", specifier = "==0.3.0" },
     { name = "dnspython", specifier = "==2.0.0" },
     { name = "envier", specifier = "==0.6.1" },
-    { name = "faker", specifier = "==4.18.0" },
+    { name = "faker", specifier = "==40.83.0" },
     { name = "google-api-core", specifier = "==2.24.2" },
     { name = "google-auth", specifier = "==2.40.3" },
     { name = "google-cloud-bigquery", specifier = "==3.31.0" },
@@ -629,15 +629,14 @@ wheels = [
 
 [[package]]
 name = "faker"
-version = "4.18.0"
+version = "40.83.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "python-dateutil" },
-    { name = "text-unidecode" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cb/c2/3109f214108c59e8e247d9e6098f9155f888604b6136c464d35e26dbbd9c/Faker-4.18.0.tar.gz", hash = "sha256:6279746aed175a693108238e6d1ab8d7e26d0ec7ff8474f61025b9fdaae15d65", size = 1035436, upload-time = "2020-11-30T15:38:47.153Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ec/2d/f340b04ecfbaa0e3e74669eb5b1e5a3a99f2827aabda3fd22115bcb4b998/faker-40.83.0.tar.gz", hash = "sha256:f3eccb1df45a24323b374a7a4c9a3bf2ed3cac6d22b82651a6e0f312cf662c73", size = 2052136, upload-time = "2026-12-17T18:08:06.333Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/f6/41260bf1ce823fac4d446058a647f6b2edf1d3f4668d06c0ea040af73ed2/Faker-4.18.0-py3-none-any.whl", hash = "sha256:2ba20a4438429cb08d729175d7bb0435ef3c2c4cedc7b1ceb703ee6da8dad906", size = 1079637, upload-time = "2020-11-30T15:38:44.275Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/5f/9400d7011cb65f18de9fd74fe47596bf03a2b2a91e5df25f64d649b6960a/faker-40.83.0-py3-none-any.whl", hash = "sha256:0e801b48607cb527c5b8758fb69f07fd5e627ac022e86882fbfb97e7db4273dc", size = 2081735, upload-time = "2026-12-17T18:08:04.742Z" },
 ]
 
 [[package]]
