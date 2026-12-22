@@ -9,15 +9,13 @@ from osprey.worker.lib.osprey_shared.logging import get_logger
 
 logger = get_logger(__name__)
 
-_FALLBACK_LABELER_DID = 'did:plc:e4elbtctnfqocyfcml6h2lf7'
 _DID_PATTERN = re.compile(r'^did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]+)*$')
 
 
 def resolve_labeler_dids(config: Config) -> list[str]:
-    """Return a nonempty trusted read set from LABEL_VALUE_SOURCE_DIDS.
+    """Trust LABEL_VALUE_SOURCE_DIDS, falling back only to OSPREY_BLUESKY_LABELER_DID.
 
-    Unset or invalid configuration falls back to the emission DID, then to
-    the built-in fallback DID.
+    If neither setting is valid, trust no label sources.
     """
     missing: list[str] = []
     raw: str | list[str] | None = None
@@ -47,4 +45,6 @@ def resolve_labeler_dids(config: Config) -> list[str]:
             return [emission_did]
     except Exception as error:
         logger.error(f'Failed to read OSPREY_BLUESKY_LABELER_DID: {error}')
-    return [_FALLBACK_LABELER_DID]
+
+    logger.warning('No trusted label read source configured: set LABEL_VALUE_SOURCE_DIDS or OSPREY_BLUESKY_LABELER_DID')
+    return []

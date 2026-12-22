@@ -318,6 +318,4 @@ docker-compose.override.yaml
 models/*
 !models/README.md
 
-# docs output
-book/
 .playwright-mcp/

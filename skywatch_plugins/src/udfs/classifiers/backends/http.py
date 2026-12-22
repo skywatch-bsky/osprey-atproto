@@ -273,6 +273,8 @@ def _validate_score_field(raw: object) -> Optional[float]:
     """Validate one response field: numeric (bool excluded), finite, and
     within [0.0, 1.0] — a sigmoid/probability output. Anything else is an
     unusable response. The finiteness check is overflow-safe."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
     if not _is_finite_number(raw):
         return None
     value = float(raw)  # safe: raw is a finite int/float
@@ -492,15 +494,11 @@ class HttpBackend:
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except asyncio.TimeoutError:
             transport_outcome = Outcome.READ_TIMEOUT
         except aiohttp.ClientConnectionError as exc:
-            transport_outcome = (
-                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
-            )
+            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
         except aiohttp.ClientError:
             transport_outcome = Outcome.CONNECTION_ERROR
 
@@ -508,6 +506,11 @@ class HttpBackend:
             # No response object exists: aiohttp already tore down the failed
             # request's transport, so there is no connector slot to hand back.
             return self._fail(transport_outcome, permit, cell)
+        if response is None:
+            # Defensive: the POST completed without producing a response
+            # object — classify as an unexplained transport fault and fail
+            # closed rather than dereference an absent response.
+            return self._fail(Outcome.CONNECTION_ERROR, permit, cell)
 
         try:
             status = response.status

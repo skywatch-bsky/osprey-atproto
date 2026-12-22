@@ -423,10 +423,14 @@ async def test_concurrent_different_keys_succeed_independently_with_own_duration
     flight, so each reports its own score AND its own request duration."""
 
     async def resp_one(url, kwargs):
-        return _FakeResponse(200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.1}, 'spam': {'type': 'noul', 'noul': 0.2}}})
+        return _FakeResponse(
+            200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.1}, 'spam': {'type': 'noul', 'noul': 0.2}}}
+        )
 
     async def resp_two(url, kwargs):
-        return _FakeResponse(200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.8}, 'spam': {'type': 'noul', 'noul': 0.9}}})
+        return _FakeResponse(
+            200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.8}, 'spam': {'type': 'noul', 'noul': 0.9}}}
+        )
 
     session = _RoutedSession({'one': resp_one, 'two': resp_two}, delay=0.02)
     _patch_session(monkeypatch, session)

@@ -378,6 +378,8 @@ def _compute_score_topk(top_logprobs: list[dict]) -> Optional[float]:
         if not isinstance(tok, dict):
             continue
         lp = tok.get('logprob')
+        if isinstance(lp, bool) or not isinstance(lp, (int, float)):
+            continue
         # Overflow-safe: math.isfinite raises OverflowError on huge JSON ints.
         if not _is_finite_number(lp):
             continue
@@ -663,7 +665,7 @@ class _LabelTokens:
                     # (availability posture); the next reliable read re-anchors.
                     return cached[0], cached[1]
             plan = self._plan(cached)
-            if plan == 'serve':
+            if plan == 'serve' and cached is not None:
                 return cached[0], cached[1]
             if plan == 'expired_wait':
                 # Hard-expired and the last attempt failed less than one TTL
@@ -677,17 +679,13 @@ class _LabelTokens:
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                yes_id = await self._tokenize_one(
-                    tokenize_url, model, session, headers, budget, connect_timeout, 'yes'
-                )
+                yes_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'yes')
                 if not begin_io():
                     raise _PermitRevoked
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                no_id = await self._tokenize_one(
-                    tokenize_url, model, session, headers, budget, connect_timeout, 'no'
-                )
+                no_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'no')
                 # The pair must be valid ATOMICALLY: equal ids would collapse
                 # the two token_id keys and (with the decoded-text fallback)
                 # could fabricate a score from a broken tokenizer. Handled
@@ -752,8 +750,7 @@ class _LabelTokens:
         if tokens_changed:
             _safe_log(
                 logging.WARNING,
-                '%s: canonical label token ids changed on re-resolution '
-                '(tokenizer redeployed under the same model?)',
+                '%s: canonical label token ids changed on re-resolution (tokenizer redeployed under the same model?)',
                 self._log_name,
             )
         _safe_log(
@@ -804,9 +801,7 @@ class _LabelTokens:
                 tokenize_url,
                 json={'model': model, 'prompt': text, 'add_special_tokens': False},
                 headers=headers,
-                timeout=aiohttp.ClientTimeout(
-                    total=wire_total, connect=min(connect_timeout, wire_total) or None
-                ),
+                timeout=aiohttp.ClientTimeout(total=wire_total, connect=min(connect_timeout, wire_total) or None),
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
@@ -1228,9 +1223,7 @@ class LlmBackend:
         self._breaker = breaker if breaker is not None else CircuitBreaker(log_name=self._log_name)
         self._memo = memo if memo is not None else ScoreMemo(clock=self._clock)
         self._single_flight = (
-            single_flight
-            if single_flight is not None
-            else SingleFlight(memo=self._memo, log_name=self._log_name)
+            single_flight if single_flight is not None else SingleFlight(memo=self._memo, log_name=self._log_name)
         )
         self._label_tokens = label_tokens if label_tokens is not None else _LABEL_TOKENS
         self._session_getter = session_getter if session_getter is not None else _get_session
@@ -1287,7 +1280,7 @@ class LlmBackend:
             _safe_log(
                 logging.WARNING,
                 '%s: endpoint does not support exact scoring (requires /tokenize and '
-                "logprob_token_ids); failing open — configure scoring: topk for "
+                'logprob_token_ids); failing open — configure scoring: topk for '
                 'OpenAI-compatible servers without the vLLM extensions',
                 self._log_name,
             )
@@ -1355,13 +1348,11 @@ class LlmBackend:
             deadline: Optional[float] = None
             try:
                 deadline_start = float(self._clock())
-                if _is_finite_number(deadline_start):
+                if _is_finite_number(deadline_start) and self._request_budget is not None:
                     deadline = deadline_start + self._request_budget
             except Exception:
                 deadline = None
-            score = await self._single_flight.run(
-                key, lambda: self._fetch_and_score(text, query, cell, deadline)
-            )
+            score = await self._single_flight.run(key, lambda: self._fetch_and_score(text, query, cell, deadline))
             if score is not None:
                 return LlmScoreResult(OUTCOME_SCORE, score, cell.get('duration'))
             return LlmScoreResult(cell.get('outcome') or OUTCOME_SCORE_UNAVAILABLE)
@@ -1454,9 +1445,18 @@ class LlmBackend:
         # total is capped by the remaining aggregate budget.
         yes_id = no_id = None
         if self.scoring == _SCORING_EXACT:
+            tokenize_url = self._tokenize_url
+            if tokenize_url is None:
+                # Unreachable: evaluate() skips unconfigured endpoints (empty
+                # chat URL) before the owner path, and a non-empty chat URL
+                # always derives a tokenize URL. Exact mode still refuses to
+                # pass a missing URL into tokenize I/O.
+                self._unsupported(permit, cell)
+                resolved['value'] = True
+                return None
             try:
                 yes_id, no_id = await self._label_tokens.resolve(
-                    self._tokenize_url,
+                    tokenize_url,
                     self.model,
                     session,
                     headers,
@@ -1494,13 +1494,25 @@ class LlmBackend:
                 resolved['value'] = True
                 return None
 
+            if yes_id is None or no_id is None:
+                # Unreachable: resolve() returns (int, int) or raises, and
+                # every failure path above returns. Kept explicit so exact
+                # mode cannot forward unset token ids into the payload or
+                # the parser.
+                self._unsupported(permit, cell)
+                resolved['value'] = True
+                return None
+            # Validated token ids, bound as plain ints for the payload and
+            # exact-mode parser below.
+            yes_token_id, no_token_id = yes_id, no_id
+
             payload = {
                 'model': self.model,
                 'messages': messages,
                 'max_tokens': 1,
                 'temperature': 0.0,
                 'logprobs': True,
-                'logprob_token_ids': [yes_id, no_id],
+                'logprob_token_ids': [yes_token_id, no_token_id],
                 'return_tokens_as_token_ids': True,
                 # vLLM only surfaces logprob_token_ids entries when top_logprobs
                 # is also set (verified against the deployed endpoint).
@@ -1591,6 +1603,13 @@ class LlmBackend:
                 self._fail(transport_outcome, permit, cell)
                 resolved['value'] = True
                 return None
+            if response is None:
+                # Defensive: the POST completed without producing a response
+                # object — classify as an unexplained transport fault and
+                # fail closed rather than dereference an absent response.
+                self._fail(Outcome.CONNECTION_ERROR, permit, cell)
+                resolved['value'] = True
+                return None
 
             try:
                 status = response.status
@@ -1643,7 +1662,7 @@ class LlmBackend:
 
                 try:
                     if self.scoring == _SCORING_EXACT:
-                        score = _parse_exact_response(data, yes_id, no_id)
+                        score = _parse_exact_response(data, yes_token_id, no_token_id)
                     else:
                         score = _parse_topk_response(data)
                 except _ParseError as exc:

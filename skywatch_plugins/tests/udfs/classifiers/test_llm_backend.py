@@ -364,13 +364,7 @@ class TestPromptContract:
 
     def test_user_message_byte_exact(self):
         msg = _build_user_message(INSTRUCT, QUERY_INTOLERANCE, DOCUMENT)
-        assert msg == (
-            f'<Instruct>: {INSTRUCT}\n'
-            '\n'
-            f'<Query>: {QUERY_INTOLERANCE}\n'
-            '\n'
-            f'<Document>: {DOCUMENT}'
-        )
+        assert msg == (f'<Instruct>: {INSTRUCT}\n\n<Query>: {QUERY_INTOLERANCE}\n\n<Document>: {DOCUMENT}')
 
     def test_document_last(self):
         msg = _build_user_message(INSTRUCT, QUERY_INTOLERANCE, DOCUMENT)
@@ -441,6 +435,7 @@ class TestGuardBehavior:
     async def test_unexpected_guard_failure_fails_open(self):
         """A hostile memo clock must not raise out of evaluate (the ultimate
         fail-open belt)."""
+
         class ExplodingClock:
             def __call__(self):
                 raise RuntimeError('clock down')
@@ -1012,9 +1007,7 @@ class TestFailOpenIntegrity:
         [
             pytest.param({}, 'malformed_response', id='missing-choices'),
             pytest.param({'choices': []}, 'malformed_response', id='empty-choices'),
-            pytest.param(
-                {'choices': [{'message': {'content': 'yes'}}]}, 'malformed_response', id='missing-logprobs'
-            ),
+            pytest.param({'choices': [{'message': {'content': 'yes'}}]}, 'malformed_response', id='missing-logprobs'),
             pytest.param({'choices': [{'logprobs': {'content': []}}]}, 'malformed_response', id='empty-content'),
             pytest.param(
                 {'choices': [{'logprobs': {'content': [{'top_logprobs': []}]}}]},
@@ -1308,9 +1301,7 @@ class TestHttpLayer:
         assert len(session.post.call_log) == 1
 
     async def test_connect_timeout_classified_distinctly(self):
-        session = _routed_session(
-            [(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), asyncio.TimeoutError()))]
-        )
+        session = _routed_session([(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), asyncio.TimeoutError()))])
         backend = _make_backend(session=session, scoring='topk')
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'connect_timeout'
@@ -1348,9 +1339,7 @@ class TestHttpLayer:
         """A direct ``resolve`` (no aggregate budget) wires the tokenize POST
         with the read_timeout clamped — total and connect alike."""
         tokens = llm_mod._LabelTokens()
-        session = _routed_session(
-            [(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())]
-        )
+        session = _routed_session([(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())])
         yes_id, no_id = await tokens.resolve(
             TOKENIZE_URL,
             'mistralai/Shieldstral-1.0-3B',
@@ -2015,9 +2004,10 @@ class TestLabelTokenConcurrency:
         gate.set()
         # The holder is unaffected and the committed pair is served afterwards.
         assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
-        assert await tokens.resolve(
-            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
-        ) == (YES_ID, NO_ID)
+        assert await tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None) == (
+            YES_ID,
+            NO_ID,
+        )
         assert len(_tokenize_calls(session)) == 2
 
     async def test_deadline_bounded_lock_wait_preserves_cancellation(self):
@@ -2056,9 +2046,10 @@ class TestLabelTokenConcurrency:
             await asyncio.wait_for(waiter, 5.0)
         gate.set()
         assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
-        assert await tokens.resolve(
-            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
-        ) == (YES_ID, NO_ID)
+        assert await tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None) == (
+            YES_ID,
+            NO_ID,
+        )
         assert len(_tokenize_calls(session)) == 2
 
     async def test_lock_wait_expiry_fails_open_at_evaluation_level(self):
@@ -2078,9 +2069,7 @@ class TestLabelTokenConcurrency:
         tokens = llm_mod._LabelTokens()
         holder = _make_backend(session=session, label_tokens=tokens)
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
-        waiter = _make_backend(
-            session=session, label_tokens=tokens, breaker=breaker, read_timeout=0.25
-        )
+        waiter = _make_backend(session=session, label_tokens=tokens, breaker=breaker, read_timeout=0.25)
         owner_task = asyncio.create_task(holder.evaluate(DOCUMENT))
         await started.wait()  # holder owns the key lock, parked in its 'yes' POST
         result = await asyncio.wait_for(waiter.evaluate('second post'), 5.0)
@@ -2249,9 +2238,7 @@ class TestAggregateExactBudget:
         # Every clock read consumes 30 s of the 30 s aggregate budget, so the
         # gate after evaluate-entry + memo/plan reads always finds it expired.
         # No route exists: any POST would assert the test's assumptions away.
-        backend = _make_backend(
-            session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens
-        )
+        backend = _make_backend(session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens)
         result = await backend.evaluate('fresh text')
         assert result.outcome == 'read_timeout'
         assert result.score is None
@@ -2284,9 +2271,7 @@ class TestAggregateExactBudget:
                 (ENDPOINT, _exact_success_resp()),
             ]
         )
-        backend = _make_backend(
-            session=session, clock=clock, breaker=breaker, read_timeout=25
-        )
+        backend = _make_backend(session=session, clock=clock, breaker=breaker, read_timeout=25)
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'read_timeout'
         assert result.score is None
@@ -2345,13 +2330,12 @@ class TestAggregateExactBudget:
     async def test_clock_fault_degrades_to_per_call_budgets(self):
         """A clock fault at deadline stamping must not prevent the request:
         the evaluation degrades to plain per-call read_timeout budgets."""
+
         class ExplodingClock:
             def __call__(self):
                 raise RuntimeError('clock down')
 
-        backend, session = _exact_session(
-            _exact_success_resp(), clock=ExplodingClock(), memo=ScoreMemo()
-        )
+        backend, session = _exact_session(_exact_success_resp(), clock=ExplodingClock(), memo=ScoreMemo())
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         assert [kwargs['timeout'].total for _, kwargs in session.post.call_log] == [10.0, 10.0, 10.0]

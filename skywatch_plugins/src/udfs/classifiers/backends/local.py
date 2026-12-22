@@ -446,6 +446,8 @@ def _read_student_identity(checkpoint_dir: str, expected_sha256: Optional[str] =
 
     manifest_calibration = manifest.get('calibration')
     manifest_temperature = manifest_calibration.get('temperature') if isinstance(manifest_calibration, dict) else None
+    if isinstance(manifest_temperature, bool) or not isinstance(manifest_temperature, (int, float)):
+        raise _ModelLoadError('manifest.json calibration.temperature is missing or non-finite')
     if not _is_finite_number(manifest_temperature):
         raise _ModelLoadError('manifest.json calibration.temperature is missing or non-finite')
     if float(manifest_temperature) != float(temperature):
@@ -932,7 +934,7 @@ class LocalBackend:
                 return (outcome, None, None)
 
             duration = _now() - started
-            if not _is_finite_number(score) or not 0.0 <= float(score) <= 1.0:
+            if not _is_finite_number(score) or not isinstance(score, float) or not 0.0 <= float(score) <= 1.0:
                 # Non-finite or out-of-range output from a nominally
                 # successful forward pass (softmax columns and the
                 # temperature sigmoid are both in [0, 1] by construction, so

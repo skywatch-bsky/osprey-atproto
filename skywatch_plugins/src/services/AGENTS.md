@@ -1,6 +1,6 @@
 # Labels Services
 
-Last verified: 2026-11-30
+Last verified: 2026-12-22
 
 ## Purpose
 Provide trusted label reads for `HasLabel` without per-evaluation Ozone requests.
@@ -34,7 +34,8 @@ Keep local label state consistent with successful Ozone mutations.
 - `POSTGRES_HOSTS` configures PostgreSQL under the `osprey_db` key.
 - `resolve_labeler_dids` first reads `LABEL_VALUE_SOURCE_DIDS`, a nonempty JSON array of DID strings.
   It deduplicates valid entries in order. Invalid configuration logs an error and uses the next fallback.
-  Fallbacks are a valid `OSPREY_BLUESKY_LABELER_DID`, then `did:plc:e4elbtctnfqocyfcml6h2lf7`.
+  The only fallback is a valid `OSPREY_BLUESKY_LABELER_DID`.
+  When neither yields a DID, the worker logs a warning, the trusted set is empty, and every async read returns `False`.
 - `OSPREY_LABELER_DIDS` is removed. Services no longer read it. Migrate read lists to `LABEL_VALUE_SOURCE_DIDS`.
 - `OSPREY_BLUESKY_LABELER_DID` remains the single emission and write-through source identity.
   `OSPREY_BLUESKY_IDENTIFIER` and `OSPREY_BLUESKY_PASSWORD` configure Ozone authentication.

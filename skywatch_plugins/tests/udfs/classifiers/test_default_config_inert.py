@@ -31,7 +31,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
-
 from udfs.classifiers.backends import build_backend, primary_kind
 from udfs.classifiers.config import ConfigError, parse_classifiers_yaml
 
@@ -52,9 +51,7 @@ EXAMPLE_CLASSIFIER_IDS = frozenset(
 
 
 def _load_real_specs() -> dict:
-    assert EXAMPLE_CLASSIFIERS_YAML.is_file(), (
-        f'the shipped classifier config is missing: {EXAMPLE_CLASSIFIERS_YAML}'
-    )
+    assert EXAMPLE_CLASSIFIERS_YAML.is_file(), f'the shipped classifier config is missing: {EXAMPLE_CLASSIFIERS_YAML}'
     document = yaml.safe_load(EXAMPLE_CLASSIFIERS_YAML.read_text(encoding='utf-8'))
     parsed = parse_classifiers_yaml(document)
     rejected = {cid: result.reason for cid, result in parsed.items() if isinstance(result, ConfigError)}

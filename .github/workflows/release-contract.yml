@@ -2,9 +2,12 @@ name: Release Contract
 
 # Host-side contract tests for the public release (Phase 1/2 of the
 # open-core split): compose secrets parameterization, env-example coverage,
-# example-ruleset compile + capability coverage + wiring + label
-# declarations, protobuf codegen freshness + kept-tree inventory,
-# osprey-rpc standalone packaging, and dependency pin alignment. These
+# emitter DID (OSPREY_BLUESKY_LABELER_DID) passthrough (custom value and
+# empty render) over the tracked
+# docker-compose.yaml.example template, example-ruleset compile +
+# capability coverage + wiring + label declarations, protobuf codegen
+# freshness + kept-tree inventory, osprey-rpc standalone packaging, and
+# dependency pin alignment. These
 # live under root tests/ — deliberately outside
 # pyproject.toml's testpaths because the in-container suite has no Docker
 # socket and no .git; they run by explicit path here, with a JUnit-verified
@@ -70,9 +73,8 @@ jobs:
         run: uv run --no-sync osprey-cli --help
 
       # (4) Run the contract tests by explicit path with a JUnit report.
-      - name: Provision .env from .env.example
-        run: cp .env.example .env
-
+      # The compose renders pin --env-file .env.example inside the tests,
+      # so no .env provisioning step is needed here.
       - name: Run contract tests
         run: |
           mkdir -p /tmp/test-results
@@ -89,7 +91,7 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          EXPECTED_TESTS = 16  # 4 compose-secrets + 4 example-rules + 4 proto-codegen + 2 packaging + 2 dependency-pin
+          EXPECTED_TESTS = 19  # 6 compose-secrets + 5 example-rules + 4 proto-codegen + 2 packaging + 2 dependency-pin
 
           root = ET.parse('/tmp/test-results/junit-contract.xml').getroot()
           suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')

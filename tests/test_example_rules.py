@@ -382,8 +382,7 @@ def test_classifier_ids_declared() -> None:
     assert referenced, 'the example ruleset must reference at least one classifier_id'
     undeclared = referenced - set(classifiers)
     assert not undeclared, (
-        'classifier ids referenced by rules but not declared in '
-        f'config/classifiers.yaml: {sorted(undeclared)}'
+        f'classifier ids referenced by rules but not declared in config/classifiers.yaml: {sorted(undeclared)}'
     )
 
 

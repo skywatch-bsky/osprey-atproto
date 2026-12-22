@@ -14,6 +14,7 @@ retained sync service over the same database.
 from __future__ import absolute_import
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterator, cast
@@ -115,6 +116,16 @@ def _query(session: Session, uri: str, val: str) -> LabelsModel | None:
     return session.scalars(select(LabelsModel).where(LabelsModel.uri == uri, LabelsModel.val == val)).first()
 
 
+def _empty_trust_config() -> Config:
+    """Config that resolves no trust source: no source array and no emitter —
+    the services must then trust nothing."""
+    config = MagicMock(spec=Config)
+    config.get_str_list.side_effect = TypeError('expected a list, got a string')
+    config.get_str = MagicMock(side_effect=lambda key, default=None: default)
+    config.get_int.side_effect = lambda key, default=0: default
+    return config
+
+
 def test_ac4_1_active_labels_are_found(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
     """AC4.1: labels present in the local table read back with ADDED status."""
     uri = 'did:plc:testuser1'
@@ -183,6 +194,21 @@ def test_sync_trusted_union_survives_ozone_initialization_failure(mock_config, s
     _seed(sqlite_session, 'did:plc:syncunion', 'second', src='did:plc:second')
     _seed(sqlite_session, 'did:plc:syncunion', 'untrusted', src='did:plc:other')
     assert set(service.read_labels(_entity('did:plc:syncunion')).labels) == {'first', 'second'}
+
+
+def test_empty_trust_never_reads_back_populated_rows(sqlite_session: Session) -> None:
+    """With no configured trust source the sync reads stay empty even though
+    the table holds rows — empty trust is never a wildcard."""
+    service = LocalDbLabelsService(_empty_trust_config())
+    uri = 'did:plc:unconfigured'
+    _seed(sqlite_session, uri, 'spam', src=_LABELER_DID)
+    _seed(sqlite_session, uri, 'other', src='did:plc:other')
+
+    assert len(service.read_labels(_entity(uri)).labels) == 0
+
+    batch = service.batch_read_labels([_entity(uri)])
+    assert batch[0].is_ok()
+    assert len(batch[0].unwrap().labels) == 0
 
 
 def test_future_expiration_labels_are_included(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
@@ -376,6 +402,53 @@ async def test_shared_cache_filters_each_services_trust_set(
     monkeypatch.setattr(other, '_select_rows', select_rows)
     assert set((await other.get_from_service((_entity(uri), None))).labels) == {'second'}
     select_rows.assert_not_awaited()
+
+
+async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fake_async_cache, monkeypatch) -> None:
+    """No configured trust source: rows present in both the cache and the
+    database stay unread. The populated cache serves the read without SQL and
+    the trust filter drops every row, and an explicit untrusted DID skips
+    reads."""
+    uri = 'did:plc:unconfigured-cache'
+    await _async_seed(async_engine, uri, 'spam', src=_LABELER_DID)
+    await _async_seed(async_engine, uri, 'other', src='did:plc:other')
+
+    cache = LabelCache(fake_async_cache, 60)
+    rows_key = cache._keys(uri)[1]
+    payload = json.dumps(
+        {
+            'v': 1,
+            'rows': [
+                {
+                    'src': _LABELER_DID,
+                    'val': 'spam',
+                    'cid': 'bafyexample',
+                    'cts': '2026-01-01T00:00:00',
+                    'exp': None,
+                }
+            ],
+        }
+    ).encode()
+    await fake_async_cache.set_raw(rows_key, payload, 60)
+
+    service = AsyncLocalDbLabelsService(_empty_trust_config(), async_engine, cache)
+    select_rows = AsyncMock(side_effect=AssertionError('populated cache must serve the read without SQL'))
+    monkeypatch.setattr(service, '_select_rows', select_rows)
+
+    assert not (await service.get_from_service((_entity(uri), None))).labels
+    assert await cache.get_rows(uri) is not None
+    select_rows.assert_not_awaited()
+
+    assert not (await service.get_from_service((_entity(uri), _LABELER_DID))).labels
+
+    # Cache miss now: the same empty trust reads the populated database and
+    # still returns nothing, in single and batch reads.
+    await fake_async_cache.delete(rows_key)
+    db_service = AsyncLocalDbLabelsService(_empty_trust_config(), async_engine, cache)
+    assert not (await db_service.get_from_service((_entity(uri), None))).labels
+    results = await db_service.batch_get_from_service([(_entity(uri), None), (_entity(uri), 'did:plc:untrusted')])
+    assert results[0].is_ok() and not results[0].unwrap().labels
+    assert results[1].is_ok() and not results[1].unwrap().labels
 
 
 async def test_batch_scopes_sources_and_reads_each_uri_once(async_service, async_engine, monkeypatch) -> None:

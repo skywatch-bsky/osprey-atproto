@@ -187,7 +187,10 @@ async def test_unknown_classifier_id_skips_and_warns_once_per_id(caplog):
         assert await _make_udf('ghost').async_execute(None, _make_args('ghost')) is None
         assert await _make_udf('ghost').async_execute(None, _make_args('ghost')) is None
 
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'ghost', 'outcome': 'skipped_unknown_classifier'}) == 2
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'ghost', 'outcome': 'skipped_unknown_classifier'})
+        == 2
+    )
     warnings = [r for r in caplog.records if 'ghost' in r.getMessage()]
     assert len(warnings) == 1, 'the unknown-id warning must fire once per id, not per invocation'
 
@@ -216,12 +219,16 @@ async def test_unknown_id_guard_precedes_empty_text():
         udf = _make_udf('probe')
         result = await udf.async_execute(None, _make_args('probe', text=''))
         assert result is None
-        assert _sample(
-            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_unknown_classifier'}
-        ) == 1
-        assert _sample(
-            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_empty_text'}
-        ) == 0
+        assert (
+            _sample(
+                'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_unknown_classifier'}
+            )
+            == 1
+        )
+        assert (
+            _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_empty_text'})
+            == 0
+        )
     finally:
         mod.get_backend = original
 
@@ -247,7 +254,10 @@ async def test_when_all_false_skips_without_backend_dispatch(tmp_path, monkeypat
 
     assert result is None
     assert backend.calls == []
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_when_all_false'}) == 1
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_when_all_false'})
+        == 1
+    )
 
 
 async def test_unknown_kind_outcome_is_skipped_invalid_kind(tmp_path, monkeypatch):
@@ -258,13 +268,13 @@ async def test_unknown_kind_outcome_is_skipped_invalid_kind(tmp_path, monkeypatc
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'probe': dict(HTTP_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('probe', score_kind='nope').async_execute(
-        None, _make_args('probe', score_kind='nope')
-    )
+    result = await _make_udf('probe', score_kind='nope').async_execute(None, _make_args('probe', score_kind='nope'))
 
     assert result is None
     assert backend.calls == [('some post text', 'nope')]
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_invalid_kind'}) == 1
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_invalid_kind'}) == 1
+    )
     assert _sample('osprey_classifier_score_count', {'classifier': 'probe', 'kind': 'nope'}) == 0
 
 
@@ -284,9 +294,7 @@ async def test_primary_kind_dispatch_via_real_registry_parsing(tmp_path, monkeyp
     assert backend.calls == [('some post text', 'asking')]
     assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'score'}) == 1
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 1
-    assert _sample(
-        'osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}
-    ) == 1
+    assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 1
 
 
 async def test_explicit_kind_dispatch(tmp_path, monkeypatch):
@@ -312,9 +320,7 @@ async def test_explicit_empty_score_kind_passes_through_and_skips_invalid_kind(t
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'http-c1': dict(HTTP_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('http-c1', score_kind='').async_execute(
-        None, _make_args('http-c1', score_kind='')
-    )
+    result = await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
 
     assert result is None
     # The empty string reached the backend verbatim — never substituted with
@@ -359,9 +365,7 @@ async def test_empty_score_kind_real_http_backend_skips_without_any_request(tmp_
         },
     )
 
-    result = await _make_udf('http-c1', score_kind='').async_execute(
-        None, _make_args('http-c1', score_kind='')
-    )
+    result = await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
 
     assert result is None
     assert (
@@ -393,9 +397,7 @@ async def test_explicit_empty_score_kind_on_local_classifier_passes_through_and_
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'local-c1': dict(LOCAL_SEQ_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('local-c1', score_kind='').async_execute(
-        None, _make_args('local-c1', score_kind='')
-    )
+    result = await _make_udf('local-c1', score_kind='').async_execute(None, _make_args('local-c1', score_kind=''))
 
     assert result is None
     assert backend.calls == [('some post text', '')]
@@ -474,13 +476,9 @@ async def test_registry_read_failure_fails_open(monkeypatch):
     # Pre-inference construction failure: evaluations-only, never counted as
     # an attempted inference.
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'})
-        == 1
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
     )
-    assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'})
-        == 0
-    )
+    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 0
     assert (
         _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
         == 0
@@ -497,13 +495,9 @@ async def test_backend_construction_failure_fails_open(tmp_path, monkeypatch):
     # Pre-inference construction failure: evaluations-only, never counted as
     # an attempted inference.
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'})
-        == 1
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
     )
-    assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'})
-        == 0
-    )
+    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 0
     assert (
         _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
         == 0
@@ -681,7 +675,10 @@ async def test_cancellation_propagates_and_publishes_nothing(tmp_path, monkeypat
         await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert _evaluations_total('probe') == 0
-    assert _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 0
+    assert (
+        _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
+        == 0
+    )
 
 
 async def test_single_invocation_publishes_exactly_one_evaluation(tmp_path, monkeypatch):
@@ -720,9 +717,7 @@ def _spec_of(spec_dataclass, **kwargs):
 def test_build_backend_dispatches_by_spec_type():
     assert isinstance(
         backends_mod.build_backend(
-            SequenceClassificationSpec(
-                classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate'
-            )
+            SequenceClassificationSpec(classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate')
         ),
         SequenceClassificationBackend,
     )
@@ -738,7 +733,9 @@ def test_build_backend_dispatches_by_spec_type():
     )
     assert isinstance(
         backends_mod.build_backend(
-            SystemOneClassifierSpec(classifier_id='sy', base_url='', model='m', kinds={'k': {'instructions': 'i'}}, primary='k')
+            SystemOneClassifierSpec(
+                classifier_id='sy', base_url='', model='m', kinds={'k': {'instructions': 'i'}}, primary='k'
+            )
         ),
         SystemOneBackend,
     )
@@ -847,15 +844,15 @@ def test_sml_classifier_score_rule_validates_against_the_engine():
     from osprey.worker._stdlibplugin.validator_regsiter import register_ast_validators
     from osprey.worker.lib.sources_config import get_config_registry
 
-    sml = "\n".join(
+    sml = '\n'.join(
         [
-            "# ClassifierScore engine probe (stand-alone, inert by construction).",
-            "ProbeScore: Optional[float] = ClassifierScore(",
+            '# ClassifierScore engine probe (stand-alone, inert by construction).',
+            'ProbeScore: Optional[float] = ClassifierScore(',
             "  classifier_id='engine-probe',",
             "  text='example post text',",
-            "  when_all=[True],",
-            ")",
-            "",
+            '  when_all=[True],',
+            ')',
+            '',
         ]
     )
     sources = Sources.from_dict({'main.sml': sml})
@@ -991,10 +988,10 @@ def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
         '\n'.join(
             [
                 '# ClassifierScore engine probe (stand-alone, inert by construction).',
-                "ProbeScore: Optional[float] = ClassifierScore(",
+                'ProbeScore: Optional[float] = ClassifierScore(',
                 "  classifier_id='engine-probe',",
                 "  text='example post text',",
-                "  when_all=[True],",
+                '  when_all=[True],',
                 ')',
                 '',
             ]
