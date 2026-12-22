@@ -393,14 +393,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/worker/lib/encryption/envelope.py": [
-      {
-        "rule": "missing-attribute",
-        "startColumn": 18,
-        "endColumn": 38,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/worker/lib/instruments/__init__.py": [
       {
         "rule": "unused-type-ignore-comment",
@@ -519,28 +511,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/worker/lib/publisher.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 28,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/worker/lib/pubsub/publisher_client.py": [
-      {
-        "rule": "possibly-missing-submodule",
-        "startColumn": 25,
-        "endColumn": 52,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 54,
-        "endColumn": 66,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/worker/lib/singleton.py": [
       {
         "rule": "deprecated",
@@ -583,38 +553,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/worker/lib/storage/queries.py": [
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 33,
-        "endColumn": 47,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 12,
-        "endColumn": 19,
-        "lineCount": 1
-      },
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 50,
-        "endColumn": 64,
-        "lineCount": 1
-      },
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 33,
-        "endColumn": 47,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 12,
-        "endColumn": 19,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/worker/lib/storage/temporary_ability_token.py": [
       {
         "rule": "invalid-assignment",
@@ -632,34 +570,6 @@
         "rule": "unused-type-ignore-comment",
         "startColumn": 89,
         "endColumn": 104,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/worker/lib/utils/generic_events.py": [
-      {
-        "rule": "possibly-missing-submodule",
-        "startColumn": 5,
-        "endColumn": 32,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/worker/lib/utils/json.py": [
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 17,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "unsupported-base",
-        "startColumn": 24,
-        "endColumn": 40,
-        "lineCount": 1
-      },
-      {
-        "rule": "unsupported-base",
-        "startColumn": 24,
-        "endColumn": 40,
         "lineCount": 1
       }
     ],

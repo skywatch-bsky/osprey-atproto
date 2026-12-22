@@ -48,7 +48,6 @@ services:
       - SNOWFLAKE_API_ENDPOINT=http://snowflake-id-worker:8088
       - SNOWFLAKE_EPOCH=1420070400000
       - OSPREY_RULES_PATH=./example_rules
-      - OSPREY_DISABLE_VALIDATION_EXPORTER=true
       - POSTGRES_HOSTS={"osprey_db":"postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/osprey","ozone_db":"postgresql://osprey:${POSTGRES_PASSWORD}@postgresosprey:5432/ozone_db"}
       - TESTING=true
     volumes:

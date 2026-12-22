@@ -13,10 +13,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import time
-from typing import TYPE_CHECKING, TypedDict, cast
-
-if TYPE_CHECKING:
-    from osprey.worker.lib.data_exporters.validation_result_exporter import BaseValidationResultExporter
+from typing import TypedDict, cast
 
 from ddtrace.trace import Span as TracerSpan
 from osprey.async_worker.executor import execute as async_execute
@@ -69,7 +66,6 @@ class FeatureLocation(TypedDict):
 
 
 def _extract_source_snippet(span: Span) -> str:
-    """Three-line snippet around `span`. Mirrors osprey_engine.extract_source_snippet."""
     src = span.source.contents
     lines = src.splitlines()
     start = max(span.start_line - 2, 0)
@@ -89,7 +85,6 @@ class AsyncOspreyEngine:
         sources_provider: BaseSourcesProvider,
         udf_registry: UDFRegistry,
         should_yield_during_compilation: bool = False,
-        validation_exporter: 'BaseValidationResultExporter' | None = None,
     ):
         self._sources_provider = sources_provider
         self._udf_registry = udf_registry
@@ -107,7 +102,6 @@ class AsyncOspreyEngine:
         # coroutine callback is valid at runtime. Cast to satisfy the narrower base type.
         self._sources_provider.set_sources_watcher(cast(Callable[[], None], self._handle_updated_sources))
         self._config_subkey_handler = ConfigSubkeyHandler(config_registry, self._execution_graph.validated_sources)
-        self._validation_result_exporter = validation_exporter
         # Freeze the boot graph out of gen-2 GC (see _freeze_resident_graph).
         self._freeze_resident_graph()
 
@@ -212,12 +206,6 @@ class AsyncOspreyEngine:
         log.info(f'Compiled new execution graph for sources={self._sources_provider.get_current_sources().hash()}')
         self._config_subkey_handler.dispatch_config(self._execution_graph.validated_sources)
 
-        if self._validation_result_exporter is not None:
-            try:
-                self._validation_result_exporter.send(self._execution_graph.validated_sources)
-            except Exception:
-                log.exception('Failed to export validation results')
-
         self._break_old_graph_cycles(old_graph, new_graph)
         self._freeze_resident_graph()
 
@@ -310,8 +298,7 @@ class AsyncOspreyEngine:
     def get_known_feature_locations(self) -> list[FeatureLocation]:
         """Return locations of named identifiers that the rules engine extracts.
 
-        Mirrors osprey.worker.lib.osprey_engine.OspreyEngine.get_known_feature_locations:
-        filters the UniqueStoredNames result by the parent Assign node's
+        Filters the UniqueStoredNames result by the parent Assign node's
         should_extract flag so only identifiers the engine actually extracts make
         it into the result.
 

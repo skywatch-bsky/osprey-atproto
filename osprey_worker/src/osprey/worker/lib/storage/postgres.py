@@ -54,7 +54,6 @@ def init_from_config(database: str) -> None:
         # Import all models to ensure they're registered with metadata
         from . import (  # noqa: F401
             bulk_action_task,
-            queries,
             temporary_ability_token,
         )
 
