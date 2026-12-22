@@ -23,7 +23,6 @@ from osprey.engine.udf.base import UDFBase
 if TYPE_CHECKING:
     from osprey.worker.lib.action_proto_deserializer import ActionProtoDeserializer
     from osprey.worker.lib.config import Config
-    from osprey.worker.lib.data_exporters.validation_result_exporter import BaseValidationResultExporter
 
 hookspec: pluggy.HookspecMarker = pluggy.HookspecMarker(OSPREY_ASYNC_ADAPTOR)
 
@@ -77,15 +76,5 @@ def register_udf_helpers(config: 'Config') -> Sequence[Tuple[Type[UDFBase[Any, A
 
     UDFs that extend :class:`HasHelper` are wired automatically and should not
     appear here.
-    """
-    raise NotImplementedError
-
-
-@hookspec(firstresult=True)
-def register_validation_exporter(config: 'Config') -> 'BaseValidationResultExporter':
-    """Register a validation result exporter.
-
-    Called after rule compilation to export experiment metadata
-    and other validation results to analytics.
     """
     raise NotImplementedError

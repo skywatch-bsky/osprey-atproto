@@ -18,7 +18,6 @@ TARGET_MODULES = (
     'osprey.async_worker.sinks.sink.output_sink',
     'osprey.async_worker.sinks.sink.input_stream',
     'osprey.async_worker.sinks.sink.rules_sink',
-    'osprey.async_worker.lib.publisher',
     'osprey.async_worker.engine',
     'osprey.engine.udf.arguments',
     'osprey.engine.udf.rvalue_type_checker',

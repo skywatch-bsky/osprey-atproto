@@ -13,7 +13,7 @@ This member contains the rules engine, shared worker infrastructure, and the sol
 - Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and an operator override selects a different ruleset through `OSPREY_RULES_PATH`.
 - Kafka consumption uses a thread bridge for the blocking kafka-python consumer.
 - Keep fork-specific plugin behavior in `skywatch_plugins/` where the extension hooks permit it.
-- Do not add new execution behavior to the legacy non-async worker path. Change `osprey.worker` only when the async runtime directly consumes the shared contract.
+- Execution behavior belongs only in `osprey.async_worker`; there is no non-async execution path in this member. Change `osprey.worker` only when the async runtime directly consumes the shared contract.
 
 ## Maintenance
 The engine and async runtime form one workspace member. This fork has structurally diverged from upstream discord/osprey: gevent was replaced with the asyncio runtime (`osprey-async-cli`), and the coordinator component was removed. Upstream changes therefore arrive as manual porting efforts, not cherry-picks. Port engine-core pieces (SML parser, AST, type system, UDF framework) only when they preserve the fork's deployed contracts. Keep execution-result queries ClickHouse-only when porting upstream code. Runtime and coordination surfaces must be re-implemented against the fork's asyncio architecture.
