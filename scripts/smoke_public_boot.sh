@@ -259,7 +259,7 @@ run_compose() {
 render_base() {
     env -i \
         PATH="$PATH" HOME="$HOME" LANG="${LANG:-C.UTF-8}" HOSTNAME="${HOSTNAME:-$(hostname)}" \
-        docker compose -p "$SMOKE_PROJECT" -f "$SNAPSHOT/docker-compose.yaml" \
+        docker compose -p "$SMOKE_PROJECT" -f "$SNAPSHOT/docker-compose.yaml.example" \
         --project-directory "$SNAPSHOT" --env-file "$SMOKE_ENV" config
 }
 
