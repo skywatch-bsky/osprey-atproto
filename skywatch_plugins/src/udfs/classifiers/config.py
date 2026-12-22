@@ -28,7 +28,7 @@ keys never live in the ruleset or in this module.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any
+from typing import Any, TypeGuard
 
 # ---------------------------------------------------------------------------
 # Vocabulary (validated, never defaulted)
@@ -220,7 +220,7 @@ def _parse_entry(classifier_id: str, entry: object) -> 'ClassifierSpec | ConfigE
     return _parse_llm(classifier_id, entry)
 
 
-def _non_empty_str(value: object) -> bool:
+def _non_empty_str(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(value)
 
 
