@@ -75,6 +75,7 @@ def patch_scoped_session(sqlite_session: Session, monkeypatch) -> None:
 @pytest.fixture
 def mock_config() -> Config:
     config = MagicMock(spec=Config)
+    config.get_str_list.side_effect = TypeError('expected a list, got a string')
     config.get_str = MagicMock(
         side_effect=lambda key, default=None: {
             'LABEL_VALUE_SOURCE_DIDS': f'["{_LABELER_DID}"]',

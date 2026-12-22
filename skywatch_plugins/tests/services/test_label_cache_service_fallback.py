@@ -56,6 +56,7 @@ async def labels_db() -> AsyncIterator[tuple[AsyncEngine, list[str]]]:
 
 def make_service(engine: AsyncEngine, cache: LabelCache) -> AsyncLocalDbLabelsService:
     config = MagicMock(spec=Config)
+    config.get_str_list.side_effect = TypeError('expected a list, got a string')
     config.get_str.side_effect = lambda key, default=None: {
         'LABEL_VALUE_SOURCE_DIDS': json.dumps([SOURCE]),
         'OSPREY_BLUESKY_LABELER_DID': SOURCE,

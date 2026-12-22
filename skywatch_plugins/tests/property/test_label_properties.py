@@ -109,6 +109,7 @@ async def _check_history(
         try:
             LabelsModel.__table__.create(engine)
             config = MagicMock()
+            config.get_str_list.side_effect = TypeError('expected a list, got a string')
             config.get_str.side_effect = lambda key, default=None: {
                 'LABEL_VALUE_SOURCE_DIDS': json.dumps(trusted),
                 'OSPREY_BLUESKY_LABELER_DID': SOURCES[0],
