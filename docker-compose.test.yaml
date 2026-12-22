@@ -57,5 +57,10 @@ services:
       - ./skywatch_plugins:/osprey/skywatch_plugins
       - ./example_rules:/osprey/example_rules
       - ./entrypoint.sh:/osprey/entrypoint.sh
+      - ./property_profiles.py:/osprey/property_profiles.py:ro
+      - ./labelers.yaml:/osprey/labelers.yaml:ro
+      - ./.env.example:/osprey/.env.example:ro
+      - ./docker-compose.yaml.example:/osprey/docker-compose.yaml.example:ro
+      - ./docker-compose.test.yaml:/osprey/docker-compose.test.yaml:ro
       - /tmp/test-results:/tmp/test-results
     command: ["run-tests"]
