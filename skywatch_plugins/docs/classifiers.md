@@ -345,8 +345,8 @@ typed Noul questions, and each answer is P(yes).
   `manifest.json`) plus `models/<id>/encoder/` (HF encoder files).
 
 The layout, the provenance template (source repo, pinned revision, sha256
-table, license status, refresh procedure), and the restage mapping for the
-two shipped checkpoints live in `models/README.md`. Staging the artifacts is
+table, license status, refresh procedure), and the shipped classifier ids
+with their pinned digests live in `models/README.md`. Staging the artifacts is
 the whole activation step for `local` classifiers. Set the `sha256` in
 `config/classifiers.yaml` to the digest of the staged weight file.
 
@@ -522,7 +522,7 @@ Behavior changes to plan for:
 ## Related documents
 
 - `models/README.md` — the `models/<classifier-id>/` layout, the provenance
-  template, and the restage mapping for the shipped checkpoints.
+  template, and the shipped classifier ids with their pinned digests.
 - `example_rules/config/classifiers.yaml` — the public exemplar of every
   backend, all entries inert.
 - `skywatch_plugins/src/udfs/AGENTS.md` — the UDF-layer contract: guard

@@ -39,5 +39,5 @@ Thumbs.db
 .env
 
 # Model checkpoints (~1.1 GB; bind-mounted into workers at runtime,
-# regenerable from the spam-classifier-lab provenance)
+# operator-staged per models/README.md)
 models/

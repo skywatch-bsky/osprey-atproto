@@ -312,7 +312,7 @@ docker-compose.override.yaml
 # Public-release rollback manifest (local-only, never committed).
 .public-release-baseline.txt
 
-# Local model checkpoints (regenerable from ../spam-classifier-lab provenance).
+# Local model checkpoints (operator-staged per models/README.md).
 # README.md stays tracked: it is the staging/provenance pointer that other
 # committed docs cite.
 models/*
