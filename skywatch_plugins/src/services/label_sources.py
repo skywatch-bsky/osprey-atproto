@@ -19,11 +19,16 @@ def resolve_labeler_dids(config: Config) -> list[str]:
     Unset or invalid configuration falls back to the emission DID, then to
     the built-in fallback DID.
     """
-    raw: str | None = None
+    missing: list[str] = []
+    raw: str | list[str] | None = None
     try:
-        raw = config.get_str('LABEL_VALUE_SOURCE_DIDS', '')
-        if raw:
-            dids = json.loads(raw)
+        try:
+            raw = config.get_str_list('LABEL_VALUE_SOURCE_DIDS', missing)
+        except TypeError:
+            raw = config.get_str('LABEL_VALUE_SOURCE_DIDS', '').strip() or missing
+
+        if raw is not missing:
+            dids = json.loads(raw) if isinstance(raw, str) else raw
             if (
                 not isinstance(dids, list)
                 or not dids
