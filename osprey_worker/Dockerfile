@@ -28,13 +28,14 @@ ADD README.md /osprey/README.md
 ADD LICENSE.md /osprey/LICENSE.md
 
 # Create workspace structure with pyproject.toml files for uv sync to work
-ADD osprey_rpc/pyproject.toml /osprey/osprey_rpc/pyproject.toml
+COPY osprey_rpc/pyproject.toml osprey_rpc/README.md /osprey/osprey_rpc/
+COPY osprey_rpc/src /osprey/osprey_rpc/src
 ADD osprey_worker/pyproject.toml /osprey/osprey_worker/pyproject.toml
 ADD skywatch_plugins/pyproject.toml /osprey/skywatch_plugins/pyproject.toml
 
 # Create minimal package structure required by uv
-RUN mkdir -p /osprey/osprey_worker/src/osprey/async_worker /osprey/osprey_rpc /osprey/skywatch_plugins/src && \
-    touch /osprey/osprey_worker/src/osprey/async_worker/__init__.py /osprey/osprey_rpc/__init__.py \
+RUN mkdir -p /osprey/osprey_worker/src/osprey/async_worker /osprey/skywatch_plugins/src && \
+    touch /osprey/osprey_worker/src/osprey/async_worker/__init__.py \
     /osprey/skywatch_plugins/src/__init__.py
 
 # Install dependencies first (this layer will be cached when only source code changes)
@@ -48,7 +49,6 @@ RUN . .venv/bin/activate && update-tld-names
 # Add source code after dependencies are installed
 ADD example_rules /osprey/example_rules
 ADD osprey_worker /osprey/osprey_worker
-ADD osprey_rpc /osprey/osprey_rpc
 ADD skywatch_plugins /osprey/skywatch_plugins
 
 COPY entrypoint.sh /osprey/entrypoint.sh
