@@ -81,12 +81,11 @@ Use `docker compose up --build` on a dedicated machine to build and run the deve
 `HasLabel` checks labels from trusted sources. The worker selects read sources in this order:
 
 1. `LABEL_VALUE_SOURCE_DIDS`: a JSON array of trusted labeler identifiers (DIDs). Keep the list aligned with [labelers.yaml](labelers.yaml), which controls label collection. This list replaces `OSPREY_LABELER_DIDS`.
-2. `OSPREY_BLUESKY_LABELER_DID`: the single labeler that emits labels. The worker also trusts this source if no explicit source list applies.
-3. `FALLBACK_LABELER_DID`: an optional last choice for reads. The former built-in DID is now a setting in [.env.example](.env.example). It does not select an emission identity.
+2. `OSPREY_BLUESKY_LABELER_DID`: the single labeler that emits labels. The worker trusts this source when the value is a valid DID and no explicit source list applies.
 
 If none supplies a source, the worker trusts no labels.
 
-For an existing deployment, update **both** `.env` and the worker environment in your local Compose files. Compare your worker settings with [docker-compose.yaml.example](docker-compose.yaml.example). Adding a setting to `.env` alone does not pass it into the worker. To retain the former fallback, set `FALLBACK_LABELER_DID` and pass it through to the worker. Recreate the worker after changing its environment.
+For an existing deployment, update **both** `.env` and the worker environment in your local Compose files. Compare your worker settings with [docker-compose.yaml.example](docker-compose.yaml.example). Adding a setting to `.env` alone does not pass it into the worker. If reads relied on the removed built-in fallback DID, add that DID to `LABEL_VALUE_SOURCE_DIDS`. Recreate the worker after changing its environment.
 
 ## Configure rules and moderation actions
 

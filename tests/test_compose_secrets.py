@@ -10,13 +10,15 @@ They verify the open-core boundary:
 - AC.1: no literal credentials in the compose files; ``docker compose config``
   renders with everything interpolated.
 - AC.2: every ``${VAR}`` the compose files reference has a key in
-  ``.env.example`` — including empty-fallback interpolations (``${VAR:-}``).
+  ``.env.example`` — the reference regex accepts ``${VAR}`` and
+  ``${VAR:-default}`` shapes.
   The private files (``.env``, ``docker-compose.override.yaml``) are
   gitignored.
-- Fallback passthrough: the worker's ``${FALLBACK_LABELER_DID:-}`` passes an
-  operator-set custom value through to the rendered container environment and
-  falls back to empty when the variable is truly unset (absent from the
-  process environment and the env file), with no unset-variable warning.
+- Emitter DID passthrough: the worker's ``${OSPREY_BLUESKY_LABELER_DID}``
+  passes an operator-set custom value through to the rendered container
+  environment (the shell environment overrides the ``.env.example``
+  default), and a defined-but-empty value renders as the empty string
+  with no unset-variable warning.
 
 The tracked compose files are the ``docker-compose.yaml.example`` template and
 ``docker-compose.test.yaml``; ``docker-compose.yaml`` is the operator-rendered
@@ -73,7 +75,7 @@ LITERAL_CREDENTIAL_PATTERNS = (
 ENV_VAR_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}')
 
 WORKER_SERVICE = 'osprey-worker'
-FALLBACK_DID_VAR = 'FALLBACK_LABELER_DID'
+EMITTER_DID_VAR = 'OSPREY_BLUESKY_LABELER_DID'
 CUSTOM_DID = 'osprey-contract-custom-did'
 
 
@@ -181,9 +183,9 @@ def test_docker_compose_config_renders() -> None:
     assert dsn.group(1) != '', 'POSTGRES_PASSWORD interpolated to an empty value'
 
 
-def _worker_fallback_did(process_env: dict[str, str], env_file: Path) -> str:
+def _worker_emitter_did(process_env: dict[str, str], env_file: Path) -> str:
     """Render the tracked compose files and return the worker's
-    FALLBACK_LABELER_DID value exactly as docker compose resolved it."""
+    OSPREY_BLUESKY_LABELER_DID value exactly as docker compose resolved it."""
     if shutil.which('docker') is None:
         pytest.skip('docker binary not available on this host')
     proc = subprocess.run(
@@ -210,37 +212,38 @@ def _worker_fallback_did(process_env: dict[str, str], env_file: Path) -> str:
     assert 'variable is not set' not in proc.stderr, f'unset-variable warning: {proc.stderr}'
     config = json.loads(proc.stdout)
     worker_env = config['services'][WORKER_SERVICE].get('environment') or {}
-    return worker_env[FALLBACK_DID_VAR]
+    return worker_env[EMITTER_DID_VAR]
 
 
 @pytest.mark.parametrize(
     ('case', 'expected'),
     [
         ('custom', CUSTOM_DID),
-        ('truly-unset', ''),
+        ('empty', ''),
     ],
 )
-def test_fallback_did_passthrough(case: str, expected: str, tmp_path: Path) -> None:
-    """The worker's ${FALLBACK_LABELER_DID:-} passthrough contract.
+def test_emitter_did_passthrough(case: str, expected: str, tmp_path: Path) -> None:
+    """The worker's ${OSPREY_BLUESKY_LABELER_DID} passthrough contract.
 
-    custom: an operator-set value reaches the worker environment exactly.
-    truly-unset: with the variable absent from the process environment AND
-    the env file (a copy of .env.example with the key stripped), compose
-    interpolates the empty fallback — no key, no warning.
+    custom: an operator-set value reaches the worker environment exactly —
+    the shell environment overrides the .env.example default.
+    empty: with the value blanked in the env file (a copy of .env.example
+    with the key assigned the empty string) and the variable absent from
+    the process environment, compose renders the empty string with no
+    unset-variable warning — the key is still defined.
     """
     if case == 'custom':
-        process_env = {**os.environ, FALLBACK_DID_VAR: CUSTOM_DID}
+        process_env = {**os.environ, EMITTER_DID_VAR: CUSTOM_DID}
         env_file = ENV_EXAMPLE
     else:
-        process_env = {key: value for key, value in os.environ.items() if key != FALLBACK_DID_VAR}
-        env_file = tmp_path / 'env-without-fallback-did'
+        process_env = {key: value for key, value in os.environ.items() if key != EMITTER_DID_VAR}
+        env_file = tmp_path / 'env-with-blank-emitter-did'
         env_file.write_text(
             '\n'.join(
-                line
+                f'{EMITTER_DID_VAR}=' if ('=' in line and line.split('=', 1)[0].strip() == EMITTER_DID_VAR) else line
                 for line in _read(ENV_EXAMPLE).splitlines()
-                if not ('=' in line and line.split('=', 1)[0].strip() == FALLBACK_DID_VAR)
             )
             + '\n',
             encoding='utf-8',
         )
-    assert _worker_fallback_did(process_env, env_file) == expected
+    assert _worker_emitter_did(process_env, env_file) == expected

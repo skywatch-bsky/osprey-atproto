@@ -117,13 +117,11 @@ def _query(session: Session, uri: str, val: str) -> LabelsModel | None:
 
 
 def _empty_trust_config() -> Config:
-    """Config that resolves no trust source: no array, no emitter, and an
-    invalid FALLBACK_LABELER_DID — the services must then trust nothing."""
+    """Config that resolves no trust source: no source array and no emitter —
+    the services must then trust nothing."""
     config = MagicMock(spec=Config)
     config.get_str_list.side_effect = TypeError('expected a list, got a string')
-    config.get_str = MagicMock(
-        side_effect=lambda key, default=None: {'FALLBACK_LABELER_DID': 'not-a-did'}.get(key, default)
-    )
+    config.get_str = MagicMock(side_effect=lambda key, default=None: default)
     config.get_int.side_effect = lambda key, default=0: default
     return config
 
@@ -200,8 +198,7 @@ def test_sync_trusted_union_survives_ozone_initialization_failure(mock_config, s
 
 def test_empty_trust_never_reads_back_populated_rows(sqlite_session: Session) -> None:
     """With no configured trust source the sync reads stay empty even though
-    the table holds rows — including rows from the former built-in fallback
-    DID: the hardcoded fallback is gone and empty trust is never wildcard."""
+    the table holds rows — empty trust is never a wildcard."""
     service = LocalDbLabelsService(_empty_trust_config())
     uri = 'did:plc:unconfigured'
     _seed(sqlite_session, uri, 'spam', src=_LABELER_DID)
@@ -410,8 +407,8 @@ async def test_shared_cache_filters_each_services_trust_set(
 async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fake_async_cache, monkeypatch) -> None:
     """No configured trust source: rows present in both the cache and the
     database stay unread. The populated cache serves the read without SQL and
-    the trust filter drops every row — the former built-in fallback DID is no
-    longer implicitly trusted — and an explicit untrusted DID skips reads."""
+    the trust filter drops every row, and an explicit untrusted DID skips
+    reads."""
     uri = 'did:plc:unconfigured-cache'
     await _async_seed(async_engine, uri, 'spam', src=_LABELER_DID)
     await _async_seed(async_engine, uri, 'other', src='did:plc:other')

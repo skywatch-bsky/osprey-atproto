@@ -2,7 +2,8 @@ name: Release Contract
 
 # Host-side contract tests for the public release (Phase 1/2 of the
 # open-core split): compose secrets parameterization, env-example coverage,
-# fallback passthrough (custom value and truly unset) over the tracked
+# emitter DID (OSPREY_BLUESKY_LABELER_DID) passthrough (custom value and
+# empty render) over the tracked
 # docker-compose.yaml.example template, example-ruleset compile +
 # capability coverage + wiring + label declarations, protobuf codegen
 # freshness + kept-tree inventory, osprey-rpc standalone packaging, and
