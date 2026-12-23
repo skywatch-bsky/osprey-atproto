@@ -12,7 +12,6 @@ def parse_path(path: ConstExpr[str]) -> JSONPath:
         try:
             return parse(path.value)
         except Exception as e:
-            # jsonpath_rw can raise an internal error while formatting its parse error.
             if 'NoneType' in str(e):
                 raise Exception('invalid json-path supplied')
             raise
@@ -60,7 +59,6 @@ def get_from_data(
         if required:
             raise MissingJsonPath(str(expr))
 
-        # Stop dependent evaluations without reporting an exception.
         raise ExpectedUdfException()
 
     if not rvalue_type_checker.check(value):
@@ -72,7 +70,7 @@ def get_from_data(
                 try:
                     return rvalue_type_checker.coerce(value)
                 except TypeError, ValueError:
-                    pass  # fallthrough to below InvalidJsonType
+                    pass
             raise InvalidJsonType(str(expr), rvalue_type_checker.to_typing_type(), type(value))
 
     return value

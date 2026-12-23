@@ -60,9 +60,6 @@ _TESTS_DIR = Path(__file__).parent
 _MEMBER_ROOT = _TESTS_DIR.parents[3]
 _WORKSPACE_ROOT = _TESTS_DIR.parents[4]
 
-# Rules entry point selection: OSPREY_RULES_PATH (same variable the compose
-# stack and entrypoint.sh use) resolved against the workspace root, default
-# 'example_rules' (the tracked public exemplar the worker itself defaults to).
 _RULES_PATH_ENV = 'OSPREY_RULES_PATH'
 _DEFAULT_RULES_DIR = 'example_rules'
 
@@ -89,7 +86,6 @@ def _rules_path_is_usable(path: Path) -> bool:
         return False
 
 
-# Paths containing any of these fragments are always violations.
 _OUR_CODE_FRAGMENTS = (
     '/osprey_worker/src/',
     '/skywatch_plugins/src/',
@@ -119,9 +115,6 @@ _SUBPROCESS_SCRIPT = dedent(
         'error': None,
     }
 
-    # Compose-shaped env with dummy hosts/values; live I/O stays behind the
-    # boundary stubs below (and behind captured per-node errors for rules
-    # that need Redis/Postgres).
     os.environ.setdefault('POSTGRES_HOSTS', '{"osprey_db":"postgresql://x:x@localhost:1/osprey"}')
     os.environ.setdefault('OSPREY_KAFKA_BOOTSTRAP_SERVERS', '["localhost:1"]')
     os.environ.setdefault('OSPREY_KAFKA_INPUT_STREAM_TOPIC', 'osprey.actions_input')
@@ -134,7 +127,6 @@ _SUBPROCESS_SCRIPT = dedent(
     os.environ.setdefault('OSPREY_BLUESKY_IDENTIFIER', 'dummy-identifier')
     os.environ.setdefault('OSPREY_BLUESKY_PASSWORD', 'dummy-password')
     os.environ.setdefault('OSPREY_SHIELD_API_KEY', 'dummy-key')
-    # start_http(0) binds an ephemeral port so parallel runs cannot conflict.
     os.environ.setdefault('OSPREY_PROM_METRICS_PORT', '0')
     os.environ.setdefault('OSPREY_PROM_METRICS_ADDR', '127.0.0.1')
 
@@ -145,8 +137,6 @@ _SUBPROCESS_SCRIPT = dedent(
         import inspect
 
         frame = start_frame if start_frame is not None else inspect.currentframe()
-        # Walk past this script's own frames, import machinery, and the
-        # ddtrace exec_module wrapper, to the frame that issued the import.
         while frame is not None:
             filename = frame.f_code.co_filename
             if filename == _OWN_FILE or filename.startswith('<'):
@@ -269,9 +259,6 @@ _SUBPROCESS_SCRIPT = dedent(
 
             kafka.KafkaConsumer = _FakeConsumer
 
-            # Third network boundary: the Bluesky/Ozone HTTP session. Without
-            # this, dummy credentials hit bsky.social and can trip long
-            # rate-limit backoffs; failing fast keeps the audit deterministic.
             import requests
 
             def _no_network(*args, **kwargs):
@@ -348,7 +335,6 @@ _SUBPROCESS_SCRIPT = dedent(
                     def exec_module(self, module):
                         module.audit_load_count = getattr(module, 'audit_load_count', 0) + 1
 
-                # Seed the cache without an import request. Reload must still execute the loader.
                 loader = SyntheticGevent()
                 sys.meta_path.append(loader)
                 spec = loader.find_spec('gevent')
@@ -378,8 +364,6 @@ _SUBPROCESS_SCRIPT = dedent(
         def _is_allowed(importer: str) -> bool:
             if '/sentry_sdk/' in importer or '/ddtrace/' in importer:
                 return True
-            # gevent initializing its own internals — it only loads because a
-            # caller above imported it, and every such caller is judged too.
             return 'site-packages/gevent/' in importer
 
         offenders = [entry for entry in gevent_imports if not _is_allowed(entry['importer'])]
@@ -424,9 +408,6 @@ def test_production_startup_is_gevent_free() -> None:
     rules_path = _resolve_rules_path()
     if not _rules_path_is_usable(rules_path):
         if os.environ.get(_RULES_PATH_ENV) is not None:
-            # Explicitly configured unusable path: fail, never silently
-            # degrade — public CI sets OSPREY_RULES_PATH=example_rules and
-            # must catch a broken exemplar here.
             raise AssertionError(
                 f'OSPREY_RULES_PATH={os.environ[_RULES_PATH_ENV]!r} resolves to '
                 f'{rules_path}, which has no non-empty main.sml — explicitly '
@@ -449,7 +430,6 @@ def test_production_startup_is_gevent_free() -> None:
         'no gevent imports recorded at all — the guard or the sentry detection import did not run'
     )
 
-    # The audited window must actually cover the production path.
     assert result['plugin_udf_count'] > 0, f'no plugin UDFs registered; plugins: {result["plugins"]}'
     assert 'register_async_plugins' in result['plugins'], f'fork glue not loaded; plugins: {result["plugins"]}'
     assert 'AsyncClickhouseExecutionResultsSink' in result['sinks'] and 'AsyncOzoneLabelSink' in result['sinks'], (
@@ -507,11 +487,6 @@ def test_gevent_is_uninstalled(statement: str) -> None:
     )
     assert proc.returncode != 0
     assert "ModuleNotFoundError: No module named 'gevent'" in proc.stderr, proc.stderr
-
-
-# ============================================================================
-# Rules-path selection (OSPREY_RULES_PATH) unit tests
-# ============================================================================
 
 
 def test_rules_path_missing_directory_is_unusable(tmp_path: Path) -> None:

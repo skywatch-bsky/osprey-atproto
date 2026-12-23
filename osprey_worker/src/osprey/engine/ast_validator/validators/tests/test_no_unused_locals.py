@@ -16,8 +16,6 @@ def test_no_unused_locals_succeeds_if_locals_are_used(run_validation: RunValidat
 
 
 def test_ignores_undefined_locals(run_validation: RunValidationFunction) -> None:
-    # The locals are undefined, but this validator can tolerate that condition, as that's checked by
-    # another validator.
     run_validation(
         """
         Baz = _Foo + _Bar
@@ -26,8 +24,6 @@ def test_ignores_undefined_locals(run_validation: RunValidationFunction) -> None
 
 
 def test_multiple_defined_locals(run_validation: RunValidationFunction) -> None:
-    # The locals are defined multiple times, but this validator can tolerate that condition, as that's
-    # checked by another validator.
     run_validation(
         """
         _Foo = 1
@@ -38,10 +34,6 @@ def test_multiple_defined_locals(run_validation: RunValidationFunction) -> None:
 
 
 def test_multiple_defined_interspersed_store_and_load(run_validation: RunValidationFunction) -> None:
-    # The locals are defined multiple times, but this validator can tolerate that condition, as that's
-    # checked by another validator.
-
-    # The second declaration of `_Foo` is ignored, so this should cause no error.
     run_validation(
         """
         _Foo = 1

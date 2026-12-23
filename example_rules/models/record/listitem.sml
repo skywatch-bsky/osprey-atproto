@@ -1,6 +1,3 @@
-# Example ruleset — app.bsky.graph.listitem model. A listitem adds one
-# subject (a DID) to a list (an AtUri).
-
 Import(
   rules=['models/record/base.sml'],
 )

@@ -74,11 +74,6 @@ def _verify_document(args):
     return asyncio.run(VerifyDocumentPublication(MagicMock(), args).async_execute(MagicMock(), args))
 
 
-# ---------------------------------------------------------------------------
-# Pure helpers
-# ---------------------------------------------------------------------------
-
-
 def test_split_publication_url_normalizes():
     assert split_publication_url('https://Standard.site/path/') == ('https://standard.site', '/path')
     assert split_publication_url('http://standard.site') == ('https://standard.site', '')
@@ -93,7 +88,7 @@ def test_wellknown_url_composition():
 
 def test_parse_at_uri_strict():
     assert parse_at_uri('at://did:plc:abc/app.list/1') == ('did:plc:abc', 'app.list', '1')
-    assert parse_at_uri('at://handle.example/app/x') is None  # handle, not DID
+    assert parse_at_uri('at://handle.example/app/x') is None
     assert parse_at_uri('at://did:plc:abc/app') is None
     assert parse_at_uri('at://did:plc:abc/app/1?x') is None
     assert parse_at_uri('') is None
@@ -102,19 +97,12 @@ def test_parse_at_uri_strict():
 def test_compare_status_matrix():
     assert compare_status('at://x', 'at://x', FETCH_OK) == STATUS_VERIFIED
     assert compare_status('at://x', 'at://y', FETCH_OK) == STATUS_MISMATCH
-    assert compare_status('at://x', ' at://x ', FETCH_OK) == STATUS_VERIFIED  # trimmed
+    assert compare_status('at://x', ' at://x ', FETCH_OK) == STATUS_VERIFIED
     assert compare_status('at://x', None, FETCH_MISSING) == STATUS_MISSING
     assert compare_status('at://x', None, FETCH_ERROR) == STATUS_FETCH_ERROR
 
 
-# ---------------------------------------------------------------------------
-# SSRF guard (pure checks through the async resolver seam)
-# ---------------------------------------------------------------------------
-
-
 def _loopback_getaddrinfo(host, port=None, type=0, **kwargs):
-    # Loopback refusal is relaxed for the TestServer address; the guard sees
-    # whatever this fake resolves.
     return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 0))]
 
 
@@ -127,7 +115,6 @@ async def test_guard_refuses_non_global(monkeypatch):
     async def fake_resolve(hostname):
         return None
 
-    # _resolve_host consults the loop's getaddrinfo; patch _resolve_host itself.
     async def _refusing(hostname):
         return None
 
@@ -163,11 +150,6 @@ def test_cgnat_and_special_ranges_refused():
     for host in ('100.64.0.1', '169.254.169.254', '10.0.0.1', '192.168.1.1', '224.0.0.1', '0.0.0.0'):
         assert verify_mod._address_is_global(host) is False
     assert verify_mod._address_is_global(PUBLIC_IP) is True
-
-
-# ---------------------------------------------------------------------------
-# Pinned resolver
-# ---------------------------------------------------------------------------
 
 
 async def test_pinned_resolver_answers_only_pinned_name():
@@ -208,11 +190,6 @@ async def test_idn_preflight_uses_canonical_key(monkeypatch):
     assert checked[1] == 'xn--tst-qla.example'
 
 
-# ---------------------------------------------------------------------------
-# UDF status matrix — transport faked at the _guarded_fetch seam
-# ---------------------------------------------------------------------------
-
-
 def _patch_fetch(monkeypatch, outcome, body=''):
     async def _fetch(url, max_hops=verify_mod._MAX_HOPS):
         return verify_mod.FetchResult(outcome=outcome, body=body)
@@ -223,7 +200,6 @@ def _patch_fetch(monkeypatch, outcome, body=''):
 def test_publication_verified(monkeypatch, mock_cache):
     _patch_fetch(monkeypatch, FETCH_OK, body=f'  {STD_PUB_AT_URI}\n')
     assert _verify_publication(_pub_args()) == STATUS_VERIFIED
-    # The non-trust pub-map pointer is written even though the fetch succeeded.
     mock_cache.set.assert_any_call(PUB_MAP_KEY, WK_URL, 30 * DAY)
     mock_cache.set.assert_any_call(WK_CACHE_KEY, STD_PUB_AT_URI, DAY)
 
@@ -231,7 +207,6 @@ def test_publication_verified(monkeypatch, mock_cache):
 def test_publication_mismatch(monkeypatch, mock_cache):
     _patch_fetch(monkeypatch, FETCH_OK, body='at://someone-else')
     assert _verify_publication(_pub_args()) == STATUS_MISMATCH
-    # An empty/other body is not a verified value; only real values are cached.
     mock_cache.set.assert_any_call(PUB_MAP_KEY, WK_URL, 30 * DAY)
 
 
@@ -258,8 +233,6 @@ def test_document_unknown_publication(mock_cache):
 
 
 def test_document_resolves_pub_map_and_recomputes(monkeypatch, mock_cache):
-    # The pub map holds the endpoint pointer; the body cache holds the raw
-    # value, and the comparison recomputes against the CURRENT at-uri.
     async def _get_str(key, default=''):
         if key == PUB_MAP_KEY:
             return WK_URL
@@ -282,11 +255,6 @@ def test_cached_error_marker_replays(monkeypatch, mock_cache):
 
     mock_cache.get_str = AsyncMock(side_effect=_get_str)
     assert _verify_publication(_pub_args()) == STATUS_MISSING
-
-
-# ---------------------------------------------------------------------------
-# Real HTTP: downgrade refusal, body cap, deadline (loopback relaxed)
-# ---------------------------------------------------------------------------
 
 
 class _RelaxGuard:
@@ -320,7 +288,6 @@ async def test_downgrade_redirect_refused(monkeypatch, mock_cache):
     from aiohttp import web
 
     async def handler(request):
-        # https-forced origin redirects to plaintext http on the same host.
         raise web.HTTPFound(f'http://127.0.0.1{request.path}')
 
     async def _resolve(hostname):
@@ -332,7 +299,7 @@ async def test_downgrade_redirect_refused(monkeypatch, mock_cache):
     try:
         endpoint = f'http://127.0.0.1:{server.port}{WK_PATH}'
         result = await verify_mod._guarded_fetch(endpoint)
-        assert result.outcome == FETCH_ERROR  # downgrade refused, never followed
+        assert result.outcome == FETCH_ERROR
     finally:
         await server.close()
 
@@ -355,7 +322,7 @@ async def test_body_over_cap_is_fetch_error(monkeypatch, mock_cache):
     try:
         endpoint = f'http://127.0.0.1:{server.port}{WK_PATH}'
         result = await verify_mod._guarded_fetch(endpoint)
-        assert result.outcome == FETCH_ERROR  # oversized: detected, not truncated
+        assert result.outcome == FETCH_ERROR
     finally:
         await server.close()
 
@@ -407,11 +374,6 @@ async def test_happy_path_real_fetch(monkeypatch, mock_cache):
         await server.close()
 
 
-# ---------------------------------------------------------------------------
-# Registration
-# ---------------------------------------------------------------------------
-
-
 def test_standard_udfs_registered():
     """standard-verify.AC5.1: the verification UDFs appear in the async
     register_udfs() (async-native as of #45)."""
@@ -457,15 +419,6 @@ async def test_increment_window_when_all_gate_true_increments(monkeypatch):
 
     udf = udfs_cache_mod.IncrementWindow(MagicMock(), args)
     assert await udf.async_execute(MagicMock(), args) == 3
-
-
-# ---------------------------------------------------------------------------
-# Real pinned-resolver hostname tests (review fix round)
-#
-# The earlier fixtures bypassed the resolver with literal-IP URLs; these use
-# HOSTNAME URLs resolved through _PinnedResolver over a live TestServer, which
-# exercises aiohttp's dict-shaped ResolveResult consumption end to end.
-# ---------------------------------------------------------------------------
 
 
 async def _pinned_test_server(monkeypatch, handler):
@@ -524,8 +477,6 @@ async def test_redirect_to_different_hostname_gets_its_own_pin(monkeypatch):
 
     server = await _pinned_test_server(monkeypatch, handler)
     try:
-        # Distinct fake hostnames sharing the TestServer address; the SSRF
-        # preflight resolves both to the loopback pin (relaxed global check).
         async def _resolve(hostname):
             return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 0))]
 
@@ -576,11 +527,10 @@ async def test_gzip_body_reaches_cap_raw_and_is_rejected(monkeypatch):
 
     from aiohttp import web
 
-    inflated = STD_PUB_AT_URI.encode() * 64  # ~1.7 KB inflated
+    inflated = STD_PUB_AT_URI.encode() * 64
     compressed = gzip_mod.compress(inflated)
 
     async def handler(request):
-        # Hostile: compress despite our identity request.
         return web.Response(body=compressed, headers={'Content-Encoding': 'gzip'})
 
     async def _resolve(hostname):
@@ -592,8 +542,7 @@ async def test_gzip_body_reaches_cap_raw_and_is_rejected(monkeypatch):
     try:
         endpoint = f'http://127.0.0.1:{server.port}{WK_PATH}'
         result = await verify_mod._guarded_fetch(endpoint)
-        assert result.outcome == FETCH_ERROR  # raw compressed bytes exceed the cap
-        # The bounded bytes were never inflated: raw gzip magic is what we saw.
+        assert result.outcome == FETCH_ERROR
         assert len(compressed) > 16
         assert len(gzip_mod.decompress(compressed)) > 16
     finally:
@@ -624,9 +573,6 @@ async def test_small_gzip_body_reads_raw_without_inflation(monkeypatch):
         endpoint = f'http://127.0.0.1:{server.port}{WK_PATH}'
         result = await verify_mod._guarded_fetch(endpoint)
         assert result.outcome == FETCH_OK
-        # RAW compressed bytes arrived: the gzip magic byte 0x1f survives and
-        # the non-UTF-8 payload got replacement chars — never inflated into a
-        # matching AT-URI.
         assert result.body != STD_PUB_AT_URI
         assert result.body.startswith('\x1f')
         assert '\ufffd' in result.body

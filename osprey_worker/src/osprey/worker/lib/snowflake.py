@@ -34,8 +34,6 @@ class Snowflake:
 
     def to_key_prefix(self) -> str:
         timestamp_portion = self.id >> 22
-        # reverse the last 4 characters of the timestamp to create a
-        # uniformly distributed prefix space.
         key_prefix = str(timestamp_portion)[:-5:-1]
         return key_prefix
 
@@ -64,7 +62,6 @@ def generate_snowflake_batch(count: int = 1, retries: int = 0) -> list[Snowflake
 
     url = f'{snowflake_api_endpoint}/generate'
 
-    # always try at least once
     retries = max(0, retries)
 
     for attempt in range(retries + 1):
@@ -73,9 +70,8 @@ def generate_snowflake_batch(count: int = 1, retries: int = 0) -> list[Snowflake
             response.raise_for_status()
             return [Snowflake(id) for id in response.json()]
         except requests.exceptions.RequestException as e:
-            if attempt == retries:  # Last attempt
+            if attempt == retries:
                 raise e
-            # exponential backoff starting at 50ms, capping at 3s
             time.sleep(min((attempt + 1) ** 2 * 0.05, 3))
 
     raise RuntimeError("shouldn't ever get here!")

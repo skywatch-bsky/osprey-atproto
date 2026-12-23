@@ -25,7 +25,6 @@ local now = redis.call('TIME')
 local now_ms = now[1] * 1000 + math.floor(now[2] / 1000)
 local deadline = tonumber(ARGV[3])
 -- PTTL is -1 (no expiry) or -2 (missing): clamp only when a real TTL exists.
--- Capping keeps out-of-order fills from extending staleness.
 local existing_ttl = redis.call('PTTL', KEYS[2])
 if existing_ttl >= 0 then deadline = math.min(deadline, now_ms + existing_ttl) end
 if deadline <= now_ms then return 0 end

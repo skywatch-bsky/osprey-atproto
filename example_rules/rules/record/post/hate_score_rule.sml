@@ -1,14 +1,3 @@
-# Example ruleset — local hate-speech classifier rule (INERT WITHOUT CHECKPOINT).
-#
-# Demonstrates: ClassifierScore with a local sequence-classification
-# checkpoint. The checkpoint is an operator-staged artifact: with
-# models/example-hate absent (the default), the classifier's presence guard
-# returns skipped_unconfigured — the UDF returns None and the rule never
-# fires. Activation: stage the checkpoint under models/example-hate/ (see
-# models/README.md for the layout and provenance). The model path, digest,
-# and tuning live in config/classifiers.yaml (entry example-hate) — staging
-# alone activates the classifier, no config edit.
-
 Import(
   rules=[
     'models/base.sml',

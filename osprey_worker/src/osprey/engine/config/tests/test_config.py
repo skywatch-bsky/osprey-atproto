@@ -16,17 +16,17 @@ from pydantic.main import BaseModel
 
 
 class TestModel1(BaseModel):
-    __test__ = False  # Tell pytest not to try to collect tests from this
+    __test__ = False
     str_field: str = 'unset'
 
 
 class TestModel2(BaseModel):
-    __test__ = False  # Tell pytest not to try to collect tests from this
+    __test__ = False
     int_field: int = -1
 
 
 class TestModelNotRegistered(BaseModel):
-    __test__ = False  # Tell pytest not to try to collect tests from this
+    __test__ = False
 
 
 @pytest.fixture()
@@ -57,13 +57,12 @@ def test_config_registry_enforces_one_to_one_model_subkey(registry: ConfigRegist
 
     with pytest.raises(AssertionError):
         registry.register('test1', TestModel2)
-    # Registering same model on a different key should fail
     with pytest.raises(AssertionError):
         registry.register('unused', TestModel1)
 
 
 def test_config_registry_returns_registered_models(registry: ConfigRegistry) -> None:
-    registry.register('test1', TestModel1)  # Re-register to ensure we de-duplicate
+    registry.register('test1', TestModel1)
 
     assert len(registry.get_registered_subkeys()) == 2, registry.get_registered_subkeys()
     assert set(registry.get_registered_subkeys()) == {
@@ -121,7 +120,6 @@ def test_config_handler_dispatch_calls_all_functions(handler: ConfigSubkeyHandle
         make_validated_sources_with_config({'test1': {'str_field': 'value'}, 'test2': {'int_field': 42}})
     )
 
-    # Each called during dispatch, each with the right type of model
     assert watcher1_1.call_count == 1
     assert watcher1_1.call_args[0][0] == TestModel1(str_field='value')
     assert watcher1_2.call_count == 1
@@ -131,7 +129,6 @@ def test_config_handler_dispatch_calls_all_functions(handler: ConfigSubkeyHandle
 
 
 def test_config_handler_checks_subkey_validity(handler: ConfigSubkeyHandler) -> None:
-    # Check for missing subkey model for both watch and get.
     with pytest.raises(AssertionError):
         handler.watch_config_subkey(TestModelNotRegistered, lambda _: None)
     with pytest.raises(AssertionError):
@@ -139,11 +136,9 @@ def test_config_handler_checks_subkey_validity(handler: ConfigSubkeyHandler) -> 
 
 
 def test_config_handler_has_known_good_config_updated_by_dispatch(registry: ConfigRegistry) -> None:
-    # Takes the initial value
     handler = ConfigSubkeyHandler(registry, make_validated_sources_with_config({'test1': {'str_field': 'value 1'}}))
     assert handler.get_config_subkey(TestModel1).str_field == 'value 1'
 
-    # Can update its value
     handler.dispatch_config(make_validated_sources_with_config({'test1': {'str_field': 'value 2'}}))
     assert handler.get_config_subkey(TestModel1).str_field == 'value 2'
 
@@ -154,13 +149,10 @@ def test_config_handler_throws_bad_config(registry: ConfigRegistry) -> None:
     handler.watch_config_subkey(TestModel1, watcher)
     watcher.reset_mock()
 
-    # Bad config
     with pytest.raises(PydanticValidationError):
         handler.dispatch_config(make_validated_sources_with_config({'test1': {'str_field': []}}))
 
-    # Watcher shouldn't have been called during dispatch
     assert watcher.call_count == 0
-    # We should still have our known good config
     assert handler.get_config_subkey(TestModel1).str_field == 'value'
 
 

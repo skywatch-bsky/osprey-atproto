@@ -44,19 +44,13 @@ if TYPE_CHECKING:
     from _pytest.fixtures import FixtureRequest
 
 
-# Guards the process-global AST-validator bootstrap against concurrent test
-# threads (see the lock's use in the execute_with_result fixture).
 _ast_validator_bootstrap_lock = Lock()
 
 
-@pytest.fixture(autouse=True)  # autouse = True means automatically use for each test
+@pytest.fixture(autouse=True)
 def config_setup() -> Generator[Any, None, None]:
     CONFIG.instance().configure_from_env()
-    # yield is used here to basically split this function into two parts:
-    # all code before `yield` is the setup code (run before each test), and
-    # all code after `yield` is the teardown code (run after each test)
-    yield  # this line is where the testing happens
-    # teardown code
+    yield
     CONFIG.instance().unconfigure_for_tests()
 
 
@@ -297,9 +291,6 @@ def execute_with_result(udf_registry: UDFRegistry) -> ExecuteWithResultFunction:
     ) -> ExecutionResult:
         sources = into_sources(sources_dict)
 
-        # Validator bootstrap mutates the process-global ValidatorRegistry; tests
-        # that execute concurrently (see the HasLabel debounce test) must not
-        # interleave registration with another thread's registry copy.
         with _ast_validator_bootstrap_lock:
             try:
                 from osprey.async_worker.adaptor.plugin_manager import (
@@ -308,7 +299,6 @@ def execute_with_result(udf_registry: UDFRegistry) -> ExecuteWithResultFunction:
 
                 bootstrap_async_ast_validators()
             except Exception:
-                # If plugin bootstrap is unavailable in this context, continue; tests using run_validation will supply validators
                 pass
 
         config_validator = get_config_registry().get_validator()
@@ -360,15 +350,11 @@ def execute(execute_with_result: ExecuteWithResultFunction) -> ExecuteFunction:
             action_time=action_time,
         )
         if not allow_errors and len(result.error_infos) > 0:
-            # Raise the first error, that should help track it down more easily.
             raise result.error_infos[0].error
         extracted_features = result.extracted_features
-        # Runtime metadata and effect outputs share this map with extracted features.
-        # Engine tests compare rule-extracted features, so remove these runtime-only fields.
         del extracted_features['__timestamp']
         del extracted_features['__action_id']
         del extracted_features['__error_count']
-        # custom features that might not be present
         extracted_features.pop(shared_constants.ENTITY_LABEL_MUTATION_DIMENSION_NAME, None)
         extracted_features.pop('__classifications', None)
         extracted_features.pop('__signals', None)

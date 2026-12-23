@@ -130,7 +130,6 @@ class GraphData:
         """
         self._data: Dict[int, Node] = {}
         self._auto_increment: int = 1
-        # Key: Hash of contents, Value: ID of first node found with those contents
         self._created_node_id_by_contents: Dict[int, int] = {}
         self._created_edges: Set[Tuple[int, int]] = set()
 

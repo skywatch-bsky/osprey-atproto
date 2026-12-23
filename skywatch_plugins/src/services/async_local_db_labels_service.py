@@ -46,7 +46,7 @@ logger = get_logger(__name__)
 _ASYNC_BASE = declarative_base()
 
 
-class AsyncLabelsModel(_ASYNC_BASE):  # type: ignore[misc, valid-type]  # sqlalchemy 1.4 declarative_base returns an untyped dynamic class
+class AsyncLabelsModel(_ASYNC_BASE):  # type: ignore[misc, valid-type]
     """Plugin-local model of the label-consumer ``labels`` table.
 
     Same schema as the sync ``LabelsModel``: composite PK ``(src, uri, val)``
@@ -84,8 +84,6 @@ _WARNED_UNTRUSTED_LABELERS: set[str] = set()
 class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels]):
     """Labels reads for the async ``HasLabel``, backed by the local table."""
 
-    # One instance per process, registered by ``register_udf_helpers`` so the
-    # async Ozone sink's write-through shares the engine with HasLabel reads.
     _async_instance: 'AsyncLocalDbLabelsService | None' = None
 
     @classmethod
@@ -100,8 +98,6 @@ class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | N
         self, config: Config, engine: AsyncEngine | None = None, label_cache: LabelCache | None = None
     ) -> None:
         self._database_name = 'osprey_db'
-        # Engine injection is the test seam: production passes None and
-        # ``initialize_from_config`` builds the asyncpg engine from POSTGRES_HOSTS.
         self._engine = engine
         self._session_factory: Any = self._build_factory(engine) if engine is not None else None
 
@@ -115,9 +111,6 @@ class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | N
 
     @staticmethod
     def _build_factory(engine: AsyncEngine) -> Any:
-        # class_ overload with a bound engine: sqlalchemy-stubs (1.4) mistypes
-        # the sessionmaker generic for AsyncSession; the runtime signature
-        # accepts it (verified: suite runs green against this factory).
         return sessionmaker(  # type: ignore[no-matching-overload]
             bind=engine, class_=AsyncSession, expire_on_commit=False
         )
@@ -133,11 +126,9 @@ class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | N
         logger.info('Initialized AsyncLocalDbLabelsService')
 
     def cache_ttl(self) -> None:
-        # None retains each (entity, labeler) value for the execution context's lifetime.
         return None
 
     def handle_read_error(self, key: tuple[EntityT[Any], str | None], error: Exception) -> EntityLabels:
-        # Fail-open: an unreadable labels table must not fail rule evaluation.
         logger.error(f'Failed to read labels for {key}: {error}')
         return EntityLabels()
 

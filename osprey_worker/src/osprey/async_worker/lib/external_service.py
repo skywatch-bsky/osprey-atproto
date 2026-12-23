@@ -21,7 +21,6 @@ class AsyncExternalService(ABC, Generic[KeyT, ValueT]):
     async def get_from_service(self, key: KeyT) -> ValueT:
         raise NotImplementedError
 
-    # Not abstract because not all services support batching multiple keys
     async def batch_get_from_service(self, keys: Sequence[KeyT]) -> Sequence[Result[ValueT, Exception]]:
         raise NotImplementedError
 
@@ -59,7 +58,6 @@ class ExternalServiceAccessor(Generic[KeyT, ValueT]):
 
     def __init__(self, service: AsyncExternalService[KeyT, ValueT]):
         self._service = service
-        # Key -> (Future[ValueT], expiration datetime, count-error-once eligibility)
         self._cache: dict[KeyT, tuple[asyncio.Future[ValueT], datetime | None, bool]] = {}
         self._active_batch_loaders: set[asyncio.Task[None]] = set()
 

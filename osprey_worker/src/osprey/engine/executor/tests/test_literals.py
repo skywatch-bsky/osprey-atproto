@@ -28,7 +28,6 @@ def test_string_literal(execute: ExecuteFunction) -> None:
 @pytest.mark.parametrize(
     'name,type,expected',
     [
-        # Osprey doesn't support these yet
         ('ListOptionalInt', 'List[Optional[int]]', [1, 2, None, 3]),
         ('OptionalListIntIsNone', 'Optional[List[int]]', None),
         ('OptionalListIntIsList', 'Optional[List[int]]', [1, 2, 3]),

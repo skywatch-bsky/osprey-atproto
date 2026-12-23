@@ -55,11 +55,6 @@ KINDS = {'intolerance': 'Does this post promote hate?', 'spam': 'Is this spam?'}
 ANSWERS = {'intolerance': {'type': 'noul', 'noul': 0.91}, 'spam': {'type': 'noul', 'noul': 0.12}}
 
 
-# ---------------------------------------------------------------------------
-# Fakes (module-seam stubs; no live network)
-# ---------------------------------------------------------------------------
-
-
 class _FakeResponse:
     def __init__(self, status=200, payload=None, json_error=None):
         self.status = status
@@ -113,11 +108,6 @@ def _session_getter(session):
     return _get
 
 
-# ---------------------------------------------------------------------------
-# Construction helpers
-# ---------------------------------------------------------------------------
-
-
 def _make_spec(**overrides) -> SystemOneClassifierSpec:
     attrs = {
         'classifier_id': 'example-jev',
@@ -147,11 +137,6 @@ def _patch_session(monkeypatch, session):
 def _clock_at(start=1000.0):
     state = {'t': start}
     return state, lambda: state['t']
-
-
-# ---------------------------------------------------------------------------
-# The exact request
-# ---------------------------------------------------------------------------
 
 
 async def test_request_shape_and_scores(monkeypatch):
@@ -249,11 +234,6 @@ def test_constructor_survives_credential_lookup_failure(caplog):
     assert 'ClassifierScore[example-jev]' in caplog.text
 
 
-# ---------------------------------------------------------------------------
-# evaluate() guards
-# ---------------------------------------------------------------------------
-
-
 async def test_unconfigured_base_url_is_inert_without_any_io(monkeypatch):
     async def fail_get_session():
         pytest.fail('must not acquire a session when unconfigured')
@@ -322,11 +302,6 @@ async def test_parse_tier_spec_feeds_the_backend(monkeypatch):
     assert session.calls[0][1]['json']['state'] == {'content': 'hello'}
 
 
-# ---------------------------------------------------------------------------
-# Memo + single-flight: one request answers all kinds
-# ---------------------------------------------------------------------------
-
-
 async def test_sibling_kinds_share_one_request(monkeypatch):
     session = _json_response()
     _patch_session(monkeypatch, session)
@@ -357,11 +332,6 @@ async def test_failures_are_never_memoized(monkeypatch):
     assert first.outcome == 'http_5xx'
     assert second.outcome == 'http_5xx'
     assert len(session.calls) == 2
-
-
-# ---------------------------------------------------------------------------
-# Per-invocation outcome + duration attribution under concurrency
-# ---------------------------------------------------------------------------
 
 
 class _RoutedSession:
@@ -504,18 +474,11 @@ async def test_sibling_of_failed_flight_reports_score_unavailable(monkeypatch):
     for r in siblings:
         assert r.outcome == 'score_unavailable'
         assert r.score is None and r.duration is None
-    assert len(session.calls) == 1  # no sibling re-request for the same key
+    assert len(session.calls) == 1
 
-    # Failures are never memoized: a later invocation starts a fresh flight
-    # and again gets its own classified outcome.
     retry = await backend.evaluate('hello', 'intolerance')
     assert retry.outcome == 'http_5xx'
     assert len(session.calls) == 2
-
-
-# ---------------------------------------------------------------------------
-# Outcome classification
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -606,7 +569,7 @@ async def test_timeout_tuning_degrades_independently(caplog):
         (0, 10.0),
         ('x', 10.0),
         (60, 10.0),
-        (59.5, 10.0),  # aiohttp rounds the armed deadline UP to the next whole second…
+        (59.5, 10.0),
         (59.99, 10.0),
     ]:
         backend = _make_backend(_make_spec(timeout=raw))
@@ -626,11 +589,6 @@ async def test_accepted_timeouts_keep_the_rounded_deadline_below_the_class_budge
         assert math.ceil(backend.timeout) < 60, raw
 
 
-# ---------------------------------------------------------------------------
-# Circuit breaker integration through evaluate()
-# ---------------------------------------------------------------------------
-
-
 async def test_server_failures_trip_breaker_then_recover_via_probe(monkeypatch):
     state, clock = _clock_at()
     failing = _json_response(status=503, payload={})
@@ -645,7 +603,7 @@ async def test_server_failures_trip_breaker_then_recover_via_probe(monkeypatch):
 
     fast = await backend.evaluate('blocked')
     assert fast.outcome == 'skipped_breaker_open'
-    assert len(failing.calls) == 5  # fast-fail spent no request
+    assert len(failing.calls) == 5
 
     state['t'] += 61.0
     monkeypatch.setattr(systemone_mod, 'get_shared_session', _session_getter(healthy))
@@ -654,7 +612,6 @@ async def test_server_failures_trip_breaker_then_recover_via_probe(monkeypatch):
     assert probe.score == pytest.approx(0.91)
     assert len(healthy.calls) == 1
 
-    # Closed again: a fresh failure starts a new streak instead of tripping.
     monkeypatch.setattr(systemone_mod, 'get_shared_session', _session_getter(failing))
     again = await backend.evaluate('still-flaky')
     assert again.outcome == 'http_5xx'
@@ -669,7 +626,6 @@ async def test_caller_cancellation_abandons_half_open_probe(monkeypatch):
     await backend.evaluate('a')
     await backend.evaluate('b')
 
-    # Cooldown elapsed: the next request is the single HALF_OPEN probe.
     state['t'] += 6.0
 
     class _HangingSession:
@@ -681,7 +637,7 @@ async def test_caller_cancellation_abandons_half_open_probe(monkeypatch):
             return self._hold()
 
         async def _hold(self):
-            await asyncio.Event().wait()  # never set
+            await asyncio.Event().wait()
 
     hanging = _HangingSession()
     _patch_session(monkeypatch, hanging)
@@ -693,15 +649,9 @@ async def test_caller_cancellation_abandons_half_open_probe(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    # The abandoned probe re-opened the breaker: fast-fail without a request.
     blocked = await backend.evaluate('blocked-again')
     assert blocked.outcome == 'skipped_breaker_open'
     assert len(hanging.calls) == 1
-
-
-# ---------------------------------------------------------------------------
-# Parse-tier kind limit (≤26 Noul questions per request)
-# ---------------------------------------------------------------------------
 
 
 def test_parse_tier_rejects_more_than_26_kinds():
@@ -737,17 +687,6 @@ def test_parse_tier_accepts_exactly_26_kinds():
     spec = parsed['max-kinds']
     assert isinstance(spec, SystemOneClassifierSpec)
     assert len(spec.kinds) == SYSTEMONE_MAX_KINDS
-
-
-# ---------------------------------------------------------------------------
-# Response release / bounded-connector regressions
-#
-# The module-seam fakes above assert THAT release runs on every path past
-# the POST; the real-aiohttp tests below assert WHAT that release buys: a
-# response body the backend never reads must free its connector slot
-# immediately (aiohttp closes an unread body instead of pooling it), so a
-# bounded connector cannot be starved by status errors or cancellation.
-# ---------------------------------------------------------------------------
 
 
 class _UnreadableBodyResponse:
@@ -791,7 +730,7 @@ async def test_response_is_released_on_every_failure_path(monkeypatch, status, p
     result = await backend.evaluate('hello')
 
     assert result.outcome == expected
-    assert response.released  # an abandoned response would pin a connector slot
+    assert response.released
 
 
 async def test_response_is_released_after_a_fully_read_success(monkeypatch):
@@ -803,7 +742,7 @@ async def test_response_is_released_after_a_fully_read_success(monkeypatch):
     result = await backend.evaluate('hello')
 
     assert result.outcome == 'score'
-    assert response.released  # a no-op after a full read, but the slot is handed back
+    assert response.released
 
 
 async def test_caller_cancellation_releases_the_in_flight_response(monkeypatch):
@@ -813,19 +752,15 @@ async def test_caller_cancellation_releases_the_in_flight_response(monkeypatch):
     backend = _make_backend()
 
     task = asyncio.create_task(backend.evaluate('hello'))
-    await asyncio.sleep(0.05)  # the POST returned; json() is parked on the body
+    await asyncio.sleep(0.05)
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await task
 
-    assert response.released  # release runs during the cancellation unwind
+    assert response.released
 
 
-# Real aiohttp transport (no module-seam fakes): a local server keeps the
-# error bodies open, and the backend runs on a real bounded connector. The
-# backend always posts to the joined ``/v1/systemone`` path.
-
-_HOLD_OPEN_CHUNKS = 50  # ≤5 s worst-case hold so suite teardown never hangs
+_HOLD_OPEN_CHUNKS = 50
 
 
 def _hold_open_handler(status, first_chunk):
@@ -894,7 +829,7 @@ async def test_streaming_error_body_releases_the_bounded_connector(monkeypatch):
             timeout=10.0,
         )
         assert [r.outcome for r in results] == ['http_5xx'] * 3
-        assert len(session.connector._acquired) == 0  # every slot was handed back
+        assert len(session.connector._acquired) == 0
     finally:
         await session.close()
         await runner.cleanup()
@@ -907,7 +842,7 @@ async def test_cancellation_mid_streaming_body_releases_the_bounded_connector(mo
     the release it starved waiting for the abandoned connection."""
     runner, base_url = await _start_streaming_server(
         {
-            '/v1/systemone': _hold_open_handler(200, b'{"answers": {"intolerance": '),  # never completes
+            '/v1/systemone': _hold_open_handler(200, b'{"answers": {"intolerance": '),
             '/probe': _json_ok_handler({'answers': ANSWERS}),
         }
     )
@@ -917,7 +852,7 @@ async def test_cancellation_mid_streaming_body_releases_the_bounded_connector(mo
 
     try:
         task = asyncio.create_task(backend.evaluate('hello'))
-        await asyncio.sleep(0.2)  # headers + first chunk are in; json() reads the open body
+        await asyncio.sleep(0.2)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

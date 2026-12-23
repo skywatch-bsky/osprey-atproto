@@ -55,7 +55,6 @@
 
 set -euo pipefail
 
-# --- defaults ---------------------------------------------------------------
 
 SOURCE_REF="HEAD"
 PROJECT_DIR=""
@@ -84,7 +83,6 @@ REPO_ROOT="${PROJECT_DIR:-$(cd -- "$SCRIPT_DIR/.." && pwd)}"
 fail() { echo "SMOKE FAIL: $*" >&2; exit 1; }
 info() { echo "SMOKE: $*"; }
 
-# --- prerequisites ----------------------------------------------------------
 
 command -v git >/dev/null 2>&1 || fail "git is required"
 command -v docker >/dev/null 2>&1 || fail "docker is required"
@@ -93,7 +91,6 @@ docker compose version >/dev/null 2>&1 || fail "docker compose plugin is require
 git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
     || fail "$REPO_ROOT is not a git repository"
 
-# python3 with PyYAML, falling back to uv (uv run --no-project --with pyyaml).
 if command -v python3 >/dev/null 2>&1 && python3 -c 'import yaml' 2>/dev/null; then
     PY() { python3 "$@"; }
 elif command -v uv >/dev/null 2>&1; then
@@ -102,7 +99,6 @@ else
     fail "python3 with PyYAML (or uv) is required for the compose model transform"
 fi
 
-# --- operator mode: render-only assertions ----------------------------------
 
 if [[ "$OPERATOR_MODE" -eq 1 ]]; then
     info "operator mode: config-render assertions only (no boot)"
@@ -191,7 +187,6 @@ PYEOF
     exit 0
 fi
 
-# --- public smoke ------------------------------------------------------------
 
 info "source ref: $SOURCE_REF (repo: $REPO_ROOT)"
 
@@ -248,8 +243,6 @@ OSPREY_BLUESKY_PASSWORD=smoke-placeholder-password
 LABEL_VALUE_SOURCE_DIDS=["$SMOKE_LABELER_DID"]
 EOF
 
-# Reusable compose invocation: sanitized subprocess environment + the fixed
-# argument array every up/logs/exec/down call shares.
 COMPOSE_ARGS=(-p "$SMOKE_PROJECT" -f "$GENERATED" --project-directory "$SNAPSHOT" --env-file "$SMOKE_ENV")
 run_compose() {
     env -i \
@@ -263,7 +256,6 @@ render_base() {
         --project-directory "$SNAPSHOT" --env-file "$SMOKE_ENV" config
 }
 
-# --- hostile-env self-check ---------------------------------------------------
 # Compose interpolation precedence is shell env > env-file. The sanitized
 # env -i wrapper must therefore be airtight: with hostile values exported
 # in THIS shell, the render must be byte-identical to the clean render.
@@ -287,7 +279,6 @@ cmp -s "$CLEAN_RENDER" "$HOSTILE_RENDER" \
     || fail "sanitized-env self-check failed: hostile shell values changed the render"
 info "sanitized-env self-check passed (hostile shell values cannot reach interpolation)"
 
-# --- generate the isolated compose model --------------------------------------
 
 TRANSFORM="$WORK/transform.py"
 cat > "$TRANSFORM" <<'PYEOF'
@@ -384,16 +375,12 @@ grep -Eiq 'bsky\.network|ozone\.skywatch|mozzius|relay\.labeler|public\.api\.bsk
 grep -q 'http://127.0.0.1:9' "$GENERATED" \
     || fail "generated config lacks the dead-end PDS URL"
 
-# --- pre-existing Docker resources -------------------------------------------
 
 docker ps -a --format '{{.Names}} {{.ID}}' | sort > "$WORK/containers-before.txt"
 docker volume ls --format '{{.Name}}' | sort > "$WORK/volumes-before.txt"
 
 if [[ -n "$BASELINE" ]]; then
     [[ -f "$BASELINE" ]] || fail "baseline manifest not found: $BASELINE"
-    # The manifest records name and container ID per line; the current
-    # pre-existing set must agree on those pairs (status may legitimately
-    # differ if containers were restarted between recording and smoke).
     awk '/^--- live container set/,/^--- worker container image ids/' "$BASELINE" \
         | grep -E '^[a-zA-Z0-9_-]+ [0-9a-f]{12} ' \
         | awk '{print $1, $2}' | sort > "$WORK/manifest-containers.txt"
@@ -403,7 +390,6 @@ if [[ -n "$BASELINE" ]]; then
     info "baseline manifest cross-check passed"
 fi
 
-# --- teardown -----------------------------------------------------------------
 
 SMOKE_TORN_DOWN=0
 teardown() {
@@ -433,7 +419,6 @@ teardown() {
 }
 trap teardown EXIT INT TERM
 
-# --- boot the isolated stack ---------------------------------------------------
 
 info "starting the smoke stack (this builds the worker image on first run)"
 run_compose up -d --build \
@@ -441,7 +426,6 @@ run_compose up -d --build \
     redis snowflake-id-worker osprey-worker \
     || fail "docker compose up failed"
 
-# Bounded wait for healthchecks / completion / running states.
 wait_for_stack() {
     local deadline=$((SECONDS + 600))
     local ok=""
@@ -500,7 +484,6 @@ docker inspect --format '{{.State.Status}}' "$WORKER_CONTAINER" | grep -q runnin
     || fail "worker is not running after startup"
 info "worker booted on the example ruleset (no fatal startup error)"
 
-# --- send the ATProto-shaped fixture set ---------------------------------------
 
 PY "$SNAPSHOT/example_data/atproto_fixtures.py" > "$WORK/fixtures.jsonl" \
     || fail "fixture generation failed"
@@ -516,7 +499,6 @@ chq() {
         --query "$1" 2>/dev/null
 }
 
-# Bounded wait for the fixture rows to land in ClickHouse.
 deadline=$((SECONDS + 180))
 fixture_rows=0
 while (( SECONDS < deadline )); do
@@ -530,16 +512,11 @@ if [[ "${fixture_rows:-0}" -lt "$FIXTURE_COUNT" ]]; then
 fi
 info "all $FIXTURE_COUNT fixture events processed into ClickHouse"
 
-# --- assertions -----------------------------------------------------------------
 
-# (a) The must-match fixture's rule fired AND its PLANNED label effect is
-#     present in the execution results (planned emission — remote
-#     application never happens; see the outbound-effect policy above).
 must_match="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990101 AND PostSpamPatternMatchedRule = 1 AND arrayExists(x -> position(x, 'example-spam') > 0, __atproto_label)")"
 [[ "${must_match:-0}" -ge 1 ]] \
     || fail "must-match fixture did not produce its PLANNED example-spam label effect"
 
-# (c-language) The language-detection fixture fired (active by default).
 french="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990102 AND FrenchPostRule = 1 AND arrayExists(x -> position(x, 'example-french') > 0, __atproto_label)")"
 [[ "${french:-0}" -ge 1 ]] \
     || fail "language-detection fixture did not fire FrenchPostRule with its PLANNED label"
@@ -558,11 +535,9 @@ inert_jev="$(chq "SELECT count() FROM default.osprey_execution_results WHERE Jev
 [[ "${inert_title:-0}" -eq 0 ]] || fail "spam-title classifier fired without a staged checkpoint (must be inert)"
 [[ "${inert_jev:-0}" -eq 0 ]] || fail "System One classifier fired without a base_url (must be inert)"
 
-# (d) The no-match fixture produced no effects.
 no_match="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990106 AND arrayExists(x -> position(x, 'example-') > 0, __atproto_label)")"
 [[ "${no_match:-0}" -eq 0 ]] || fail "no-match fixture unexpectedly produced label effects"
 
-# (f) No unexpected RULE-evaluation errors across the fixture rows.
 rule_errors="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990101 AND 990120 AND __error_count > 0")"
 [[ "${rule_errors:-0}" -eq 0 ]] \
     || fail "unexpected rule-evaluation errors on fixture rows (__error_count > 0)"
@@ -586,7 +561,6 @@ restart_count="$(docker inspect --format '{{.RestartCount}}' "$WORKER_CONTAINER"
     || fail "expected at least one logged emission failure against the dead-end PDS (fixtures produced label effects) — none found"
 info "effect delivery correctly dead-ended ($emission_failures bounded failure(s) logged; worker alive, 0 restarts)"
 
-# --- done ----------------------------------------------------------------------
 
 info "ALL SMOKE ASSERTIONS PASSED"
 teardown

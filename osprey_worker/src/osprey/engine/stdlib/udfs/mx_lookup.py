@@ -27,5 +27,4 @@ class MXLookup(UDFBase[Arguments, str]):
         except NoAnswer, NXDOMAIN, YXDOMAIN, NoNameservers:
             raise ExpectedUdfException()
 
-        # Sort to keep the UDF deterministic.
         return min(answer.to_text() for answer in a_record_answers)

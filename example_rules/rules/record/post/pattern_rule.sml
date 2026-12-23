@@ -1,18 +1,3 @@
-# Example ruleset — the canonical plain pattern rule.
-#
-# Demonstrates:
-#   - RegexMatch inline in when_all with case_insensitive=True (never
-#     embed (?i) in the pattern itself)
-#   - a shared pattern constant (models/example_patterns.sml) reused by
-#     reference, because the same pattern feeds another rule file
-#   - a list-backed exact-match condition over lists/example_domains.yaml
-#     (ListContains over the domains extracted from the post's URLs)
-#   - infix `or` between bool conditions and a `not` label guard
-#
-# The conditions are deliberately fictional: the pattern matches fake
-# "examplecoin" giveaway spam and the domain list holds example.invalid
-# hosts, so a deterministic fixture can fire this rule on demand.
-
 Import(
   rules=[
     'models/base.sml',

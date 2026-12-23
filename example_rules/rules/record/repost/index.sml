@@ -1,5 +1,3 @@
-# Example ruleset — repost rules.
-
 Import(
   rules=[
     'models/base.sml',

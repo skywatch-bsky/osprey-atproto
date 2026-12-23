@@ -7,9 +7,6 @@ from typing_extensions import Protocol, TypeAlias
 T = TypeVar('T')
 
 
-# Comparison protocols
-
-
 class SupportsDunderLT(Protocol):
     def __lt__(self, __other: Any) -> bool: ...
 

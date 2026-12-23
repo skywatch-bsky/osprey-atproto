@@ -71,7 +71,6 @@ git -C "$SOURCE" rev-parse --verify "${RELEASE_SHA}^{commit}" >/dev/null 2>&1 \
 SCAN_DIR="$(mktemp -d /tmp/osprey-public-verify-XXXX)"
 trap 'rm -rf "$SCAN_DIR"' EXIT INT TERM
 
-# --- (a) tree-hash equality ---------------------------------------------------
 
 public_tree="$(gh api "repos/${REPO}/git/commits/${PUBLIC_SHA}" --jq '.tree.sha')" \
     || fail "could not read the public commit tree via gh api"
@@ -80,11 +79,7 @@ release_tree="$(git -C "$SOURCE" rev-parse "${RELEASE_SHA}^{tree}")"
     || fail "tree-hash mismatch: public ${public_tree} != release ${release_tree} (content differs, including gitlinks)"
 info "tree-hash equality verified: ${public_tree}"
 
-# --- (b) denylist scan over a fresh public archive ----------------------------
 
-# Prefer a clone of the actual public repo so the archive is built from the
-# published history; fall back to the source checkout only when it contains
-# PUBLIC_SHA (same-history case).
 ARCHIVE_REPO=""
 if git clone --quiet "https://github.com/${REPO}.git" "$SCAN_DIR/clone" 2>/dev/null; then
     ARCHIVE_REPO="$SCAN_DIR/clone"
@@ -129,7 +124,6 @@ case "$scan_status" in
 esac
 info "denylist scan passed: zero hits over the ${PUBLIC_SHA} archive"
 
-# --- (c) per-workflow CI status pinned to PUBLIC_SHA ---------------------------
 
 gh api "repos/${REPO}/actions/runs?head_sha=${PUBLIC_SHA}&per_page=100" > "$SCAN_DIR/runs.json" \
     || fail "could not list workflow runs for ${PUBLIC_SHA} via gh api"
@@ -141,7 +135,6 @@ import sys
 runs_path, public_sha = sys.argv[1], sys.argv[2]
 runs = json.load(open(runs_path)).get('workflow_runs', [])
 
-# Workflow display names as GitHub Actions renders them.
 expected = {
     'integration-tests': 'Integration Tests',
     'release-contract': 'Release Contract',

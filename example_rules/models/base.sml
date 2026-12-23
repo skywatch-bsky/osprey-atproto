@@ -1,11 +1,3 @@
-# Example ruleset — base model: the AT Protocol envelope at-kafka emits,
-# shared identity/account fields, and the time constants every rule file
-# should use (never write 24 * Hour inline).
-#
-# This file is the style reference for models: EntityJson for identity
-# entities, JsonData for record fields, Optional[...] only where a rule
-# genuinely distinguishes missing from empty.
-
 ActionName=GetActionName()
 
 UserId: Entity[str] = EntityJson(

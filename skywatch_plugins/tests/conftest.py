@@ -197,15 +197,11 @@ async def run_responsive(awaitable: Any, *, timeout: float = 2.0) -> Any:
             await heartbeat
         except asyncio.CancelledError:
             pass
-    # The operation-completion instant is itself a beat: a blocking tail that
-    # starves the final stretch shows up as last-heartbeat → completion gap.
-    # Liveness is evaluated on BOTH paths — a wrapped exception must not skip
-    # the diagnosis.
     beats.append(loop.time())
 
     elapsed = loop.time() - started
-    ticks = len(beats) - 1  # exclude the pre-operation beat
-    min_expected = max(1, int(elapsed / 0.05))  # 10x safety margin over the 5ms tick
+    ticks = len(beats) - 1
+    min_expected = max(1, int(elapsed / 0.05))
     starved = ticks < min_expected
     max_gap = max((b - a for a, b in zip(beats, beats[1:])), default=0.0)
     if max_gap > 0.1:

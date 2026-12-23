@@ -17,9 +17,6 @@ EOF
 }
 
 cli-osprey-worker() {
-    # Kafka bootstrap servers arrive as a JSON list (["kafka:29092"]) from the
-    # compose env and the CLI wants a comma-separated list, so strip the JSON
-    # punctuation here rather than reformat the compose env.
     exec uv run osprey-async-cli run \
         --rules-path "${OSPREY_RULES_PATH:-./example_rules/}" \
         --with-plugins \
@@ -32,9 +29,6 @@ cli-osprey-worker() {
 }
 
 cli-run-tests() {
-  # Only use in CI via harbormaster buildkite run_tests VARIANT PROJECT [directories]
-  # Docker command will be run-tests --junitxml=/osprey/junit-pytest.xml [directory]
-  # Last argument is the directory, the rest are pytest args
   exec uv run pytest "${@}"
 }
 

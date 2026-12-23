@@ -1,16 +1,3 @@
-# Example ruleset — System One classifier rule (INERT WITHOUT ENDPOINT).
-#
-# Demonstrates: ClassifierScore with the systemone backend. One
-# POST {base_url}/v1/systemone request carries every configured kind
-# (CoPE-B-S1 answers up to 26 typed questions per pass; the Jev cloud runs
-# them in parallel); the instructions live in config/classifiers.yaml
-# (entry example-jev-intolerance). The empty base_url keeps the UDF a
-# no-op that returns None — the rule never fires. Activation: set base_url
-# to the Jev cloud (https://api.typesafe.ai) or a self-hosted System
-# One-spec server root (e.g. an SGLang container serving
-# zentropi-ai/cope-b-s1), and point OSPREY_TYPESAFE_API_KEY at a real key
-# via your docker-compose.override.yaml.
-
 Import(
   rules=[
     'models/base.sml',

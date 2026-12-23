@@ -18,7 +18,6 @@ class ExternalService(ABC, Generic[KeyT, ValueT]):
     def get_from_service(self, key: KeyT) -> ValueT:
         raise NotImplementedError
 
-    # Not abstract because not all services support batching multiple keys
     def batch_get_from_service(self, keys: Sequence[KeyT]) -> Sequence[Result[ValueT, Exception]]:
         raise NotImplementedError
 

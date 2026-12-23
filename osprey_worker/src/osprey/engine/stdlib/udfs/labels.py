@@ -36,7 +36,6 @@ class LabelArguments(ArgumentsBase):
     """An entity to mutate a label on."""
     label: ConstExpr[str]
     """The label to mutate."""
-    # NOTE(@elijaharita): this is being re-added because removing it breaks backwards compatibility.
     delay_action_by: Optional[TimeDeltaT] = None
     """Optional: Delays a label action by a specified `TimeDeltaT` time if Osprey is configured to."""
     apply_if: Optional[RuleT] = None
@@ -53,7 +52,6 @@ def synthesize_effect(status: LabelStatus, arguments: LabelArguments) -> LabelEf
         expires_after=TimeDeltaT.inner_from_optional(arguments.expires_after),
         delay_action_by=TimeDeltaT.inner_from_optional(arguments.delay_action_by),
         dependent_rule=arguments.apply_if,
-        # Suppress the effect when an explicit apply_if rule failed to resolve.
         suppressed=arguments.has_argument_ast('apply_if') and arguments.apply_if is None,
     )
 
@@ -254,7 +252,6 @@ class HasLabel(
             and (desired_delay is None or actual_delay > desired_delay)
         )
 
-    # The legacy sync provider has no labeler filter; both sync entry points ignore it.
     def execute(self, execution_context: ExecutionContext, arguments: HasLabelArguments) -> bool:
         label_provider = execution_context.get_udf_helper(self)
         accessor = execution_context.get_external_service_accessor(label_provider)
@@ -296,7 +293,6 @@ class HasLabel(
         accessor = execution_context.get_external_service_accessor(label_provider)
 
         if len(unique_entities) == 1:
-            # The routing key groups batches by entity, so this is the expected path.
             entity_labels_pb2 = accessor.get(unique_entities.pop())
             output = []
             for args in arguments:
@@ -307,4 +303,3 @@ class HasLabel(
             return output
 
         raise NotImplementedError
-        #         output.append(Ok(self._execute(execution_context, args, entity_to_labels[args.entity].value)))  # type: ignore

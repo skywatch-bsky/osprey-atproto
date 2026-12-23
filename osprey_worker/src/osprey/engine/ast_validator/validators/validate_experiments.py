@@ -37,7 +37,6 @@ class ValidateExperiments(BaseValidator, HasInput[Dict[str, grammar.Call]], HasR
         super().__init__(context)
 
     def run(self) -> None:
-        # all the needed validation is done in the experiment UDFs which is called from ValidateCallKwargs
         self.context.validator_depends_on(validator_classes=[ValidateCallKwargs, FeatureNameToEntityTypeMapping])
         self._experiment_nodes: Dict[str, grammar.Call] = self.context.get_validator_input(type(self), {})
 

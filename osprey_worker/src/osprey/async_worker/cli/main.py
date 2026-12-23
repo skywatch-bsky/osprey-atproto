@@ -34,7 +34,6 @@ from osprey.worker.sinks.utils.acking_contexts_base import BaseAckingContext, No
 
 logger = get_logger(__name__)
 
-# How long to let the sink drain the in-flight action on shutdown before cancelling.
 _GRACEFUL_SHUTDOWN_SECONDS = 10.0
 
 
@@ -140,9 +139,6 @@ def build_kafka_input_stream(
     """
     from kafka import KafkaConsumer
 
-    # Manual commit: AsyncKafkaInputStream commits offsets only after a polled
-    # batch has been handed to (and processed by) the rules sink, so a crash
-    # mid-batch reprocesses rather than silently dropping actions (at-least-once).
     consumer = KafkaConsumer(
         topic,
         bootstrap_servers=[s.strip() for s in bootstrap_servers.split(',') if s.strip()],
@@ -199,12 +195,8 @@ def run(
     logger.info(f'Rules path: {rules_path}')
     logger.info(f'Max concurrent UDFs: {max_concurrent}')
 
-    # Side-effecting: configures the global CONFIG singleton and worker-type tag.
     init_config()
 
-    # --with-plugins loads the async plugin system (osprey_async_plugin entry
-    # points plus the first-party async stdlib plugin): plugin UDFs, validators,
-    # and output sinks. The default branch uses stdlib UDFs and a stdout sink.
     engine: AsyncOspreyEngine
     output_sink: AsyncBaseOutputSink
     if with_plugins:
@@ -213,7 +205,6 @@ def run(
         engine, udf_helpers = bootstrap_stdlib_engine(rules_path)
         output_sink = AsyncStdoutOutputSink()
 
-    # Input stream
     input_stream: AsyncBaseInputStream[BaseAckingContext[Action]]
     if input_source == 'kafka':
         logger.info(f'Consuming from Kafka topic {kafka_topic!r} at {kafka_bootstrap_servers}')
@@ -226,7 +217,6 @@ def run(
     elif input_file:
         input_stream = AsyncFileInputStream(input_file)
     else:
-        # No input — just validate the worker boots correctly
         input_stream = AsyncStaticInputStream([])
 
     rules_sink = AsyncRulesSink(
@@ -250,7 +240,6 @@ def run(
 
         sink_task = asyncio.create_task(rules_sink.run())
 
-        # Wait for either the sink to finish or a shutdown signal
         stop_task = asyncio.create_task(stop_event.wait())
         await asyncio.wait([sink_task, stop_task], return_when=asyncio.FIRST_COMPLETED)
 
@@ -259,18 +248,9 @@ def run(
 
         sink_error: BaseException | None = None
         if sink_task.done():
-            # The sink finished on its own rather than via a shutdown signal —
-            # surface any fatal error instead of reporting a clean shutdown.
             sink_error = sink_task.exception()
             await rules_sink.stop()
         else:
-            # Graceful shutdown under a single bounded budget covering BOTH
-            # stopping the input stream (which can itself block, e.g. Kafka
-            # consumer.close()) and draining the in-flight action. The input
-            # stream is stopped first so the action can finalize through the
-            # stream's own shutdown path (the coordinator stream acks/nacks and
-            # graceful-disconnects after the current yield resumes); we fall back
-            # to cancellation only if the whole thing overruns the budget.
             async def _stop_and_drain() -> None:
                 await rules_sink.stop()
                 await sink_task
@@ -288,7 +268,7 @@ def run(
                     except asyncio.CancelledError:
                         pass
             except Exception:
-                pass  # a sink failure is surfaced via sink_error below
+                pass
             if sink_task.done() and not sink_task.cancelled():
                 sink_error = sink_task.exception()
 

@@ -43,14 +43,11 @@ import sys
 from datetime import datetime, timezone
 from typing import Any
 
-# Deterministic fixture identity space: fictional DIDs (did:plc: + base32ish
-# padding), handles under example.invalid, and rkeys with a readable stem.
 _FIXTURE_DID_PREFIX = 'did:plc:fixture'
 _RKEY_COUNTER = 0
 
 
 def _did(stem: str) -> str:
-    # Pad to a plausible did:plc length (24 chars after the prefix).
     padded = (stem + 'aaaaaaaaaaaaaaaaaaaaaa')[:24]
     return f'{_FIXTURE_DID_PREFIX}{padded}'
 
@@ -145,8 +142,6 @@ def _account_event(*, action_id: int, did: str, status: str, active: bool) -> di
         },
     }
 
-
-# --- Fixture builders -------------------------------------------------------
 
 
 def must_match_pattern_post() -> dict[str, Any]:
@@ -255,9 +250,7 @@ def account_takedown() -> dict[str, Any]:
     )
 
 
-# --- Fixture registry -------------------------------------------------------
 
-# (name, expected outcome) — builders are resolved by name from this list.
 FIXTURES: list[tuple[str, str]] = [
     (
         'must_match_pattern_post',

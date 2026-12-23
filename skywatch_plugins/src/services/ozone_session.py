@@ -112,8 +112,6 @@ class OzoneSession:
                             f'{f", remaining: {remaining}" if remaining is not None else ""}'
                         )
                         time.sleep(wait_seconds)
-                        # Reset transient error backoff — rate limit waiting is a separate
-                        # concern, and successful rate limit recovery means the server is healthy
                         backoff.succeed()
                         continue
 
@@ -139,7 +137,6 @@ class OzoneSession:
                     return
 
                 except requests.exceptions.HTTPError:
-                    # Non-retryable client error (4xx except 429, which is handled above)
                     logger.error(f'Non-retryable error during session creation: {response.status_code}')
                     raise
 
@@ -173,8 +170,6 @@ class OzoneSession:
                     )
 
                     if response.status_code == 429:
-                        # 429 waits don't consume transient retry budget — consistent
-                        # with _create_session() where 429 retries are infinite
                         wait_seconds = self._parse_rate_limit_reset(response)
                         logger.warning(f'Rate limited during session refresh, waiting {wait_seconds:.1f}s until reset')
                         time.sleep(wait_seconds)
@@ -209,7 +204,6 @@ class OzoneSession:
                     return
 
                 except requests.exceptions.HTTPError:
-                    # Non-429, non-401/403 client error — fall back to create
                     logger.warning(
                         f'Unexpected HTTP error {response.status_code} during session refresh, '
                         f'falling back to create_session'
@@ -228,7 +222,6 @@ class OzoneSession:
                     time.sleep(delay)
                     continue
 
-            # All transient retries exhausted
             logger.warning(
                 f'Session refresh failed after {_MAX_REFRESH_RETRIES} transient failures, '
                 f'falling back to create_session'
@@ -315,8 +308,6 @@ class AsyncOzoneSession:
             raise ValueError(
                 'OSPREY_BLUESKY_IDENTIFIER and OSPREY_BLUESKY_PASSWORD must be set in environment variables'
             )
-        # Created lazily on first use: asyncio.Lock binds to the running loop,
-        # which does not exist at hookimpl time.
         self._session_lock: Optional[asyncio.Lock] = None
 
     @classmethod
@@ -458,8 +449,6 @@ class AsyncOzoneSession:
                         f'{f", remaining: {remaining}" if remaining is not None else ""}'
                     )
                     await asyncio.sleep(wait_seconds)
-                    # Rate-limit recovery is a separate concern from transient
-                    # failures; a healthy reset re-arms the backoff.
                     backoff.succeed()
                     continue
 
@@ -485,7 +474,6 @@ class AsyncOzoneSession:
                 return
 
             except aiohttp.ClientResponseError:
-                # Non-retryable client error (4xx except 429, handled above).
                 logger.error(f'Non-retryable error during session creation: {response.status}')
                 raise
 

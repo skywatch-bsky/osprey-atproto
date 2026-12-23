@@ -28,7 +28,6 @@ def _make_engine_with_stub_compile(initial_graph, recompile_graph):
             udf_registry=udf_registry,
         )
 
-    # Register what subsequent compiles should return.
     engine._stub_recompile_graph = recompile_graph
     return engine
 
@@ -120,8 +119,6 @@ async def test_handle_updated_sources_nulls_parents_on_old_graph():
     nulled so refcount reclaims the old graph without waiting for gen-2 GC.
     The NEW graph's parents must be left intact."""
 
-    # Old graph: two mock sources, each with a fake ast_root whose iter_nodes
-    # walk yields three nodes carrying a `parent` attribute.
     def make_nodes(n):
         return [MagicMock(parent=MagicMock(name=f'parent_{i}')) for i in range(n)]
 
@@ -129,8 +126,6 @@ async def test_handle_updated_sources_nulls_parents_on_old_graph():
     new_nodes_per_source = [make_nodes(2)]
 
     def fake_iter_nodes(root):
-        # The patched iter_nodes is called with source.ast_root; we look it up
-        # via the identity of the source it came from (mock attribute chain).
         return iter(root._test_nodes)
 
     def make_sources(nodes_per_source):
@@ -157,12 +152,10 @@ async def test_handle_updated_sources_nulls_parents_on_old_graph():
     ):
         await engine._handle_updated_sources()
 
-    # OLD graph nodes: every parent nulled.
     for nodes in old_nodes_per_source:
         for n in nodes:
             assert n.parent is None, 'old-graph AST node still has a parent'
 
-    # NEW graph nodes: parents untouched.
     for nodes in new_nodes_per_source:
         for n in nodes:
             assert n.parent is not None, 'new-graph AST node parent was wrongly nulled'
@@ -209,19 +202,16 @@ def test_break_old_graph_cycles_evicts_reverted_content_from_ast_cache():
     before = set(parsed_ast_root_cache.keys())
     try:
         old_src = Source(path=path, contents=content)
-        assert rule_parent_type(old_src.ast_root) == 'Assign'  # fresh parse: Rule is assigned
+        assert rule_parent_type(old_src.ast_root) == 'Assign'
         assert old_src in parsed_ast_root_cache
 
-        # New graph changes this file (different content) -> old content is discarded.
         new_src = Source(path=path, contents="Other = Rule(\n    when_all=[False],\n    description='y',\n)\n")
         old_graph = MagicMock(validated_sources=MagicMock(sources=[old_src]))
         new_graph = MagicMock(validated_sources=MagicMock(sources=[new_src]))
 
         AsyncOspreyEngine._break_old_graph_cycles(old_graph, new_graph)
 
-        # Discarded content must be evicted so a later recurrence re-parses fresh.
         assert old_src not in parsed_ast_root_cache, 'reverted content left in cache -> parent-nulled Root reused'
-        # Re-using the exact content now yields an intact AST (Rule still assigned).
         assert rule_parent_type(Source(path=path, contents=content).ast_root) == 'Assign'
     finally:
         for key in list(parsed_ast_root_cache.keys()):

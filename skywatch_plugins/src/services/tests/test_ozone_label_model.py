@@ -80,11 +80,9 @@ class TestOzoneLabelModelDatabaseConnection:
         with scoped_session(database='ozone_db') as session:
             engine = session.get_bind()
 
-            # Create the label table using ozone_metadata (not shared metadata)
             ozone_metadata.create_all(engine)
 
             try:
-                # Seed test data
                 test_rows = [
                     {
                         'id': 1,
@@ -113,7 +111,6 @@ class TestOzoneLabelModelDatabaseConnection:
                     session.execute(stmt)
                 session.commit()
 
-                # Query and verify the seeded data
                 from sqlalchemy import select
 
                 stmt = select(OzoneLabelModel).order_by(OzoneLabelModel.id)

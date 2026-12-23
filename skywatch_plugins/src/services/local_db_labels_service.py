@@ -150,10 +150,8 @@ class LocalDbLabelsService(LabelsServiceBase):
 
                 yield labels
 
-                # Compute delta and apply to Ozone + local table
                 for val in old_labels.labels:
                     if val not in labels.labels:
-                        # Label removed — negate in Ozone, delete from local table
                         if self._ozone_client:
                             try:
                                 self._ozone_client.add_or_remove_label(
@@ -165,7 +163,6 @@ class LocalDbLabelsService(LabelsServiceBase):
                             except Exception as e:
                                 logger.error(f'Failed to remove label {val} from Ozone for {entity_key}: {e}')
 
-                        # Write-through: delete from local table
                         if self._labeler_did:
                             stmt_del = delete(LabelsModel).where(
                                 LabelsModel.src == self._labeler_did,
@@ -177,7 +174,6 @@ class LocalDbLabelsService(LabelsServiceBase):
                 for val in labels.labels:
                     if val in old_labels.labels:
                         continue
-                    # Label added — add in Ozone, upsert to local table
                     if self._ozone_client:
                         try:
                             self._ozone_client.add_or_remove_label(
@@ -189,7 +185,6 @@ class LocalDbLabelsService(LabelsServiceBase):
                         except Exception as e:
                             logger.error(f'Failed to add label {val} to Ozone for {entity_key}: {e}')
 
-                    # Write-through: upsert to local table
                     if self._labeler_did:
                         stmt_ups = insert(LabelsModel).values(
                             src=self._labeler_did,

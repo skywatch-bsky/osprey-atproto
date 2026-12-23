@@ -143,7 +143,6 @@ def test_sync_async_sinks_match_eligible_effect_trace(
                         ),
                     )
                 )
-    # A separate bucket for each effect preserves the generated mixed-type order.
     result = SimpleNamespace(
         action=SimpleNamespace(action_id=action_id), effects={index: [effect] for index, effect in enumerate(effects)}
     )

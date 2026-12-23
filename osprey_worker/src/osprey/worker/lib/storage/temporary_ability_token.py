@@ -95,7 +95,7 @@ class TemporaryAbilityToken(Model):
                 return ConsumptionResult.TOKEN_EXPIRED
 
             ability_token.consumed_by_email = user_email
-            cls._test_only_pre_consume_lock()  # needed to simulate multiple simultaneous consumptions when testing
+            cls._test_only_pre_consume_lock()
             session.add(ability_token)
             return ConsumptionResult.SUCCESS
 

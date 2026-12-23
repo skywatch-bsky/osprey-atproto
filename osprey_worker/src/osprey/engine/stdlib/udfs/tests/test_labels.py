@@ -134,7 +134,6 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             LabelReasons({'ExpiringReason': LabelReason(expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)))}),
             True,
         ),
-        # Regression: expired reason where expires_at has second=0 should still be treated as expired
         (
             'added',
             None,

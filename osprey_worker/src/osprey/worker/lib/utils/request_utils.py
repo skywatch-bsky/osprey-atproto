@@ -31,9 +31,6 @@ class SessionWithRetries:
         session = requests.Session()
         session.headers['User-Agent'] = f'Osprey HTTP Client/{version} Environment/{environment}'
 
-        # The default adapters are mounted for HTTP and HTTPS with requests.adapters.DEFAULT_POOLSIZE
-        # pool_connections and pool_maxsize, so this is mimicking that behavior with the option
-        # to override the pool sizes.
         session.mount(
             'https://',
             requests.adapters.HTTPAdapter(

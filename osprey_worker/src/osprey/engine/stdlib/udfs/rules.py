@@ -17,7 +17,6 @@ _HAS_FORMAT_STRING_RE = re.compile(r'\{([^\d\W]\w*)\}')
 
 
 class RuleArguments(ArgumentsBase):
-    # TODO - Should we require that this is a list literal? If so, should we require it be non-empty?
     when_all: List[bool]
     description: str
 
@@ -91,7 +90,6 @@ class Rule(UDFBase[RuleArguments, RuleT]):
 
         value_result = all(arguments.when_all)
 
-        # `metric`-prefixed rules are retained for monitoring compatibility.
         if self.name.lower().startswith('metric'):
             metrics.increment(
                 'execute',
@@ -106,9 +104,7 @@ class Rule(UDFBase[RuleArguments, RuleT]):
 
 
 class WhenRulesArguments(ArgumentsBase):
-    # TODO - Should we require this be non-empty?
     rules_any: List[RuleT]
-    # TODO - Should we require this be non-empty?
     then: List[EffectBase]
 
 
@@ -126,7 +122,6 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
     category = UdfCategories.ENGINE
 
     def resolve_arguments(self, execution_context: ExecutionContext, call_executor: CallExecutor) -> WhenRulesArguments:
-        # Resolve list items individually so one failed item does not invalidate the entire list.
         then_node = call_executor.dependent_node_dict['then']
         rules_any_node = call_executor.dependent_node_dict['rules_any']
 
@@ -153,13 +148,11 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
                 else:
                     failed_rule_names.append('<unknown>')
 
-        # 4. Store audit state for execute() to consume.
         # Safe because WhenRules is synchronous (execute_async=False) and CallExecutor.execute()
         # calls resolve_arguments() then execute() without yielding to the event loop.
         self._failed_rule_names = failed_rule_names
         self._then_failed = then_failed
 
-        # 5. Construct the resolved arguments, based on our custom argument resolution.
         return cast(
             WhenRulesArguments,
             call_executor.unresolved_arguments.update_with_resolved({'then': then_value, 'rules_any': rules_any_value}),

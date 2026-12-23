@@ -11,10 +11,8 @@ class OspreyInvariantGeneric(Generic[_T]):
     Any as its inner type.
     """
 
-    # Enforce that any TypeVar used in this class actually is invariant.
     def __class_getitem__(cls, args: Union[type, Tuple[type, ...]]) -> type:
-        # Mypy is super unhappy with all this runtime stuff, so lots of `Any`s and ignores
-        generic_alias: Any = super().__class_getitem__(args)  # type: ignore # Missing from Generic stub
+        generic_alias: Any = super().__class_getitem__(args)  # type: ignore
         params: Tuple[Any, ...] = generic_alias.__parameters__
         if len(params) > 0:
             if len(params) != 1:

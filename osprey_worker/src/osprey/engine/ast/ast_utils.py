@@ -10,8 +10,6 @@ def iter_fields(node: 'ASTNode') -> Iterator[str]:
     """Figure out the fields to iterate over from a given class, given its
     annotations to define ordering.
     """
-    # As of c-python 3.6, dict is guaranteed to be insertion-ordered. We can use this,
-    # to make a simple ordered set.
     ordered_mro = {}
 
     def traverse_mro(klass: Any) -> None:
@@ -27,8 +25,6 @@ def iter_fields(node: 'ASTNode') -> Iterator[str]:
 
     for klass in ordered_mro:
         for field in getattr(klass, '__annotations__', ()):
-            # Do not iterate fields that were already iterated - and ignore `span/parent` fields,
-            # as they are generally irrelevant for field iteration.
             if field not in ('span', 'parent', 'can_extract', 'is_constant') and field not in seen_fields:
                 yield field
 
@@ -94,7 +90,6 @@ def replace_from_root(source: 'ASTNode', replacement: 'ASTNode') -> Statement:
     """Given a source node, traverse to the root statement, and replace all instances of `source` with `replacement`,
     returning the root statement. This is useful if you want to perform some AST mutation to provide as a suggestion
     to the end-user."""
-    # Find the root statement:
     statement: ASTNode = source
     while not isinstance(statement.parent, Root) and statement.parent:
         statement = statement.parent
@@ -108,7 +103,6 @@ def replace_from_root(source: 'ASTNode', replacement: 'ASTNode') -> Statement:
         # as well as their spans are equal.
         return isinstance(node, ASTNode) and node.span == source.span and node == source
 
-    # Replace the node with the replacement.
     def _replace_inner(root: 'ASTNode') -> None:
         for field_name, field_value in iter_field_values(root):
             if is_source(field_value):

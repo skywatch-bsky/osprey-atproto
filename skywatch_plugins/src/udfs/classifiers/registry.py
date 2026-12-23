@@ -84,7 +84,7 @@ def get_spec(classifier_id: str) -> Union[ClassifierSpec, None]:
     with _lock:
         if _specs is None:
             _load()
-        assert _specs is not None  # for type checkers; _load always assigns
+        assert _specs is not None
         return _specs.get(classifier_id)
 
 

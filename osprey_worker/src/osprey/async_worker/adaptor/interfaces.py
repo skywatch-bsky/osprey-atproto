@@ -58,11 +58,9 @@ class AsyncUDFBase(UDFBase[Arguments, RValue]):
                 origin = typing_inspect.get_origin(generic_base)
                 if origin in (UDFBase, AsyncUDFBase) or (hasattr(origin, '__mro__') and UDFBase in origin.__mro__):
                     args = typing_inspect.get_args(generic_base)
-                    # Only return if args are concrete (not TypeVars)
                     if args and not any(isinstance(a, TypeVar) for a in args):
                         return args
 
-        # Fallback to parent
         return super()._get_udf_base_args()
 
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> RValue:
@@ -116,8 +114,6 @@ class AsyncBatchableUDFBase(BatchableUDFBase[Arguments, RValue, BatchableArgumen
     ) -> Sequence[Result[RValue, Exception]]:
         raise NotImplementedError
 
-
-# --- Output sinks and input streams (unchanged) ---
 
 
 class AsyncBaseOutputSink(abc.ABC):

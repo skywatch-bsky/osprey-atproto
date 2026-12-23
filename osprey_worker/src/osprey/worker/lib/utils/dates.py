@@ -25,7 +25,6 @@ def snowflake_to_datetime(snowflake: Union[str, int]) -> datetime:
     """Extract the timestamp from a Snowflake and return a UTC datetime."""
     time_portion = int(snowflake) >> 22
     if time_portion == 0:
-        # Probably not a real snowflake
         raise SnowflakeParseError(f"Doesn't look like a valid Snowflake: {snowflake}")
     return datetime.fromtimestamp((time_portion + OSPREY_EPOCH) / 1000.0, pytz.UTC)
 

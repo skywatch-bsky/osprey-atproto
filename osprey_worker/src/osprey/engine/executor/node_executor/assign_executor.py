@@ -14,13 +14,11 @@ class AssignExecutor(BaseNodeExecutor[Assign, Any]):
     node_type = Assign
 
     def execute(self, execution_context: 'ExecutionContext') -> Any:
-        # We want to store a value in the output even if the dependency node failed.
         resolved_maybe_error = execution_context.resolved(self._node.value, return_none_for_failed_values=True)
 
         if self._node.should_extract:
             execution_context.set_output_value(self._node.target.identifier, resolved_maybe_error)
 
-        # Re-fetch to throw an exception in case our dependency node failed.
         resolved_not_error = execution_context.resolved(self._node.value, return_none_for_failed_values=False)
         return resolved_not_error
 

@@ -80,7 +80,6 @@ def to_display_str(t: Optional[type], include_quotes: bool = True) -> str:
             origin_name = get_origin_name(inner_t)
             args = get_args(inner_t)
 
-            # Special case Optional
             args_without_none = [arg for arg in args if arg is not type(None)]  # noqa: E721
             if is_union_type(inner_t) and len(args) == 2 and type(None) in args and len(args_without_none) == 1:
                 (optional_arg,) = args_without_none
@@ -160,7 +159,6 @@ def validate_kwarg_node_type(
 ) -> Optional[_T]: ...
 
 
-# See https://gitlab.com/pycqa/flake8/issues/423
 @overload  # noqa: F811
 def validate_kwarg_node_type(  # noqa: F811
     context: 'ValidationContext',
@@ -173,7 +171,6 @@ def validate_kwarg_node_type(  # noqa: F811
 ) -> object: ...
 
 
-# See https://gitlab.com/pycqa/flake8/issues/423
 def validate_kwarg_node_type(  # noqa: F811
     context: 'ValidationContext',
     udf: object,

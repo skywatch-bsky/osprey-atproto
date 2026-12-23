@@ -21,8 +21,6 @@ if TYPE_CHECKING:
     from osprey.engine.ast_validator.validation_context import ValidationContext
 
 
-# Make a copy of the validator registry so we can add extra query-only validators and remove validators that
-# shouldn't run on queries.
 REGISTRY = ValidatorRegistry.from_validator_classes(
     {
         validator

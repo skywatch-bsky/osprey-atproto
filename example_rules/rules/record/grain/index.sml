@@ -1,7 +1,3 @@
-# Example ruleset — social.grain.actor.profile rules (light exemplar for a
-# third-party app collection). Rules may live directly in the index file
-# when a record type has exactly one small rule, as here.
-
 Import(
   rules=[
     'models/base.sml',

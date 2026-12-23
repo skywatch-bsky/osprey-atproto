@@ -48,9 +48,6 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# Tracked compose files: the rendered-from template plus the test overlay.
-# The rendered docker-compose.yaml (cp from the template) is operator-local
-# and never tracked.
 COMPOSE_FILES = (
     REPO_ROOT / 'docker-compose.yaml.example',
     REPO_ROOT / 'docker-compose.test.yaml',
@@ -58,14 +55,6 @@ COMPOSE_FILES = (
 
 ENV_EXAMPLE = REPO_ROOT / '.env.example'
 
-# Literal credential-assignment shapes that must never appear in the
-# tracked compose files. Only GENERIC shapes live here — operator-specific
-# values (the deployment password, PDS host, tailnet hosts/IPs, Shield
-# endpoint) are deliberately NOT in this tracked test: they must never
-# reach the public repo at all, and are enforced by the operator-supplied
-# denylist at the release gate (Phase 4.3) and verify_public_release.sh.
-# The bare hostname "clickhouse" is fine (OSPREY_CLICKHOUSE_HOST etc.);
-# only password assignments count.
 LITERAL_CREDENTIAL_PATTERNS = (
     re.compile(r'(?i)OSPREY_CLICKHOUSE_PASSWORD=clickhouse\b'),
     re.compile(r'(?i)CLICKHOUSE_PASSWORD[=:]\s*clickhouse\b'),
@@ -116,8 +105,6 @@ def test_env_example_covers_compose_vars() -> None:
     for path in COMPOSE_FILES:
         text = _read(path)
         for line in text.splitlines():
-            # Commented-out config (e.g. the paused PII block) is not a live
-            # reference — the plan keeps it commented in the public tree.
             if line.lstrip().startswith('#'):
                 continue
             for match in ENV_VAR_REF.finditer(line):
@@ -176,8 +163,6 @@ def test_docker_compose_config_renders() -> None:
     for stream_name, stream in (('stdout', proc.stdout), ('stderr', proc.stderr)):
         assert 'variable is not set' not in stream, f'unset-variable warning in {stream_name}: {stream}'
     rendered = proc.stdout
-    # The interpolated DSN must carry a non-empty password (i.e. the value
-    # actually resolved, rather than interpolating to blank).
     dsn = re.search(r'postgresql://osprey:([^@]*)@postgresosprey', rendered)
     assert dsn is not None, 'no interpolated Postgres DSN found in rendered config'
     assert dsn.group(1) != '', 'POSTGRES_PASSWORD interpolated to an empty value'

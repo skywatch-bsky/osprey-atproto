@@ -120,8 +120,6 @@ async def main() -> int:
         assert sink._ch_table == TABLE, f'wiring mistake: sink targets {sink._ch_table!r}'
         _step(f'sink wired through env→Config bridge; table asserted = {sink._ch_table}')
 
-        # Phase 1: batch flush with an unseen field → lazy DESCRIBE +
-        # ALTER TABLE ADD COLUMN schema evolution through the native client.
         now = datetime.now()
         for i in range(3):
             await sink.push(
@@ -149,7 +147,6 @@ async def main() -> int:
         assert rows[0][3] == 0 and rows[1][3] is None
         _step('read-back via native async client verified (schema-evolved columns included)')
 
-        # Phase 2: budget-deferred slow insert delivered through stop().
         proxy = _SlowInsertProxy(client, delay_seconds=1.5)
         sink._ch_client = proxy
         sink._ch_batch_size = 1
@@ -167,7 +164,6 @@ async def main() -> int:
         assert sink._ch_client is None, 'client closed only after the deferred insert drained'
         _step('stop() drained the deferred insert to delivery through the still-open native client')
 
-        # Live sync-path check on the same server.
         sync2 = _sync_client()
         try:
             assert sync2.query('SELECT 1').result_rows == [(1,)]

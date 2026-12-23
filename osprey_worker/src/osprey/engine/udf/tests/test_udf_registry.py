@@ -81,9 +81,7 @@ def test_no_merge_conflict() -> None:
 
 
 def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
-    # Complex types
     class ComplexParamArguments(ArgumentsBase):
-        # This is a type you can't write in the rules language
         p: Tuple[str, ...]
 
     class ComplexParamUdf(UDFBase[ComplexParamArguments, str]):
@@ -94,7 +92,6 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
         def execute(self, execution_context: ExecutionContext, arguments: ArgumentsBase) -> Tuple[str, ...]:
             return tuple()
 
-    # Generics
     A = TypeVar('A')
     B = TypeVar('B')
 

@@ -34,19 +34,16 @@ class Generic2(OspreyInvariantGeneric[_T]):
 @pytest.mark.parametrize(
     'type_t, accepted_type_t, is_compatible',
     [
-        # Simple types
         (int, int, True),
         (int, float, True),
         (int, bool, False),
         (bool, int, False),
         (float, int, False),
-        # Class types
         (A, B, False),
         (A, A, True),
         (B, A, True),
         (C, A, True),
         (C, B, True),
-        # Union types
         (int, Optional[int], True),
         (None, Optional[int], True),
         (Optional[int], int, False),
@@ -57,13 +54,11 @@ class Generic2(OspreyInvariantGeneric[_T]):
         (bool, Union[int, bool], True),
         (A, Union[A, B], True),
         (C, Union[A, C], True),
-        # List types (guh!)
         (List[int], List[int], True),
         (List[float], List[int], False),
         (List[float], List[Union[int, float]], True),
         (List[float], str, False),
         (str, List[float], False),
-        # Any types
         (int, Any, True),
         (Optional[int], Any, True),
         (Union[int, str], Any, True),
@@ -81,7 +76,6 @@ class Generic2(OspreyInvariantGeneric[_T]):
         (List[Any], List[int], True),
         (List[Any], int, False),
         (Any, Any, True),
-        # ConstExpr
         (str, ConstExpr[str], True),
         (int, ConstExpr[str], False),
         (List[str], ConstExpr[List[str]], True),
@@ -92,7 +86,6 @@ class Generic2(OspreyInvariantGeneric[_T]):
         (int, Optional[ConstExpr[str]], False),
         (Optional[ConstExpr[str]], Optional[str], True),
         (ConstExpr[List[str]], List[str], True),
-        # Allowed generics
         (Generic1[str], Generic1[str], True),
         (Generic1[A], Generic1[A], True),
         (Generic1[str], Generic1[int], False),
@@ -104,10 +97,8 @@ class Generic2(OspreyInvariantGeneric[_T]):
 )
 def test_is_compatible_type_supported_types(type_t: type, accepted_type_t: type, is_compatible: bool) -> None:
     is_compatible_result = is_compatible_type(type_t, accepted_type_t)
-    # First try to expose any errors we ran into
     if is_compatible_result.is_err():
         raise is_compatible_result.unwrap_err()
-    # Then check the value is correct
     if is_compatible:
         assert is_compatible_result.unwrap() is not None
     else:

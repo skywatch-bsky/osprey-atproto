@@ -31,7 +31,7 @@ class _FakeConsumer:
         self._batches = list(batches)
         self.closed = False
         self.commits = 0
-        self.stream: object = None  # set by the test to enable auto-stop
+        self.stream: object = None
 
     def poll(self, timeout_ms: int = 0, max_records: int = 0) -> Mapping[str, Sequence[_FakeRecord]]:
         if self._batches:
@@ -70,13 +70,11 @@ def test_decode_maps_osprey_envelope_to_action() -> None:
     assert action.action_id == 123
     assert action.action_name == 'operation#create'
     assert action.data == {'did': 'did:plc:abc', 'message': 'hello'}
-    # send_time parsed into a tz-aware datetime
     assert action.timestamp.year == 2024
 
 
 def test_decode_coerces_string_action_id() -> None:
     value = _osprey_envelope('456', 'identity', {})
-    # action_id arrives as a JSON string; decode must coerce to int.
     raw = json.loads(value)
     raw['data']['action_id'] = '456'
     action = AsyncKafkaInputStream.decode(json.dumps(raw).encode('utf-8'))
@@ -111,7 +109,7 @@ async def test_commits_once_after_batch_is_processed() -> None:
     ]
     consumer = _FakeConsumer([records])
     stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=10)
-    consumer.stream = stream  # auto-stop once polls go empty
+    consumer.stream = stream
 
     collected: List[int] = []
     async for ctx in stream:
@@ -119,8 +117,6 @@ async def test_commits_once_after_batch_is_processed() -> None:
             collected.append(action.action_id)
 
     assert collected == [1, 2]
-    # Exactly one commit, and only after both records in the batch were processed
-    # (manual-commit at-least-once, not auto-commit-before-processing).
     assert consumer.commits == 1
 
 
@@ -154,10 +150,8 @@ async def test_stop_does_not_close_consumer_during_inflight_poll() -> None:
     stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=1)
     anext_task = asyncio.create_task(stream.__aiter__().__anext__())
 
-    # Wait until poll() is actually executing on the consumer's worker thread.
     await asyncio.get_running_loop().run_in_executor(None, poll_entered.wait, 2.0)
 
-    # Request stop while poll is still blocked; close() must stay queued.
     stop_task = asyncio.create_task(stream.stop())
     await asyncio.sleep(0.05)
     assert 'close' not in order, 'close() ran concurrently with an in-flight poll()'
@@ -186,5 +180,4 @@ async def test_gen_skips_malformed_record_and_continues() -> None:
         await stream.stop()
         break
 
-    # The malformed record is skipped; the next valid one is yielded.
     assert collected == [7]

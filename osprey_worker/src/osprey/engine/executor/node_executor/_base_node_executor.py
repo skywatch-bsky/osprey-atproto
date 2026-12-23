@@ -16,8 +16,6 @@ V = TypeVar('V')
 class BaseNodeExecutor(ABC, Generic[T, V]):
     """Subclass this to implement the execution of a given AST node."""
 
-    # NOTE: mypy does not permit Type variables in ClassVars...but apparently hasn't
-    # since 2018? https://github.com/python/mypy/issues/5144
     node_type: ClassVar[Type[T]]  # type: ignore[misc]
 
     def __init__(self, node: T, sources: 'ValidatedSources'):

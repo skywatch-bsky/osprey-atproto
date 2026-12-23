@@ -50,7 +50,6 @@ class TestCircuitBreaker:
         cb.record_failure(FailureKind.HTTP_5XX, cb.allow_request())
         cb.record_failure(FailureKind.HTTP_5XX, cb.allow_request())
         assert cb.allow_request() is None
-        # Still within cooldown -> refused
         clock.advance(30)
         assert cb.allow_request() is None
 
@@ -59,8 +58,8 @@ class TestCircuitBreaker:
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.advance(60.0)
-        assert cb.allow_request() is not None  # the single HALF_OPEN probe
-        assert cb.allow_request() is None  # concurrent callers fast-fail
+        assert cb.allow_request() is not None
+        assert cb.allow_request() is None
         assert cb.allow_request() is None
 
     def test_probe_success_closes_and_resets(self):
@@ -71,8 +70,7 @@ class TestCircuitBreaker:
         probe_permit = cb.allow_request()
         assert probe_permit is not None
         cb.record_success(probe_permit)
-        assert cb.allow_request() is not None  # closed; counters reset
-        # A single new failure does not re-open (streak was reset)
+        assert cb.allow_request() is not None
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         assert cb.allow_request() is not None
 
@@ -83,8 +81,7 @@ class TestCircuitBreaker:
         clock.advance(60.0)
         probe_permit = cb.allow_request()
         assert probe_permit is not None
-        cb.record_failure(FailureKind.READ_TIMEOUT, probe_permit)  # probe fails
-        # Cooldown restarted from the failing probe
+        cb.record_failure(FailureKind.READ_TIMEOUT, probe_permit)
         clock.advance(59.9)
         assert cb.allow_request() is None
         clock.advance(0.1)
@@ -140,28 +137,26 @@ class TestCircuitBreaker:
         """A result from a request admitted while CLOSED completing during the
         HALF_OPEN probe must not close the breaker (adversarial repro)."""
         cb, clock = self._breaker(threshold=2, cooldown=60.0)
-        stale_permit = cb.allow_request()  # admitted while CLOSED
+        stale_permit = cb.allow_request()
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.advance(60.0)
         probe_permit = cb.allow_request()
         assert probe_permit is not None
-        cb.record_success(stale_permit)  # stale result lands
-        assert cb.allow_request() is None  # still HALF_OPEN — not closed
-        # The probe's own failure still reopens with a restarted cooldown
+        cb.record_success(stale_permit)
+        assert cb.allow_request() is None
         cb.record_failure(FailureKind.READ_TIMEOUT, probe_permit)
         clock.advance(59.0)
         assert cb.allow_request() is None
 
     def test_stale_closed_failure_cannot_extend_cooldown(self):
         cb, clock = self._breaker(threshold=2, cooldown=60.0)
-        stale_permit = cb.allow_request()  # admitted while CLOSED
+        stale_permit = cb.allow_request()
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.advance(30.0)
-        # Stale failure lands mid-cooldown; must NOT restart the cooldown.
         cb.record_failure(FailureKind.CONNECTION_ERROR, stale_permit)
-        clock.advance(30.0)  # exactly 60s since the breaker opened
+        clock.advance(30.0)
         assert cb.allow_request() is not None
 
     def test_stale_success_while_open_ignored(self):
@@ -169,8 +164,8 @@ class TestCircuitBreaker:
         stale_permit = cb.allow_request()
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
-        cb.record_success(stale_permit)  # stale success while OPEN
-        assert cb.allow_request() is None  # still OPEN
+        cb.record_success(stale_permit)
+        assert cb.allow_request() is None
 
     def test_clock_fault_during_probe_failure_does_not_strand(self):
         """A raising injected clock while resolving a failed HALF_OPEN probe
@@ -197,12 +192,11 @@ class TestCircuitBreaker:
         probe_permit = cb.allow_request()
         assert probe_permit is not None
         clock.fault = True
-        cb.record_failure(FailureKind.READ_TIMEOUT, probe_permit)  # clock faults inside
+        cb.record_failure(FailureKind.READ_TIMEOUT, probe_permit)
         clock.fault = False
-        # The probe was still resolved: breaker is OPEN, not stranded HALF_OPEN
         assert cb.allow_request() is None
         clock.advance(120.0)
-        assert cb.allow_request() is not None  # a new probe is grantable
+        assert cb.allow_request() is not None
 
     def test_clock_fault_during_abandon_does_not_strand(self):
         class FlakyClock:
@@ -226,7 +220,7 @@ class TestCircuitBreaker:
         clock.fault = True
         cb.abandon_probe(probe_permit)
         clock.fault = False
-        assert cb.allow_request() is None  # re-opened, not stranded
+        assert cb.allow_request() is None
         clock.advance(120.0)
         assert cb.allow_request() is not None
 
@@ -251,9 +245,8 @@ class TestCircuitBreaker:
         clock = FlakyClock()
         cb = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0, clock=clock)
         clock.fault = True
-        cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())  # synthetic trip
+        cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.fault = False
-        # Recovery: admission denied (re-anchored to the real read), NOT granted
         assert cb.allow_request() is None
         clock.advance(59.9)
         assert cb.allow_request() is None
@@ -283,18 +276,15 @@ class TestCircuitBreaker:
         clock.fault = True
         for _ in range(10):
             assert cb.allow_request() is None
-        # A probe resolved under a dead clock re-opens synthetically and still
-        # denies admission until a real re-anchor plus a full cooldown.
         clock.fault = False
         clock.advance(60.0)
         permit = cb.allow_request()
         assert permit is not None
         clock.fault = True
-        cb.record_failure(FailureKind.READ_TIMEOUT, permit)  # synthetic re-open
+        cb.record_failure(FailureKind.READ_TIMEOUT, permit)
         for _ in range(10):
             assert cb.allow_request() is None
         clock.fault = False
-        # The first reliable read only re-anchors the synthetic open time.
         assert cb.allow_request() is None
         clock.advance(59.9)
         assert cb.allow_request() is None
@@ -315,7 +305,7 @@ class TestCircuitBreaker:
         cb.record_failure(FailureKind.CONNECTION_ERROR, permit)
         assert cb.allow_request() is None
         clock.value = 1000.0
-        assert cb.allow_request() is None  # reliable read re-anchors only
+        assert cb.allow_request() is None
         clock.value = 1059.9
         assert cb.allow_request() is None
         clock.value = 1060.0
@@ -351,24 +341,20 @@ class TestCircuitBreaker:
         cb.record_success(cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
-        assert cb.allow_request() is not None  # never reached the threshold
+        assert cb.allow_request() is not None
 
     def test_stale_results_ignored_after_recovery(self):
         """After HALF_OPEN -> CLOSED recovery, a stale pre-recovery result
         must not reset the new failure streak (adversarial repro)."""
         cb, clock = self._breaker(threshold=2, cooldown=60.0)
-        stale_permit = cb.allow_request()  # admitted before the outage
+        stale_permit = cb.allow_request()
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.advance(60.0)
         probe_permit = cb.allow_request()
-        cb.record_success(probe_permit)  # recovery; generation advanced
-        # New failure starts a fresh streak
+        cb.record_success(probe_permit)
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
-        # Stale pre-recovery success landing now must NOT reset the streak
         cb.record_success(stale_permit)
-        # A second current failure still trips the breaker — proving the
-        # stale success did not reset the count to zero
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         assert cb.allow_request() is None
 
@@ -378,10 +364,9 @@ class TestCircuitBreaker:
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         clock.advance(60.0)
-        cb.record_success(cb.allow_request())  # recovery
-        # A stale pre-recovery failure must not count into the new streak
+        cb.record_success(cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, stale_permit)
-        assert cb.allow_request() is not None  # not tripped
+        assert cb.allow_request() is not None
 
     def test_abandoned_probe_reopens_without_counting(self):
         """A cancelled probe re-opens the breaker with a fresh cooldown and
@@ -393,16 +378,14 @@ class TestCircuitBreaker:
         probe_permit = cb.allow_request()
         assert probe_permit is not None
         cb.abandon_probe(probe_permit)
-        assert cb.allow_request() is None  # re-opened
+        assert cb.allow_request() is None
         clock.advance(60.0)
-        assert cb.allow_request() is not None  # fresh probe granted after cooldown
+        assert cb.allow_request() is not None
 
     def test_begin_request_is_atomic_start_boundary(self):
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
         started_permit = breaker.allow_request()
         assert breaker.begin_request(started_permit) is True
-        # Another admitted request opens the breaker after the first request
-        # has started. The started call may finish, but its result is stale.
         breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
         assert breaker.allow_request() is None
         breaker.record_success(started_permit)

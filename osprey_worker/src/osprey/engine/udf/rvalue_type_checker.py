@@ -83,9 +83,7 @@ class InstanceTypeChecker(RValueTypeChecker):
         return f'{self.__class__.__name__}(valid_type={self.valid_type.__name__})'
 
     def check(self, obj: object) -> bool:
-        # *Don't* allow using a bool where an int is required
         is_bool_for_num = self.valid_type in (int, float) and isinstance(obj, bool)
-        # *Do* allow using an int where a float is required
         is_int_for_float = self.valid_type is float and isinstance(obj, int)
         return not is_bool_for_num and (is_int_for_float or isinstance(obj, self.valid_type))
 
@@ -121,12 +119,10 @@ class UnionTypeChecker(GenericTypeChecker):
 
     @classmethod
     def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'UnionTypeChecker':
-        # Union of 1 item is the same as a simple annotation type-checker.
         if len(node.variants) == 1:
             variant = node.variants[0]
             parent = node.parent
             if isinstance(parent, Assign):
-                # Tell the user that using `Foo: Union[x] = ...` is the same as just using `Foo: x = ...`.
                 hint = f'assign it to a variable as `{parent.target.identifier}: {variant.identifier} = ...` instead'
             else:
                 hint = f'use `{variant.identifier}` instead'
@@ -139,7 +135,6 @@ class UnionTypeChecker(GenericTypeChecker):
         seen_types: Dict[str, Span] = {}
         inner_types = []
         for variant in node.variants:
-            # Check if the variant was already seen for this Union.
             if variant.identifier in seen_types:
                 raise AnnotationConversionError(
                     message=f'duplicated type `{variant.identifier}` seen in `Union[...]`',
@@ -167,12 +162,10 @@ class UnionTypeChecker(GenericTypeChecker):
         return bool(self._find_working_inner_type(obj))
 
     def coerce(self, obj: object) -> object:
-        # first check for a "best match"
         working_inner_type = self._find_working_inner_type(obj)
         if working_inner_type:
             return working_inner_type.coerce(obj)
 
-        # next coerce to anything that will take it
         for inner in self.inner_types:
             try:
                 return inner.coerce(obj)
@@ -294,7 +287,6 @@ class ListTypeChecker(GenericTypeChecker):
         if self.check(obj):
             return obj
 
-        # Don't treat strings as sequences for this purpose
         if not isinstance(obj, Sequence) or isinstance(obj, (str, bytes)):
             raise TypeError(f'Cannot coerce non-Sequence `{obj!r}` to `List`')
 

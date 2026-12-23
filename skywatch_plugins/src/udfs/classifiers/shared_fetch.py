@@ -160,8 +160,6 @@ class SingleFlight:
 
         existing = self._inflight.get(key)
         if existing is not None:
-            # A cancelled sibling await must not cancel the shared future
-            # the owner will resolve.
             return await asyncio.shield(existing)
 
         future: asyncio.Future[Any | None] = asyncio.get_running_loop().create_future()
@@ -171,17 +169,11 @@ class SingleFlight:
         try:
             value = await fetch()
         except asyncio.CancelledError:
-            # External cancellation propagates to the caller; awaiting
-            # siblings fail open instead of hanging on a future that
-            # never resolves.
             if not future.done():
                 future.set_result(None)
             self._inflight.pop(key, None)
             raise
         except Exception as exc:
-            # fetch is fail-open by contract; this is a belt-and-braces
-            # guard for infrastructure surprises. Only the exception type is
-            # logged — its text could embed the endpoint URL or payload paths.
             _safe_log(
                 logging.WARNING,
                 '%s: inference failed, failing open (exception=%s)',

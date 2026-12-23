@@ -21,8 +21,6 @@ pytestmark = pytest.mark.property
 
 @pytest.fixture(autouse=True)
 def isolate_log_sampler(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Generated warnings must not exhaust the process-wide sampler and suppress
-    # unrelated tests' log assertions. This logger is not globally registered.
     monkeypatch.setattr(ch_mod, 'logger', logging.Logger('clickhouse_property_test'))
 
 
@@ -108,7 +106,6 @@ def make_sink(client: ScriptedClient, batch_size: int) -> AsyncClickhouseExecuti
 
 
 async def callbacks_finished() -> None:
-    # A barrier queued after task completion runs after its reconciliation callback.
     loop = asyncio.get_running_loop()
     barrier = loop.create_future()
     loop.call_soon(barrier.set_result, None)
@@ -230,7 +227,7 @@ async def test_incompatible_cells_requeue_without_raising_or_duplicate_ownership
 
     async def expire_wait(awaitable: Any, timeout: float) -> None:
         await client.entered.wait()
-        awaitable.cancel()  # Only the shield expires; the insert still owns the batch.
+        awaitable.cancel()
         raise TimeoutError
 
     try:
@@ -286,7 +283,7 @@ async def test_row_ownership_history(batch_size: int, trace: list[str]) -> None:
 
     async def defer_wait(awaitable: Any, timeout: float) -> None:
         await client.entered.wait()
-        awaitable.cancel()  # Cancel only the shield future, not the insert.
+        awaitable.cancel()
         raise TimeoutError
 
     async def drain_without_progress(tasks: set[asyncio.Task[Any]], timeout: float) -> tuple[set, set]:

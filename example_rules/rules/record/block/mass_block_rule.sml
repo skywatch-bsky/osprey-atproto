@@ -1,7 +1,3 @@
-# Example ruleset — mass-block rule (light exemplar for
-# app.bsky.graph.block). IncrementWindow over block creations; see the
-# follow velocity rule for the Redis failure-mode documentation.
-
 Import(
   rules=[
     'models/base.sml',

@@ -83,8 +83,6 @@ _TRANSLATION_RULES = [
         pytest.param('NumPaws == 4', 'NumPaws = {param_0: Int64}', {'param_0': 4}, id='int-equals'),
         pytest.param('NumPaws == -1', 'NumPaws = {param_0: Int64}', {'param_0': -1}, id='negated-int-equals'),
         pytest.param('Ratio >= 1.5', 'Ratio >= {param_0: Float64}', {'param_0': 1.5}, id='float-greater-than-equals'),
-        # Baseline quirk: the comparator is rendered verbatim (not mirrored) when the static value
-        # sits on the left, so `-10.0 > Ratio` becomes `Ratio > -10`. Pinned as current behavior.
         pytest.param(
             '-10.0 > Ratio', 'Ratio > {param_0: Float64}', {'param_0': -10.0}, id='reversed-negated-float-greater-than'
         ),

@@ -8,7 +8,6 @@ class Arguments(ArgumentsBase):
     input: str
 
 
-# Use usedforsecurity=False in 3.9+, md5 is insecure but we're not using this in a security context.
 class HashMd5(UDFBase[Arguments, str]):
     """Returns the MD5 hash of a string."""
 

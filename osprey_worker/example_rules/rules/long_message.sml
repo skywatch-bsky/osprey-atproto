@@ -1,7 +1,3 @@
-# Flag actions whose message text is longer than 100 characters.
-#
-# Demonstrates stdlib-only UDFs the async engine supports:
-# EntityJson, JsonData, GetActionName, StringLength.
 UserId: Entity[str] = EntityJson(type='User', path='$.user_id', coerce_type=True)
 EventType: str = JsonData(path='$.event_type', coerce_type=True)
 ActionName = GetActionName()

@@ -96,7 +96,6 @@ def _relative(path: Path) -> str:
     return str(path.relative_to(RULES_DIR))
 
 
-# (capability, file, construct regex, designated rule that must be wired)
 CAPABILITIES: list[tuple[str, str, str, str | None]] = [
     (
         'model idioms: EntityJson entity extraction',
@@ -250,7 +249,6 @@ CAPABILITIES: list[tuple[str, str, str, str | None]] = [
     ),
 ]
 
-# Record types the per-collection dispatch must cover.
 REQUIRED_COLLECTIONS = [
     'app.bsky.feed.post',
     'app.bsky.actor.profile',
@@ -326,9 +324,6 @@ def test_signal_only_is_the_only_unwired_rule() -> None:
         'Wire stray rules or mark them SIGNAL-ONLY (with the mandatory comment).'
     )
 
-    # The SIGNAL-ONLY rule must be reachable for compilation (defined in a
-    # reachable file) and must carry the mandatory marker comment directly
-    # above its definition.
     defining_file = definitions[SIGNAL_ONLY_RULE]
     raw_text = defining_file.read_text(encoding='utf-8')
     match = re.search(rf'(?:^|\n)(.*)\n{SIGNAL_ONLY_RULE} = Rule\(', raw_text)

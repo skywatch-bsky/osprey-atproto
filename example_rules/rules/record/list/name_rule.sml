@@ -1,7 +1,3 @@
-# Example ruleset — list name rule (light exemplar for
-# app.bsky.graph.list). CensorizedListContains over the cleaned list name,
-# demonstrating list-backed matching on a non-post record type.
-
 Import(
   rules=[
     'models/base.sml',

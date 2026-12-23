@@ -1,14 +1,3 @@
-# Example ruleset — profile display-name rule.
-#
-# Demonstrates:
-#   - CensorizedListContains, the censorize-aware list UDF, over
-#     lists/example_impersonation_terms.yaml (plurals=True), applied to the
-#     cleaned display name — the list-backed pattern-matching idiom
-#   - a source-restricted label read: HasSkywatchIssuedExampleImpersonation
-#     (models/label_guards.sml) counts only labels issued by the
-#     skywatch.blue labeler, distinct from the any-trusted-source reads
-#     other rules use
-
 Import(
   rules=[
     'models/base.sml',

@@ -31,8 +31,6 @@ class ResolveShortenedUrlsArguments(ArgumentsBase):
 
 
 class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, List[str]]):
-    # Each HTTP request (HEAD, then a GET fallback) gets the 3 s budget. The
-    # 30 s class timeout bounds the whole UDF across all input URLs.
     timeout = 30.0
 
     async def async_execute(
@@ -42,8 +40,6 @@ class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, List[str]
     ) -> List[str]:
         shortener_domains = list_cache.get_list(arguments.list, case_sensitive=False)
         resolved = []
-        # Sequential awaits preserve the positional-output contract: output
-        # position i corresponds to input url i.
         for url in arguments.urls:
             resolved.append(await _resolve_url(url, shortener_domains))
         return resolved
@@ -74,8 +70,6 @@ async def _resolve_url(url: str, shortener_domains: Set[str]) -> str:
 
 
 async def _resolve_url_http(url: str) -> str:
-    # Try HEAD first (faster, less bandwidth); aiohttp follows redirects by
-    # default and ``resp.url`` is the final URL after them.
     session = await get_shared_session()
     try:
         async with session.head(url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS) as resp:
@@ -83,7 +77,6 @@ async def _resolve_url_http(url: str) -> str:
     except Exception:
         pass
 
-    # Some services block HEAD requests, try GET as fallback
     try:
         logger.debug(f'HEAD request failed for {url}, trying GET')
         async with session.get(url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS) as resp:

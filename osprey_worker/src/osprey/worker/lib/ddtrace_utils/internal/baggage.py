@@ -27,13 +27,6 @@ class BaggageManager:
     https://opentelemetry.io/docs/reference/specification/baggage/api/
     """
 
-    # Ideally, we could instead implement baggage via something that is capable
-    # of directly handling both span start and finish, like a
-    # `ddtrace.internal.processor.SpanProcessor`. However, Datadog doesn't
-    # actually let us set our own `SpanProcessor`s.
-    # We could still reach in and create a custom `SpanProcessor` plus override
-    # the tracer's `_span_processors`, but that seems a bit flakier than the
-    # two-step `BaggageFilter` + `on_start_span` hook ¯\_(ツ)_/¯
     def __init__(self, baggage_prefix: str = DEFAULT_BAGGAGE_PREFIX):
         self._baggage_prefix = baggage_prefix
 
@@ -45,7 +38,7 @@ class BaggageManager:
         return _BaggageFilter(self.baggage_prefix)
 
     def start_span_callback(self, span: Span) -> None:
-        if span._parent:  # Yeah, `_parent` is internal, c'est la vie
+        if span._parent:
             for k, v in span._parent.get_tags().items():
                 if isinstance(k, bytes):
                     k = k.decode('utf-8')
@@ -79,10 +72,6 @@ class BaggageManager:
             current_root_value = span.get_tag(root_key)
             current_local_value = span.get_tag(local_key)
 
-            # Assumes that the current span, or at least service, is responsible for setting
-            # the `root` tag value and that it is being deliberately updated here.
-            # An example use case is overriding a value set in middleware or other standard
-            # instrumentation.
             if override_root and (not current_root_value or current_root_value == current_local_value):
                 span.set_tag(root_key, value)
 
@@ -122,10 +111,7 @@ class _BaggageFilter(TraceFilter):
         self._baggage_prefix = baggage_prefix
 
     def process_trace(self, trace: List[Span]) -> Optional[List[Span]]:
-        # Export the baggage to Datadog under the non-prefixed key
         for span in trace:
-            # We need a new dictionary because you can't safely mutate a dict
-            # while iterating over it
             tags: Dict[Union[str, bytes], str] = {}
 
             for k, v in span.get_tags().items():
@@ -136,11 +122,6 @@ class _BaggageFilter(TraceFilter):
                 else:
                     tags[k] = v
 
-            # Use the internal field rather than `set_tags` because we want
-            # to actually replace the prefixed keys with the unprefixed ones,
-            # whereas `set_tags` would append the unprefixed keys without removing
-            # the prefixed ones.
-            # This can significantly affect the number of bytes we emit to Datadog.
             span._meta = tags
 
         return trace

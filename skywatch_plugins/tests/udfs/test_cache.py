@@ -87,8 +87,6 @@ async def test_redis_down_degrades_to_defaults():
         async def set(self, *a):
             raise ConnectionError('redis down')
 
-    # The degradation wrapper lives in AsyncCacheClient itself, so point a real
-    # one at a raising underlying client rather than mocking the wrapper away.
     client = AsyncCacheClient()
     client.client = _DownRedis()
     client.initialized = True

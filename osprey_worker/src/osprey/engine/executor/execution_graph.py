@@ -100,7 +100,6 @@ class ExecutionGraph:
         return self._node_executor_registry.construct_executor_for(node, validated_sources=self._validated_sources)
 
     def _build_dependency_chain(self, node: ASTNode) -> DependencyChain:
-        # If we're using a feature, re-use the existing chain for it.
         if isinstance(node, Name) and isinstance(node.context, Load):
             return self.get_assignment_dependency_chain(node)
 

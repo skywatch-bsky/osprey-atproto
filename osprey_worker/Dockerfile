@@ -14,39 +14,32 @@ RUN set -ex && \
     rm -fr /var/cache/apt/archives/* && \
     rm -rf /var/lib/apt/lists/*
 
-# Hack to get the right libjemalloc location
 ENV LIB_ARCH=${TARGETPLATFORM##*/}
 ENV LIB_ARCH=${LIB_ARCH/amd64/x86_64-linux-gnu}
 ENV LIB_ARCH=${LIB_ARCH/arm64/aarch64-linux-gnu}
 ENV LD_PRELOAD="/usr/lib/${LIB_ARCH}/libjemalloc.so"
 ENV MALLOC_CONF="narenas:4"
 
-# Set up python environment
 ADD uv.lock /osprey/uv.lock
 ADD pyproject.toml /osprey/pyproject.toml
 ADD README.md /osprey/README.md
 ADD LICENSE.md /osprey/LICENSE.md
 
-# Create workspace structure with pyproject.toml files for uv sync to work
 COPY osprey_rpc/pyproject.toml osprey_rpc/README.md /osprey/osprey_rpc/
 COPY osprey_rpc/src /osprey/osprey_rpc/src
 ADD osprey_worker/pyproject.toml /osprey/osprey_worker/pyproject.toml
 ADD skywatch_plugins/pyproject.toml /osprey/skywatch_plugins/pyproject.toml
 
-# Create minimal package structure required by uv
 RUN mkdir -p /osprey/osprey_worker/src/osprey/async_worker /osprey/skywatch_plugins/src && \
     touch /osprey/osprey_worker/src/osprey/async_worker/__init__.py \
     /osprey/skywatch_plugins/src/__init__.py
 
-# Install dependencies first (this layer will be cached when only source code changes)
 RUN pip install --upgrade pip uv && \
     uv sync --locked --python=$(which python3.14) && \
     pip cache purge && uv cache clean
 
-# https://tld.readthedocs.io/en/latest/#update-the-list-of-tld-names
 RUN . .venv/bin/activate && update-tld-names
 
-# Add source code after dependencies are installed
 ADD example_rules /osprey/example_rules
 ADD osprey_worker /osprey/osprey_worker
 ADD skywatch_plugins /osprey/skywatch_plugins

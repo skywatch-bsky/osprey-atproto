@@ -12,7 +12,6 @@ from services.label_state import row_is_active, row_to_label_state
 NOW = datetime(2025, 1, 1, tzinfo=timezone.utc)
 
 
-# Small domains generate repeated writes and overlapping labels from two sources.
 OPERATIONS = st.lists(
     st.tuples(
         st.booleans(),

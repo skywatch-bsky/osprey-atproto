@@ -25,9 +25,7 @@ class EntityT(OspreyInvariantGeneric[_T], PostExecutionConvertible[_T]):
     def __class_getitem__(cls, args: Union[Type[Any], Tuple[Type[Any], ...]]) -> Type[Any]:
         ret_cls = super().__class_getitem__(args)
 
-        # Because the super method returned we know we have reasonably shaped args
         arg = args[0] if isinstance(args, tuple) else args
-        # Check we have a valid type, being a bit more permissive here as opposed to when actually constructed.
         if arg is not Any and type(arg) is not TypeVar:
             cls._assert_valid_type(arg)
 
@@ -44,8 +42,6 @@ class EntityT(OspreyInvariantGeneric[_T], PostExecutionConvertible[_T]):
 
     @staticmethod
     def _internal_post_execution_type(cls: Type['PostExecutionConvertible[_U]']) -> Type[_U]:
-        # Since we leave PostExecutionConvertible with a generic variable, override how we determine our type to give
-        # the real type. Assumes that this has no subclasses.
         return typing_inspect.get_args(cls)[0]
 
     @classmethod
@@ -65,5 +61,4 @@ class EntityT(OspreyInvariantGeneric[_T], PostExecutionConvertible[_T]):
         raise TypeError(f'EntityT expected EntityT or dict; got {type(v)}')
 
 
-# Make sure this looks as it's used in the Osprey language when used in error messages.
 EntityT.__name__ = 'Entity'

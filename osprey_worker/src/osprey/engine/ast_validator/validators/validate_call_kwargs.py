@@ -49,7 +49,6 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
         assert isinstance(call_node.func, Name), 'call nodes with attribute not yet supported.'
         function_name = call_node.func.identifier
 
-        # Step 1) Check to see if the function is actually defined in the registry.
         udf_class = self.context.udf_registry.get(function_name)
         if not udf_class:
             self.context.add_error(
@@ -57,12 +56,10 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
             )
             return
 
-        # Step 2) Argument validation phase.
         node_arguments = call_node.argument_dict()
         arguments_type = udf_class.get_arguments_type()
         argument_items = arguments_type.items()
         argument_allows_kwargs = arguments_type.is_extra_arguments_allowed()
-        # Construct union of all arguments in both the AST, and in the udf class.
         all_arguments = sorted(set(argument_items) | set(node_arguments))
         expected_kwargs_str = ', '.join(f'`{arg}`' for arg in sorted(argument_items))
         missing_kwargs = []
@@ -75,14 +72,12 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
             udf_argument = argument_items.get(argument)
 
             if not argument_allows_kwargs and node_argument and argument == EXTRA_ARGS_ATTR:
-                # currently this can't happen but if `is_extra_arguments_allowed()` changes it might
                 self.context.add_error(
                     message='kwargs is a reserved argument name',
                     span=node_argument.span,
                 )
                 continue
 
-            # Unexpected keyword argument, meaning the AST has a node for that argument, but the UDF does not.
             if not argument_allows_kwargs and node_argument and not udf_argument:
                 self.context.add_error(
                     message=f'unknown keyword argument: `{argument}`',
@@ -91,7 +86,6 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
                 )
                 continue
 
-            # Expected keyword argument, meaning, the UDF wanted the argument, but it did not exist in AST.
             if (
                 udf_argument
                 and not arguments_type.kwarg_has_default(argument)
@@ -101,13 +95,7 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
                 missing_kwargs.append(argument)
                 continue
 
-            # Statically resolve and type-check ConstExprs.
             if is_const_expr(udf_argument) and node_argument is not None:
-                # If the literal refers to a name then attempt to resolve it to a literal one layer deep
-                # This is a temporary solution to allow us to reuse literals
-
-                # Long term a better solution is to have a literal resolution layer that simplifies the ast by replacing
-                # name nodes with literal nodes before validation. Perhaps a preprocessing system?
                 if isinstance(node_argument, Name):
                     if node_argument.identifier_key in self._identifier_to_resolved_literal_mapping:
                         ast_node = self._identifier_to_resolved_literal_mapping[node_argument.identifier_key].ast_node
@@ -126,11 +114,9 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
                                 f'perhaps variable `{node_argument.identifier}` is undefined?'
                             ),
                         )
-                # Pre-Process a valid UnaryOperation
                 if isinstance(node_argument, UnaryOperation):
                     try:
                         node_argument = OspreyUnaryExecutor(node_argument).get_modified_node()
-                        # the operand is what we need to evaluate into a literal
                         node_argument = node_argument.operand
                     except Exception:
                         assert isinstance(node_argument, UnaryOperation)
@@ -159,7 +145,6 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
                         hint=f'expected type `{e.expected.__name__}`',
                     )
 
-        # Report any missing kwargs.
         if missing_kwargs:
             missing_kwargs_str = ', '.join(f'`{kwarg}`' for kwarg in missing_kwargs)
             self.context.add_error(
@@ -168,21 +153,14 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
                 hint=f'the following keyword arguments were not provided: [{missing_kwargs_str}]',
             )
 
-        # If any literal failed validation, or we are missing kwargs, we can avoid performing further validation.
         if literal_failed_validation or missing_kwargs:
             return
 
         arguments = arguments_type(call_node=call_node, arguments=resolved_literals)
         try:
-            # Try and construct the UDF class. It may throw, so let's catch.
             udf = udf_class(validation_context=self.context, arguments=arguments)
-            # If it's a dynamic UDF, we'll add the RValueTypeChecker in ValidateDynamicCallsHaveAnnotatedRValue
-            # Store the udf in the node mapping - this will be read in `CallExecutor` within the executor,
-            # to then pluck the udf + arguments that we parsed here to be executed upon.
             self._udf_node_mapping[id(call_node)] = (udf, arguments)
 
-        # Catch the ConstExprArgumentException - if any other exception is thrown, it's considered a
-        # compilation error!
         except ConstExprArgumentException as e:
             self.context.add_error(
                 message=(

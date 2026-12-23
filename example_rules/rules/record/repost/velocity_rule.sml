@@ -1,7 +1,3 @@
-# Example ruleset — repost velocity rule (light exemplar for
-# app.bsky.feed.repost). Same IncrementWindow idiom as the follow velocity
-# rule; see that file for the Redis failure-mode documentation.
-
 Import(
   rules=[
     'models/base.sml',

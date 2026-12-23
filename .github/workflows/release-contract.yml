@@ -1,18 +1,5 @@
 name: Release Contract
 
-# Host-side contract tests for the public release (Phase 1/2 of the
-# open-core split): compose secrets parameterization, env-example coverage,
-# emitter DID (OSPREY_BLUESKY_LABELER_DID) passthrough (custom value and
-# empty render) over the tracked
-# docker-compose.yaml.example template, example-ruleset compile +
-# capability coverage + wiring + label declarations, protobuf codegen
-# freshness + kept-tree inventory, osprey-rpc standalone packaging, and
-# dependency pin alignment. These
-# live under root tests/ — deliberately outside
-# pyproject.toml's testpaths because the in-container suite has no Docker
-# socket and no .git; they run by explicit path here, with a JUnit-verified
-# zero-skips policy so a vacuously-green run is impossible.
-
 on:
   pull_request:
     branches: [main]
@@ -36,8 +23,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Provision the tools the prerequisite assertions check: the pinned
-      # Python (matches .python-version) and uv.
       - name: Set up Python
         uses: actions/setup-python@v6
         with:
@@ -49,7 +34,6 @@ jobs:
           version: "latest"
           enable-cache: true
 
-      # (1) Assert external prerequisites; fail on any missing.
       - name: Assert prerequisites (docker compose, git, uv, python >= 3.14)
         run: |
           set -eu
@@ -57,24 +41,18 @@ jobs:
           git rev-parse --is-inside-work-tree
           uv --version
           python --version
-          # python >= 3.14 for the workspace (matches .python-version)
           python - <<'EOF'
           import sys
           if sys.version_info < (3, 14):
               sys.exit(f"python 3.14+ required, found {sys.version}")
           EOF
 
-      # (2) Exact lockfile sync.
       - name: Install dependencies (locked)
         run: uv sync --locked
 
-      # (3) The CLI entry point resolves only after sync — assert it now.
       - name: Assert osprey-cli entry point resolves
         run: uv run --no-sync osprey-cli --help
 
-      # (4) Run the contract tests by explicit path with a JUnit report.
-      # The compose renders pin --env-file .env.example inside the tests,
-      # so no .env provisioning step is needed here.
       - name: Run contract tests
         run: |
           mkdir -p /tmp/test-results
@@ -82,16 +60,13 @@ jobs:
             tests/test_proto_codegen_fresh.py tests/test_osprey_rpc_package.py tests/test_dependency_pins.py \
             --junitxml=/tmp/test-results/junit-contract.xml
 
-      # (5) Zero-skips policy, asserted from the JUnit report: the executed
-      # count must equal the expected number of contract tests and nothing
-      # may be skipped or deselected — a vacuously-green run is impossible.
       - name: Assert zero skips and expected test count from the JUnit report
         run: |
           uv run --no-sync python - <<'EOF'
           import sys
           import xml.etree.ElementTree as ET
 
-          EXPECTED_TESTS = 19  # 6 compose-secrets + 5 example-rules + 4 proto-codegen + 2 packaging + 2 dependency-pin
+          EXPECTED_TESTS = 19
 
           root = ET.parse('/tmp/test-results/junit-contract.xml').getroot()
           suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')

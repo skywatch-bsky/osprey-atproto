@@ -98,16 +98,11 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
         pass
 
 
-# Module-level indirection so tests can inject a clock; never patch
-# time.monotonic itself (shared stdlib state under ddtrace).
 _now = time.monotonic
 
 _DEFAULT_TORCH_THREADS = 4
 _LOCAL_MODEL_RETRY_SECONDS = 60.0
 _DEFAULT_SCORE_TIMEOUT = 30.0
-# Internal deadlines must stay strictly below the ClassifierScore class
-# budget (60 s — asserted by the timeout-budget suite); the
-# class budget is a backstop that steady state must never reach.
 _MAX_SCORE_TIMEOUT = 60.0
 _DEFAULT_MAX_IN_FLIGHT = 2
 _DEFAULT_TRUNCATION_MAX_LENGTH = 128
@@ -115,12 +110,8 @@ _DEFAULT_TRUNCATION_MAX_LENGTH = 128
 # is a checkpoint-distribution contract, not a tuning knob.
 _STUDENT_MAX_LENGTH_TOKENS = 64
 
-# The pooled_student family's single implicit kind (one logit → one score).
 POOLED_STUDENT_KIND = 'score'
 
-# Outcome label values returned in LocalScoreResult.outcome. Metric
-# publication is caller-owned (the ClassifierScore UDF); this module only
-# classifies.
 OUTCOME_SCORE = 'score'
 OUTCOME_SKIPPED_UNCONFIGURED = 'skipped_unconfigured'
 OUTCOME_SKIPPED_OVERLOADED = 'skipped_overloaded'
@@ -130,7 +121,6 @@ OUTCOME_MODEL_LOAD_FAILED = 'model_load_failed'
 OUTCOME_DEPENDENCY_MISSING = 'dependency_missing'
 OUTCOME_INFERENCE_ERROR = 'inference_error'
 
-# Checkpoint file shapes.
 _REQUIRED_MODEL_FILES = ('config.json', 'tokenizer_config.json')
 _TOKENIZER_PAYLOAD_FAST = ('tokenizer.json',)
 _TOKENIZER_PAYLOAD_LEGACY = ('vocab.json', 'merges.txt')
@@ -140,11 +130,6 @@ _WEIGHT_FILES = ('model.safetensors', 'pytorch_model.bin')
 _REQUIRED_CHECKPOINT_FILES = ('best.pt', 'calibration.json', 'manifest.json')
 _REQUIRED_ENCODER_FILES = ('config.json', 'tokenizer_config.json', 'special_tokens_map.json', 'tokenizer.json')
 _ENCODER_WEIGHT_FILES = ('pytorch_model.bin', 'model.safetensors')
-
-
-# ---------------------------------------------------------------------------
-# Runtime tuning-value degradation (field-level, independent)
-# ---------------------------------------------------------------------------
 
 
 def _parse_torch_threads(value: Any, classifier_id: str, default: int = _DEFAULT_TORCH_THREADS) -> int:
@@ -267,11 +252,6 @@ class LocalScoreResult:
     duration: Optional[float] = None
 
 
-# ---------------------------------------------------------------------------
-# Artifact-presence guards (stat-only; run before admission/loader/torch)
-# ---------------------------------------------------------------------------
-
-
 def _sequence_artifacts_present(model_dir: str) -> bool:
     """Cheap stat-only check of the sequence-classification file shape:
     required config files, a tokenizer payload in one of the three supported
@@ -297,12 +277,6 @@ def _student_artifacts_present(checkpoint_dir: str, encoder_dir: str) -> bool:
         if not os.path.isfile(os.path.join(encoder_dir, name)):
             return False
     return any(os.path.isfile(os.path.join(encoder_dir, name)) for name in _ENCODER_WEIGHT_FILES)
-
-
-# ---------------------------------------------------------------------------
-# Identity readers (pure filesystem + JSON validation; the digest check and
-# the label/temperature semantics live here, not in the guard)
-# ---------------------------------------------------------------------------
 
 
 class _SequenceIdentity:
@@ -357,12 +331,8 @@ def _read_sequence_identity(
 
     id2label = config.get('id2label')
     if not isinstance(id2label, dict) or not id2label:
-        # No literal num_labels in this config family: id2label IS the count.
         raise _ModelLoadError('config.json id2label missing or empty; cannot derive the label kinds')
 
-    # Kinds ARE the label names: keys must be integer indices covering
-    # 0..n-1 exactly once, values unique non-empty strings — otherwise a
-    # score_kind could resolve ambiguously or not at all.
     indexed: dict[int, str] = {}
     for key, name in id2label.items():
         try:
@@ -496,11 +466,6 @@ def _temperature_sigmoid(logit: float, temperature: float) -> Optional[float]:
     return e / (1.0 + e)
 
 
-# ---------------------------------------------------------------------------
-# Loaded model wrappers
-# ---------------------------------------------------------------------------
-
-
 class _SequenceModel:
     """A loaded sequence classifier: tokenizer + model + the authoritative
     label kinds + the primary index + the truncation cap. Constructed only
@@ -592,12 +557,6 @@ class _StudentModel:
         return _temperature_sigmoid(float(values[0]), self.temperature)
 
 
-# ---------------------------------------------------------------------------
-# Model factories (lazy torch/transformers imports; module must import
-# cleanly with torch absent)
-# ---------------------------------------------------------------------------
-
-
 def _build_sequence_model(
     model_dir: str,
     threads: int,
@@ -619,11 +578,6 @@ def _build_sequence_model(
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
     model, loading_info = AutoModelForSequenceClassification.from_pretrained(model_dir, output_loading_info=True)
-    # transformers silently RE-INITIALIZES missing keys: a structurally valid
-    # but incomplete checkpoint would load fine and fabricate random scores.
-    # No trained tensor may be absent — reject. Unexpected keys (e.g.
-    # roberta.embeddings.position_ids on safetensors ports of fairseq-era
-    # checkpoints) are harmless: they are dropped, not fabricated.
     missing_keys = loading_info.get('missing_keys') or []
     if missing_keys:
         raise _ModelLoadError(
@@ -692,11 +646,6 @@ def _build_student_model(
     )
 
 
-# ---------------------------------------------------------------------------
-# Backends
-# ---------------------------------------------------------------------------
-
-
 class LocalBackend:
     """Shared machinery for the local torch families: presence guard →
     bounded admission → per-classifier single-worker executor bridge →
@@ -720,8 +669,6 @@ class LocalBackend:
         model_factory: Optional[Callable[[], Any]] = None,
     ):
         self.classifier_id = classifier_id
-        # Each tuning value degrades INDEPENDENTLY with a warning: one
-        # malformed value must never skip the others.
         self.torch_threads = _parse_torch_threads(torch_threads, classifier_id)
         self.score_timeout = _parse_score_timeout(score_timeout, classifier_id)
         self.max_in_flight = _parse_max_in_flight(max_in_flight, classifier_id)
@@ -738,12 +685,8 @@ class LocalBackend:
         self._model_load_failed_at: Optional[float] = None
         self._last_load_outcome: Optional[str] = None
 
-    # -- artifact presence (guard tier; stat-only, pre-admission) ----------
-
     def _artifacts_present(self) -> bool:
         raise NotImplementedError
-
-    # -- kinds surface ------------------------------------------------------
 
     @property
     def kinds(self) -> Optional[Tuple[str, ...]]:
@@ -751,8 +694,6 @@ class LocalBackend:
         ``None`` means unknown-until-loaded (sequence classification derives
         kinds from id2label at load)."""
         return None
-
-    # -- lazy single-worker executor bridge ---------------------------------
 
     def _executor(self) -> ThreadPoolExecutor:
         """The per-classifier bridge, created lazily under a lock: one worker
@@ -779,8 +720,6 @@ class LocalBackend:
         if executor is not None:
             executor.shutdown(wait=True)
 
-    # -- bounded admission (worker-owned slot lifecycle) --------------------
-
     def _try_acquire(self) -> bool:
         """Nonblocking try-acquire against the per-classifier in-flight cap."""
         with self._admission_lock:
@@ -792,8 +731,6 @@ class LocalBackend:
     def _release(self) -> None:
         with self._admission_lock:
             self._in_flight = max(0, self._in_flight - 1)
-
-    # -- lazy single-flight loader with retry suppression -------------------
 
     def _build(self) -> Any:
         """Run the model factory (torch import + checkpoint load). Called
@@ -830,7 +767,6 @@ class LocalBackend:
                 and self._last_load_outcome is not None
                 and (now - self._model_load_failed_at) < _LOCAL_MODEL_RETRY_SECONDS
             ):
-                # Retry suppression window: fail open against the cached failure.
                 return None, self._last_load_outcome
 
             started = now
@@ -840,7 +776,6 @@ class LocalBackend:
                 _warn_dependency_once()
                 outcome = OUTCOME_DEPENDENCY_MISSING
             except _ModelLoadError as exc:
-                # str(exc) is static by construction (file names, digests).
                 _safe_log(
                     logging.WARNING,
                     'classifier %r: local model failed validation, failing open (reason=%s)',
@@ -849,7 +784,6 @@ class LocalBackend:
                 )
                 outcome = OUTCOME_MODEL_LOAD_FAILED
             except Exception as exc:
-                # Exception type only — load errors could embed filesystem paths.
                 _safe_log(
                     logging.WARNING,
                     'classifier %r: local model failed to load, failing open (exception=%s)',
@@ -861,8 +795,6 @@ class LocalBackend:
                 self._model = model
                 self._model_load_failed_at = None
                 self._last_load_outcome = None
-                # getattr defaults: observability must never fail a load
-                # that has already been successfully cached.
                 _safe_log(
                     logging.INFO,
                     'classifier %r: local model loaded (%s, load_seconds=%.2f)',
@@ -880,8 +812,6 @@ class LocalBackend:
         """Static, content-free facts for the load log (operator-controlled
         names only — never document content, paths, or credentials)."""
         return type(model).__name__
-
-    # -- scoring -------------------------------------------------------------
 
     def _resolve_and_score(self, model: Any, text: str, kind: Optional[str]) -> Tuple[str, Optional[float]]:
         """Resolve ``kind`` against the loaded model and score. Returns
@@ -903,16 +833,12 @@ class LocalBackend:
         try:
             model, load_outcome = self._get_loaded_model()
             if model is None:
-                # The loader already classified the failure (fresh or within
-                # the retry-suppression window); hand the outcome to the caller.
                 return (load_outcome or OUTCOME_MODEL_LOAD_FAILED, None, None)
 
             started = _now()
             try:
                 outcome, score = self._resolve_and_score(model, text, kind)
             except Exception as exc:
-                # Inference errors are process-local (CPU forward pass);
-                # exception TYPE only — messages could carry post content.
                 _safe_log(
                     logging.WARNING,
                     'classifier %r: inference failed, failing open (exception=%s)',
@@ -922,8 +848,6 @@ class LocalBackend:
                 return (OUTCOME_INFERENCE_ERROR, None, None)
 
             if outcome != OUTCOME_SCORE:
-                # A requested kind the loaded model cannot answer. The kind
-                # name is an operator-controlled config value, safe to log.
                 _safe_log(
                     logging.WARNING,
                     'classifier %r: cannot score kind %r (loaded kinds: %s)',
@@ -935,17 +859,11 @@ class LocalBackend:
 
             duration = _now() - started
             if not _is_finite_number(score) or not isinstance(score, float) or not 0.0 <= float(score) <= 1.0:
-                # Non-finite or out-of-range output from a nominally
-                # successful forward pass (softmax columns and the
-                # temperature sigmoid are both in [0, 1] by construction, so
-                # anything else is a broken model, not a score).
                 _safe_log(logging.WARNING, 'classifier %r: non-finite model output, failing open', self.classifier_id)
                 return (OUTCOME_INFERENCE_ERROR, None, None)
 
             return (OUTCOME_SCORE, score, duration)
         except Exception as exc:
-            # Fail open on unexpected worker errors. Exception text may
-            # contain document content; report the type only.
             _safe_log(
                 logging.WARNING,
                 'classifier %r: unexpected internal failure; failing open (exception=%s)',
@@ -959,8 +877,6 @@ class LocalBackend:
     def _loaded_kind_names(self, model: Any) -> Tuple[str, ...]:
         """Kind names the loaded model can answer (for diagnostics logs)."""
         return ()
-
-    # -- async entry point ---------------------------------------------------
 
     async def evaluate(self, text: str, kind: Optional[str] = None) -> LocalScoreResult:
         """Score ``text`` (optionally a non-primary ``score_kind``), fail-open.
@@ -979,9 +895,6 @@ class LocalBackend:
         try:
             inner = loop.run_in_executor(self._executor(), self._worker_execute, text, kind)
         except Exception as exc:
-            # Submission failure (e.g. executor shutdown): the slot was
-            # acquired but no wrapper exists to release it — release inline
-            # and fail open. Exception type only.
             self._release()
             _safe_log(
                 logging.WARNING,
@@ -991,25 +904,13 @@ class LocalBackend:
             )
             return LocalScoreResult(OUTCOME_INFERENCE_ERROR)
 
-        # shield() makes the timeout safe: on expiry wait_for cancels only
-        # the outer shield — the admitted thread work continues to
-        # completion and its wrapper releases the slot. Repeated timed-out
-        # calls therefore cannot pile up executor work beyond max_in_flight.
         try:
             outcome, score, duration = await asyncio.wait_for(asyncio.shield(inner), timeout=self.score_timeout)
         except asyncio.TimeoutError:
-            # Late worker result is deliberately DISCARDED (not published):
-            # outcome publication stays single-count per execution.
             return LocalScoreResult(OUTCOME_INFERENCE_TIMEOUT)
         except asyncio.CancelledError:
-            # External cancellation propagates to the caller. Cleanup NEVER
-            # awaits worker completion (that would defeat the internal
-            # deadline): the admitted work keeps running so its wrapper
-            # releases the slot.
             raise
         except Exception as exc:
-            # The wrapper never raises by contract; a belt-and-braces
-            # fail-open for infrastructure surprises. Type only.
             _safe_log(
                 logging.WARNING,
                 'classifier %r: bridge await failed, failing open (exception=%s)',
@@ -1121,11 +1022,6 @@ class PooledStudentBackend(LocalBackend):
     def _describe_model(self, model: Any) -> str:
         return f'model_id={getattr(model, "model_id", None)!r}, temperature={getattr(model, "temperature", None)!r}'
 
-
-# ---------------------------------------------------------------------------
-# One-time dependency warning (process-wide; the message never quotes the
-# exception: its text could carry paths)
-# ---------------------------------------------------------------------------
 
 _DEPENDENCY_WARNED = False
 

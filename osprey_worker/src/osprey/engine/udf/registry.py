@@ -20,7 +20,6 @@ class UDFRegistry:
         return instance
 
     def register(self, func: Type[UDFBase[Any, Any]]) -> Type[UDFBase[Any, Any]]:
-        # Allow idempotent re-registration of the exact same class.
         existing = self.get(func.__name__)
         if existing is not None:
             if existing is func:
@@ -33,10 +32,8 @@ class UDFRegistry:
         except IndexError:
             raise TypeError('Must subclass the generic UDFBase[Arguments, RValue].')
 
-        # If generic, make sure it's valid
         _assert_valid_generic(func)
 
-        # Check that the types involved are supported by our typing system
         _assert_supported_type(rvalue_type)
         for arg_name, arg_type in arguments_type.items().items():
             if arg_name == EXTRA_ARGS_ATTR:
@@ -55,10 +52,8 @@ class UDFRegistry:
 
     def merge(self, other_registry: 'UDFRegistry') -> 'UDFRegistry':
         """Merges another registry into this one. Throws an error if there are any conflicting functions."""
-        # Compute collisions first, in-case the merge will not cleanly apply.
         collisions = set(self._functions) & set(other_registry.iter_function_names())
 
-        # Drop collisions if the items are the same
         for collision in list(collisions):
             if self.get(collision) is other_registry.get(collision):
                 collisions.discard(collision)
@@ -69,7 +64,6 @@ class UDFRegistry:
                 f'Could not merge registry, the following functions exist in both registries: {collisions_str}'
             )
 
-        # This should no longer throw, cos we've checked above.
         for func in other_registry.iter_functions():
             if self.get(func.__name__) is None:
                 self.register(func)
@@ -81,7 +75,6 @@ class UDFRegistry:
 
 
 def _assert_valid_generic(func: Type[UDFBase[Any, Any]]) -> None:
-    # See the UDFBase docstring for a full explanation of what this enforces.
     if get_osprey_generic_param(func, kind='UDF') is None:
         return
 

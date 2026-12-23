@@ -34,7 +34,6 @@ def test_equality(execute: ExecuteFunction, statement: str, expected: bool) -> N
 
 
 def test_in(execute: ExecuteFunction) -> None:
-    # Test Item in List
     data = execute(
         """
         A = [1, 2, 3]
@@ -46,7 +45,6 @@ def test_in(execute: ExecuteFunction) -> None:
 
     assert data == {'T': True, 'F': False}
 
-    # Test String in String
     data = execute(
         """
         A = "123"
@@ -67,7 +65,6 @@ def test_in(execute: ExecuteFunction) -> None:
 
 
 def test_not_in(execute: ExecuteFunction) -> None:
-    # Test Item not in List
     data = execute(
         """
         A = [1, 2, 3]
@@ -82,7 +79,6 @@ def test_not_in(execute: ExecuteFunction) -> None:
         'F': False,
     }
 
-    # Test String not in String
     data = execute(
         """
         A = "123"
@@ -174,7 +170,7 @@ def test_and(execute: ExecuteFunction, statement: str, expected: bool) -> None:
     [
         (90, True),
         (80, False),
-        ('None', False),  # None value - condition short-circuits
+        ('None', False),
     ],
 )
 def test_optional_null_check_before_comparison(execute: ExecuteFunction, opt_val: object, expected: bool) -> None:
@@ -182,7 +178,6 @@ def test_optional_null_check_before_comparison(execute: ExecuteFunction, opt_val
     data = execute(
         f"""
         OptVal: Optional[int] = {opt_val}
-        # Type narrowing: after OptVal != None, OptVal is narrowed from Optional[int] to int
         Ret = OptVal != None and OptVal >= 90
         """
     )
@@ -196,7 +191,6 @@ def test_optional_null_check_chained_narrowing(execute: ExecuteFunction) -> None
         """
         A: Optional[int] = 100
         B: Optional[int] = 50
-        # Both A and B get narrowed after their respective null checks
         Ret = A != None and B != None and A >= 90 and B >= 40
         """
     )
@@ -209,7 +203,7 @@ def test_optional_null_check_chained_narrowing(execute: ExecuteFunction) -> None
     [
         (90, True),
         (80, False),
-        ('None', True),  # None value - first condition is True, so result is True
+        ('None', True),
     ],
 )
 def test_optional_or_pattern_null_check(execute: ExecuteFunction, opt_val: object, expected: bool) -> None:
@@ -217,7 +211,6 @@ def test_optional_or_pattern_null_check(execute: ExecuteFunction, opt_val: objec
     data = execute(
         f"""
         OptVal: Optional[int] = {opt_val}
-        # Type narrowing: after OptVal == None is false, OptVal is narrowed from Optional[int] to int
         Ret = OptVal == None or OptVal >= 90
         """
     )

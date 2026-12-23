@@ -46,8 +46,6 @@ from udfs.classifiers.config import (
 REPO_ROOT = Path(__file__).resolve().parents[4]
 EXAMPLE_RULES_DIR = REPO_ROOT / 'example_rules'
 
-# Legacy UDF names whose presence in example_rules means the phase 5 rule
-# migration has not landed yet (the skip guard below).
 _LEGACY_SCORER_UDFS = (
     'SkywatchHateScore',
     'SkywatchSpamTitleScore',
@@ -56,11 +54,6 @@ _LEGACY_SCORER_UDFS = (
     'AnalyzeToxicity',
     'ShieldEvaluate',
 )
-
-
-# ---------------------------------------------------------------------------
-# Fixtures / helpers
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture(autouse=True)
@@ -140,8 +133,6 @@ class _FakeBackend:
         self.calls.append((text, kind))
         result = self._results.pop(0)
         if isinstance(result, BaseException):
-            # CancelledError is a BaseException (not Exception) since 3.8:
-            # it must actually RAISE, never come back as a result value.
             raise result
         return result
 
@@ -177,11 +168,6 @@ def _evaluations_total(classifier) -> float:
     return total
 
 
-# ---------------------------------------------------------------------------
-# Guard order (unknown id → empty text → when_all → unknown kind)
-# ---------------------------------------------------------------------------
-
-
 async def test_unknown_classifier_id_skips_and_warns_once_per_id(caplog):
     with caplog.at_level(logging.WARNING, logger='udfs.classifier_score'):
         assert await _make_udf('ghost').async_execute(None, _make_args('ghost')) is None
@@ -194,7 +180,6 @@ async def test_unknown_classifier_id_skips_and_warns_once_per_id(caplog):
     warnings = [r for r in caplog.records if 'ghost' in r.getMessage()]
     assert len(warnings) == 1, 'the unknown-id warning must fire once per id, not per invocation'
 
-    # A different id warns again.
     with caplog.at_level(logging.WARNING, logger='udfs.classifier_score'):
         await _make_udf('other-ghost').async_execute(None, _make_args('other-ghost'))
     assert len([r for r in caplog.records if 'other-ghost' in r.getMessage()]) == 1
@@ -278,11 +263,6 @@ async def test_unknown_kind_outcome_is_skipped_invalid_kind(tmp_path, monkeypatc
     assert _sample('osprey_classifier_score_count', {'classifier': 'probe', 'kind': 'nope'}) == 0
 
 
-# ---------------------------------------------------------------------------
-# Kind dispatch through REAL registry parsing
-# ---------------------------------------------------------------------------
-
-
 async def test_primary_kind_dispatch_via_real_registry_parsing(tmp_path, monkeypatch):
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'http-c1': dict(HTTP_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('score', 0.7, 0.123)))
@@ -290,7 +270,6 @@ async def test_primary_kind_dispatch_via_real_registry_parsing(tmp_path, monkeyp
     result = await _make_udf('http-c1').async_execute(None, _make_args('http-c1'))
 
     assert result == 0.7
-    # score_kind=None resolved to the parsed spec's primary ('asking').
     assert backend.calls == [('some post text', 'asking')]
     assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'score'}) == 1
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 1
@@ -308,7 +287,6 @@ async def test_explicit_kind_dispatch(tmp_path, monkeypatch):
     assert result == 0.3
     assert backend.calls == [('some post text', 'giving')]
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'giving'}) == 1
-    # A memo-hit style result (duration=None) must not observe a fake latency.
     assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 0
 
 
@@ -323,18 +301,13 @@ async def test_explicit_empty_score_kind_passes_through_and_skips_invalid_kind(t
     result = await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
 
     assert result is None
-    # The empty string reached the backend verbatim — never substituted with
-    # the primary 'asking' (that substitution is what dispatched an
-    # inference under the old ``or`` fallback).
     assert backend.calls == [('some post text', '')]
     assert (
         _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
         == 1
     )
-    # No score was returned or published under any kind label...
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': ''}) == 0
-    # ...and the skip is evaluations-only: no inference attempt classified.
     assert (
         _sample(
             'osprey_classifier_inference_outcomes_total',
@@ -372,11 +345,8 @@ async def test_empty_score_kind_real_http_backend_skips_without_any_request(tmp_
         _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
         == 1
     )
-    # The transport classifications a real dispatch would have produced on
-    # this unroutable endpoint are absent...
     for outcome in ('connection_error', 'connect_timeout', 'read_timeout'):
         assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': outcome}) == 0
-    # ...along with any request latency, score, or classified inference.
     assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 0
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
     assert (
@@ -432,11 +402,6 @@ async def test_two_kinds_populate_distinct_series(tmp_path, monkeypatch):
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'giving'}) == 1
 
 
-# ---------------------------------------------------------------------------
-# Fail-open on backend surprises (and secret-free logging)
-# ---------------------------------------------------------------------------
-
-
 async def test_backend_exception_fails_open_and_logs_type_only(tmp_path, monkeypatch, caplog):
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'probe': dict(HTTP_SPEC)}})
     bomb = RuntimeError('POST http://secret-pii-endpoint:8080/score failed for <post text>')
@@ -473,8 +438,6 @@ async def test_registry_read_failure_fails_open(monkeypatch):
     result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result is None
-    # Pre-inference construction failure: evaluations-only, never counted as
-    # an attempted inference.
     assert (
         _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
     )
@@ -492,8 +455,6 @@ async def test_backend_construction_failure_fails_open(tmp_path, monkeypatch):
     result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result is None
-    # Pre-inference construction failure: evaluations-only, never counted as
-    # an attempted inference.
     assert (
         _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
     )
@@ -504,13 +465,7 @@ async def test_backend_construction_failure_fails_open(tmp_path, monkeypatch):
     )
 
 
-# ---------------------------------------------------------------------------
-# Outcome → metric mapping (evaluations vs inference_outcomes vs gauges)
-# ---------------------------------------------------------------------------
-
-# (outcome, also_in_inference_outcomes, drives_model_loaded_to_zero)
 _OUTCOME_MATRIX = [
-    # Remote granular classifications: attempted inference, published twice.
     ('read_timeout', True, False),
     ('connect_timeout', True, False),
     ('connection_error', True, False),
@@ -520,11 +475,8 @@ _OUTCOME_MATRIX = [
     ('invalid_json', True, False),
     ('malformed_response', True, False),
     ('unsupported_feature', True, False),
-    # Local/bridge inference failures: attempted, published twice.
     ('inference_timeout', True, False),
     ('inference_error', True, False),
-    # Guard skips, breaker fast-fail, unclassified llm fallback: evaluations
-    # only — no inference was attempted (shield publication split).
     ('skipped_unconfigured', False, False),
     ('skipped_invalid_kind', False, False),
     ('skipped_when_all_false', False, False),
@@ -533,7 +485,6 @@ _OUTCOME_MATRIX = [
     ('skipped_breaker_open', False, False),
     ('score_unavailable', False, False),
     ('skipped_overloaded', False, False),
-    # Load failures: evaluations only, but they zero the model_loaded gauge.
     ('model_load_failed', False, True),
     ('dependency_missing', False, True),
 ]
@@ -572,14 +523,7 @@ async def test_local_score_sets_model_loaded_remote_score_does_not(tmp_path, mon
     assert REGISTRY.get_sample_value('osprey_classifier_model_loaded', {'classifier': 'local-c1'}) == 1
 
     assert await _make_udf('http-c1').async_execute(None, _make_args('http-c1')) == 0.9
-    # Remote classifiers have no model: the gauge series must not exist.
     assert REGISTRY.get_sample_value('osprey_classifier_model_loaded', {'classifier': 'http-c1'}) is None
-
-
-# ---------------------------------------------------------------------------
-# In-flight gauges (UDF-level accounting for the tracker-less remote
-# backends: http/systemone; llm is request-level via the factory wiring)
-# ---------------------------------------------------------------------------
 
 
 class _CoordinatedBackend:
@@ -655,16 +599,8 @@ async def test_llm_and_local_dispatch_are_not_udf_counted(tmp_path, monkeypatch)
     assert await _make_udf('llm-c1').async_execute(None, _make_args('llm-c1')) == 0.5
     assert await _make_udf('local-c1').async_execute(None, _make_args('local-c1')) == 0.5
 
-    # llm publishes through its own request-level tracker (factory test
-    # covers that wiring); the UDF must not double-count. Local families
-    # are admission-bounded and never counted.
     assert REGISTRY.get_sample_value('osprey_classifier_in_flight', {'classifier': 'llm-c1'}) is None
     assert REGISTRY.get_sample_value('osprey_classifier_in_flight', {'classifier': 'local-c1'}) is None
-
-
-# ---------------------------------------------------------------------------
-# Cancellation + exactly-once publication
-# ---------------------------------------------------------------------------
 
 
 async def test_cancellation_propagates_and_publishes_nothing(tmp_path, monkeypatch):
@@ -703,11 +639,6 @@ async def test_metric_publication_failure_does_not_alter_outcome(tmp_path, monke
     result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result == 0.5
-
-
-# ---------------------------------------------------------------------------
-# Backend factory (udfs/classifiers/backends/__init__.py)
-# ---------------------------------------------------------------------------
 
 
 def _spec_of(spec_dataclass, **kwargs):
@@ -779,11 +710,11 @@ def test_get_backend_marks_failed_construction_inert(tmp_path, monkeypatch, capl
 
     with caplog.at_level(logging.ERROR, logger='udfs.classifiers.backends'):
         assert backends_mod.get_backend('probe') is None
-        assert backends_mod.get_backend('probe') is None  # served from the failed set
+        assert backends_mod.get_backend('probe') is None
 
     assert calls == ['probe'], 'a failed construction must not retry per invocation'
     assert len([r for r in caplog.records if 'construction failed' in r.getMessage()]) == 1
-    assert 'construction bomb' not in caplog.text  # exception type only
+    assert 'construction bomb' not in caplog.text
 
 
 def test_llm_factory_wires_in_flight_gauges(tmp_path, monkeypatch):
@@ -806,8 +737,6 @@ def test_llm_factory_wires_in_flight_gauges(tmp_path, monkeypatch):
     backend = backends_mod.get_backend('llm-c1')
     assert isinstance(backend, LlmBackend)
 
-    # The factory handed the tracker a publisher bound to this classifier's
-    # gauge series; exercise it through the tracker's no-throw publish path.
     backend._in_flight._publish_safe(2.0, 5.0)
     assert _sample('osprey_classifier_in_flight', {'classifier': 'llm-c1'}) == 2
     assert _sample('osprey_classifier_in_flight_high_water', {'classifier': 'llm-c1'}) == 5
@@ -817,18 +746,13 @@ def test_reset_clears_cache_and_shuts_down_local_executors(tmp_path, monkeypatch
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'local-c1': dict(LOCAL_SEQ_SPEC)}})
     old = backends_mod.get_backend('local-c1', model_factory=lambda: object())
     assert isinstance(old, SequenceClassificationBackend)
-    old._executor()  # force the lazy bridge into existence so reset has work to tear down
+    old._executor()
 
     backends_mod.reset()
 
     assert old._executor_instance is None
     fresh = backends_mod.get_backend('local-c1', model_factory=lambda: object())
     assert fresh is not old
-
-
-# ---------------------------------------------------------------------------
-# Engine-validated SML scenario
-# ---------------------------------------------------------------------------
 
 
 def test_sml_classifier_score_rule_validates_against_the_engine():
@@ -856,14 +780,6 @@ def test_sml_classifier_score_rule_validates_against_the_engine():
         ]
     )
     sources = Sources.from_dict({'main.sml': sml})
-    # Production-shaped surfaces WITHOUT bootstrap's runtime side effects
-    # (sinks, helper construction, global timeout mutation): the stdlib
-    # validator set plus the merged stdlib+plugin UDF registry, so the
-    # argument contract below is engine-checked in every process — including
-    # a bare plugin-suite run where the global ValidatorRegistry would
-    # otherwise be empty and the validation vacuous. The config validator
-    # comes from the worker registry, which this plugin module's import
-    # populated with the `classifiers` subkey.
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}
     )
@@ -915,13 +831,6 @@ def test_migrated_example_rules_validate_inert():
     assert not undeclared, f'rules reference undeclared classifier ids: {sorted(undeclared)}'
 
     sources = Sources.from_path(EXAMPLE_RULES_DIR)
-    # Production-shaped surfaces (see the sibling probe test): strict stdlib
-    # validators plus the merged stdlib+plugin registry, so this stays a real
-    # engine validation whether or not an osprey_worker test module has
-    # already populated the process-global ValidatorRegistry. The config
-    # validator comes from the worker registry, whose `classifiers` subkey
-    # this plugin module registered at import — engine-admissibility of
-    # config/classifiers.yaml is part of what this test proves.
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}
     )
@@ -934,11 +843,6 @@ def _declared_example_classifier_ids(classifiers_yaml) -> set[str]:
     document = yaml.safe_load(classifiers_yaml.read_text(encoding='utf-8'))
     classifiers = document.get('classifiers') if isinstance(document, dict) else None
     return set(classifiers) if isinstance(classifiers, dict) else set()
-
-
-# ---------------------------------------------------------------------------
-# Engine config admission: malformed entries stay parser-judged, not engine-judged
-# ---------------------------------------------------------------------------
 
 
 def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(tmp_path, monkeypatch, caplog):
@@ -975,9 +879,7 @@ def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
         monkeypatch,
         {
             'classifiers': {
-                # Healthy production-shaped http entry (inert by empty url).
                 'engine-probe': dict(HTTP_SPEC),
-                # Malformed shapes the parser — not the engine — must judge.
                 'engine-null-entry': None,
                 'engine-scalar-entry': 'not-a-mapping',
                 'engine-list-entry': ['not', 'a', 'mapping'],
@@ -999,11 +901,6 @@ def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
         encoding='utf-8',
     )
 
-    # Production-shaped surfaces (see the sibling probe test): stdlib
-    # validators plus the config validator from the worker registry, whose
-    # `classifiers` subkey this plugin module registered at import, and the
-    # merged stdlib+plugin UDF registry. Sources.from_path loads the tmp
-    # rules tree the same way worker boot does: main.sml + config/*.yaml.
     sources = Sources.from_path(tmp_path)
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}

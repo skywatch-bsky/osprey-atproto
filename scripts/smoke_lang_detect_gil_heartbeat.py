@@ -50,16 +50,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
-# The UDF bridge shape: one worker thread, detection dispatched per call.
 HEARTBEAT_INTERVAL_SECONDS = 0.005
 TRAILING_SAMPLE_SECONDS = 0.25
 BASELINE_SECONDS = 1.0
-WARM_ROUNDS = 50  # x 9 texts = 450 detections, matching the planning run
+WARM_ROUNDS = 50
 DEFAULT_BUDGET_MS = 50.0
 
-# Recorded sanity anchors (lingua 2.2.0, deterministic FST models — reproduced in
-# both planning runs). The assertion is on language identity; confidences are
-# printed for comparison and flagged when they drift from the recording.
 COP31_TITLE = 'La « pire de toutes les COP » touche à sa fin sans accord et avec un retard historique'
 NOISE_INPUT = '🚨🚨🚨 🔥 https://example.com/whatever'
 RECORDED_COP_CONFIDENCE = 0.899
@@ -71,9 +67,6 @@ _BASE_SENTENCE = (
     'language in place; the detector reads the raw text and returns a code '
     'together with a confidence value. '
 )
-# ~640 chars: a long-input latency case (embed-card title/description
-# scale; post text caps lower), included so the warm batch covers the
-# worst per-call latency shape.
 LONG_ENGLISH_640 = _BASE_SENTENCE * 4
 
 WARM_TEXTS = [
@@ -189,7 +182,6 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
     exit_code = 0
 
     try:
-        # --- baseline: heartbeat alone, before any dispatch ---
         start = hb.mark()
         await asyncio.sleep(BASELINE_SECONDS)
         baseline_ms = round(hb.max_gap_seconds(start, hb.mark()) * 1000.0, 2)
@@ -197,7 +189,6 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
             {'phase': 'baseline_5ms_heartbeat', 'wall_seconds': BASELINE_SECONDS, 'max_stall_ms': baseline_ms}
         )
 
-        # --- detector build, inside the bridge thread like the UDF loader ---
         if scenario == 'eager':
 
             def build_eager() -> Any:
@@ -215,10 +206,7 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
         detector = phase.pop('outcome')
         phases.append(phase)
 
-        # --- detection phases, one executor dispatch per call (UDF bridge shape) ---
         if scenario == 'lazy':
-            # Genuinely cold: these 9 texts trigger the per-language model loads
-            # because nothing has loaded a model in this child yet.
             async def first_encounters() -> None:
                 for text in WARM_TEXTS:
                     await loop.run_in_executor(executor, _detect_one, detector, text, cold_latencies)
@@ -233,21 +221,16 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
                     await loop.run_in_executor(executor, _detect_one, detector, text, warm_latencies)
 
         phase = await _phase(hb, f'warm_n{len(warm_latencies)}', warm_batch)
-        # warm_batch appends into warm_latencies before the phase returns; the
-        # label needs the final n, fixed up after the fact.
         phase['phase'] = f'warm_n{len(warm_latencies)}'
         phase['per_call'] = _percentiles(warm_latencies)
         phases.append(phase)
 
-        # --- sanity checks (after all measured phases; not measured themselves) ---
         for label, text, expected, recorded in (
             ('french_cop31_title', COP31_TITLE, Language.FRENCH, RECORDED_COP_CONFIDENCE),
             ('emoji_url_noise', NOISE_INPUT, Language.ENGLISH, RECORDED_NOISE_CONFIDENCE),
         ):
             top = await loop.run_in_executor(executor, _detect_one, detector, text, [])
             confidence = round(float(top.value), 3)
-            # PyO3 hands back a fresh wrapper object per access, so identity
-            # never holds; compare the enum variant names as strings.
             ok = top.language.name == expected.name
             drifted = abs(float(top.value) - recorded) > CONFIDENCE_DRIFT
             if not ok or drifted:

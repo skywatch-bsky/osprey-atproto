@@ -64,10 +64,10 @@ class PrettyLogFormatter(logging.Formatter):
         if self._color:
             fg_color = curses.tigetstr('setaf') or curses.tigetstr('setf') or ''
             self._colors = {
-                logging.DEBUG: str(curses.tparm(fg_color, 4), 'ascii'),  # Blue
-                logging.INFO: str(curses.tparm(fg_color, 2), 'ascii'),  # Green
-                logging.WARNING: str(curses.tparm(fg_color, 3), 'ascii'),  # Yellow
-                logging.ERROR: str(curses.tparm(fg_color, 1), 'ascii'),  # Red
+                logging.DEBUG: str(curses.tparm(fg_color, 4), 'ascii'),
+                logging.INFO: str(curses.tparm(fg_color, 2), 'ascii'),
+                logging.WARNING: str(curses.tparm(fg_color, 3), 'ascii'),
+                logging.ERROR: str(curses.tparm(fg_color, 1), 'ascii'),
             }
             self._normal = str(curses.tigetstr('sgr0'), 'ascii')
         self._include_datadog = environ_bool('OSPREY_DD_LOGGING', True)
@@ -77,14 +77,13 @@ class PrettyLogFormatter(logging.Formatter):
             record.message = record.getMessage()
         except Exception as e:
             record.message = f'Bad message ({e!r}): {record.__dict__!r}'
-        assert isinstance(record.message, str)  # guaranteed by logging
+        assert isinstance(record.message, str)
         record.asctime = datetime.datetime.fromtimestamp(record.created, pytz.UTC).strftime('%y%m%d %H:%M:%S.%f')
         prefix = '[%(levelname)1.1s %(asctime)s %(module)s:%(lineno)d]' % record.__dict__
 
         if self._color:
             prefix = self._colors.get(record.levelno, self._normal) + prefix + self._normal
 
-        # Check if we've patched logging with ddtrace, and if so include the ddtrace info in log lines
         if getattr(logging, '_datadog_patch', True) and self._include_datadog:
             log_tags = []
             for tag_name in DATADOG_LOG_TAGS:
@@ -95,22 +94,6 @@ class PrettyLogFormatter(logging.Formatter):
             if log_tags:
                 prefix += ' [' + ' '.join(log_tags) + ']'
 
-        # Encoding notes:  The logging module prefers to work with character
-        # strings, but only enforces that log messages are instances of
-        # basestring.  In python 2, non-ascii bytestrings will make
-        # their way through the logging framework until they blow up with
-        # an unhelpful decoding error (with this formatter it happens
-        # when we attach the prefix, but there are other opportunities for
-        # exceptions further along in the framework).
-        #
-        # If a byte string makes it this far, convert it to unicode to
-        # ensure it will make it out to the logs.  Use repr() as a fallback
-        # to ensure that all byte strings can be converted successfully,
-        # but don't do it by default so we don't add extra quotes to ascii
-        # bytestrings.  This is a bit of a hacky place to do this, but
-        # it's worth it since the encoding errors that would otherwise
-        # result are so useless (and tornado is fond of using utf8-encoded
-        # byte strings whereever possible).
         def safe_unicode(value):
             try:
                 if isinstance(value, str):
@@ -124,9 +107,6 @@ class PrettyLogFormatter(logging.Formatter):
             if not record.exc_text:
                 record.exc_text = self.formatException(record.exc_info)
         if record.exc_text:
-            # exc_text contains multiple lines.  We need to safe_unicode
-            # each line separately so that non-utf8 bytes don't cause
-            # all the newlines to turn into '\n'.
             lines = [formatted.rstrip()]
             lines.extend(safe_unicode(ln) for ln in record.exc_text.split('\n'))
             formatted = '\n'.join(lines)
@@ -142,7 +122,6 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         save that state here instead.
         """
 
-        # TODO: Remove this workaround if osprey doesn't need to pin python-json-logger<2.0.1
         handles_rename_fields = 'rename_fields' in inspect.signature(super().__init__).parameters
         if handles_rename_fields:
             super().__init__(*args, rename_fields=rename_fields, **kwargs)
@@ -154,7 +133,6 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         self._include_datadog = environ_bool('OSPREY_DD_LOGGING', True)
 
     def formatTime(self, record: logging.LogRecord, datefmt: Optional[str] = None) -> str:
-        # https://stackoverflow.com/questions/6290739/python-logging-use-milliseconds-in-time-format
         dt = datetime.datetime.fromtimestamp(record.created, tz=datetime.timezone.utc)
         if datefmt:
             s = dt.strftime(datefmt)
@@ -164,7 +142,6 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         return s
 
     def add_fields(self, log_record: Dict, record: logging.LogRecord, message_dict: Dict) -> None:  # type: ignore
-        # backport rename_fields from v2.0.1+ of python-json-logger into py2-compatible versions of JsonFormatter.
         for field in self._required_fields:
             if field in self.rename_fields:
                 log_record[self.rename_fields[field]] = record.__dict__.get(field)
@@ -178,10 +155,8 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
             if 'timezone' in dir(datetime):
                 log_record[key] = datetime.datetime.fromtimestamp(record.created, tz=datetime.timezone.utc)
             else:
-                # workaround for missing datetime.timezone in python 2
                 log_record[key] = datetime.datetime.utcnow()
 
-        # Check if we've patched logging with ddtrace, and if so include the ddtrace info in log objects
         if getattr(logging, '_datadog_patch', True) and self._include_datadog:
             for tag_name in DATADOG_LOG_TAGS:
                 tag = getattr(record, tag_name, None)
@@ -229,8 +204,6 @@ def enable_pretty_logging(logger=None, log_level='info'):
     if hasattr(logger, 'pretty'):
         return
     logger.pretty = True
-    # if a PrettyLogFormatter was added in some other way (e.g. above in configure_logging)
-    # then `pretty` won't have been set yet.  We should bail out here if that's the case.
     if any(isinstance(h.formatter, PrettyLogFormatter) for h in logger.handlers):
         return
     logger.setLevel(logging.getLevelName(log_level.upper()))

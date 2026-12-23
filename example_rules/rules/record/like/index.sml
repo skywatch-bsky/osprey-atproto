@@ -1,5 +1,3 @@
-# Example ruleset — like rules.
-
 Import(
   rules=[
     'models/base.sml',

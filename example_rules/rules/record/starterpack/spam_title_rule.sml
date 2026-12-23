@@ -1,17 +1,3 @@
-# Example ruleset — starterpack spam-title classifier rule (INERT WITHOUT
-# CHECKPOINT).
-#
-# Demonstrates: ClassifierScore with a local pooled-student checkpoint, the
-# title-shaped local scorer. A starterpack name is a short title, so it is
-# the natural target — note the argument is `text`, not `document`. The
-# checkpoint is an operator-staged artifact: with
-# models/example-spam-title/ absent (the default), the classifier's
-# presence guard returns skipped_unconfigured — the UDF returns None and
-# the rule never fires. Activation: stage the student + encoder under
-# models/example-spam-title/{student,encoder} (see models/README.md). The
-# paths and digest live in config/classifiers.yaml (entry
-# example-spam-title) — staging alone activates the classifier.
-
 Import(
   rules=[
     'models/base.sml',

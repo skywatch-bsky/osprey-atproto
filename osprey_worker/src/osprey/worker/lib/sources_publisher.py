@@ -9,7 +9,7 @@ from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
 from osprey.engine.executor.execution_graph import compile_execution_graph
 from osprey.worker.lib.sources_config import get_config_registry
 
-logging.getLogger('ddtrace').setLevel(logging.CRITICAL)  # turn off ddtrace exceptions when pushing rules
+logging.getLogger('ddtrace').setLevel(logging.CRITICAL)
 
 
 class PushUnsupportedError(NotImplementedError):

@@ -42,10 +42,6 @@ from udfs.classifiers.breaker import BreakerState, CircuitBreaker, FailureKind, 
 from udfs.classifiers.config import LlmClassifierSpec
 from udfs.classifiers.shared_fetch import ScoreMemo, SingleFlight, text_sha256
 
-# ---------------------------------------------------------------------------
-# Shared fixtures / helpers (ported from test_shield.py)
-# ---------------------------------------------------------------------------
-
 BASE_URL = 'http://shield:8000/v1'
 ENDPOINT = 'http://shield:8000/v1/chat/completions'
 TOKENIZE_URL = 'http://shield:8000/tokenize'
@@ -190,12 +186,8 @@ def _routed_session(routes):
         calls.append((url, kwargs))
         for target, handler in routes:
             if url == target:
-                # Raise both Exception and BaseException instances (cancellations
-                # are BaseException-only).
                 if isinstance(handler, BaseException):
                     raise handler
-                # Only real functions are handlers — MagicMock responses are
-                # callable too and must be returned as-is.
                 if isinstance(handler, types.FunctionType):
                     result = handler(url, **kwargs)
                     if inspect.iscoroutine(result):
@@ -281,11 +273,6 @@ def _isolate_module_state(monkeypatch):
     per-backend-instance in the framework."""
     monkeypatch.setattr(llm_mod, '_LABEL_TOKENS', llm_mod._LabelTokens())
     yield
-
-
-# ---------------------------------------------------------------------------
-# Pure score math (ported from test_shield_scoring.py)
-# ---------------------------------------------------------------------------
 
 
 def _sigmoid(diff: float) -> float:
@@ -385,18 +372,13 @@ class TestPromptContract:
         assert messages[1]['content'] == _build_user_message(INSTRUCT, QUERY_INTOLERANCE, DOCUMENT)
 
 
-# ---------------------------------------------------------------------------
-# Guards, result contract, inert-by-default
-# ---------------------------------------------------------------------------
-
-
 class TestGuardBehavior:
     async def test_empty_base_url_is_inert(self):
         session = _routed_session([(ENDPOINT, _exact_success_resp())])
         backend = _make_backend(_spec(base_url=''), session=session)
         result = await backend.evaluate(DOCUMENT)
         assert result == LlmScoreResult('skipped_unconfigured')
-        assert session.post.call_log == []  # zero I/O
+        assert session.post.call_log == []
 
     async def test_unknown_kind_is_skipped(self):
         session = _routed_session([(ENDPOINT, _exact_success_resp())])
@@ -445,11 +427,6 @@ class TestGuardBehavior:
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'score_unavailable'
         assert result.score is None
-
-
-# ---------------------------------------------------------------------------
-# Exact-mode request contract (ported)
-# ---------------------------------------------------------------------------
 
 
 class TestExactRequestContract:
@@ -527,11 +504,6 @@ class TestExactRequestContract:
         assert 'Authorization' not in _inference_calls(session)[0]['headers']
 
 
-# ---------------------------------------------------------------------------
-# URL derivation (plan-required regressions)
-# ---------------------------------------------------------------------------
-
-
 class TestUrlDerivation:
     async def test_chat_url_is_base_url_plus_chat_completions(self):
         backend, session = _exact_session(_exact_success_resp())
@@ -557,8 +529,7 @@ class TestUrlDerivation:
         backend = _make_backend(session=session)
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
-        assert seen_tokenize == [TOKENIZE_URL, TOKENIZE_URL]  # yes + no
-        # And no request ever went to the broken /v1/tokenize path.
+        assert seen_tokenize == [TOKENIZE_URL, TOKENIZE_URL]
         assert all(not url.endswith('/v1/tokenize') for url, _ in session.post.call_log)
 
     async def test_reverse_proxied_deployment_keeps_prefix(self):
@@ -609,11 +580,6 @@ class TestUrlDerivation:
         assert _derive_tokenize_url(endpoint) == expected
 
 
-# ---------------------------------------------------------------------------
-# Label-token resolution (ported from TestLabelTokenResolution)
-# ---------------------------------------------------------------------------
-
-
 class TestLabelTokenResolution:
     async def test_tokenize_payload_includes_add_special_tokens_false(self):
         backend, session = _exact_session(_exact_success_resp())
@@ -641,7 +607,7 @@ class TestLabelTokenResolution:
         backend, session = _exact_session(_exact_success_resp())
         await backend.evaluate(DOCUMENT)
         await backend.evaluate(DOCUMENT + ' v2')
-        assert len(_tokenize_calls(session)) == 2  # 'yes' + 'no', once
+        assert len(_tokenize_calls(session)) == 2
         assert len(_inference_calls(session)) == 2
 
     async def test_token_ids_revalidated_after_ttl(self):
@@ -651,7 +617,7 @@ class TestLabelTokenResolution:
         assert (await backend.evaluate(DOCUMENT)).score is not None
         clock.advance(_TOKEN_ID_TTL_SECONDS)
         assert (await backend.evaluate(DOCUMENT)).score is not None
-        assert len(_tokenize_calls(session)) == 4  # resolved twice
+        assert len(_tokenize_calls(session)) == 4
         assert len(_inference_calls(session)) == 2
 
     async def test_revalidation_transport_failure_falls_back_to_cached(self):
@@ -673,11 +639,10 @@ class TestLabelTokenResolution:
         )
         backend._session_getter = _session_getter(degraded)
         clock.advance(_TOKEN_ID_TTL_SECONDS)
-        # Distinct texts: the memo must not mask the re-validation attempts.
-        assert (await backend.evaluate('text two')).score is not None  # fallback
-        clock.advance(1.0)  # retry not yet due
+        assert (await backend.evaluate('text two')).score is not None
+        clock.advance(1.0)
         assert (await backend.evaluate('text three')).score is not None
-        assert len(_tokenize_calls(degraded)) == 1  # one failed attempt total
+        assert len(_tokenize_calls(degraded)) == 1
         assert len(_inference_calls(degraded)) == 2
 
     async def test_stale_pair_fails_open_after_max_stale(self):
@@ -702,11 +667,11 @@ class TestLabelTokenResolution:
         assert (await backend.evaluate(DOCUMENT)).score is not None
         clock.advance(_TOKEN_ID_TTL_SECONDS)
         assert (await backend.evaluate(DOCUMENT)).score is not None
-        assert len(_tokenize_calls(degraded)) == 2  # one attempt per window
+        assert len(_tokenize_calls(degraded)) == 2
         clock.advance(_TOKEN_ID_MAX_STALE_SECONDS)
         result = await backend.evaluate(DOCUMENT)
-        assert result.score is None  # no more fallback past the hard bound
-        assert len(_inference_calls(degraded)) == 2  # last evaluate never reached inference
+        assert result.score is None
+        assert len(_inference_calls(degraded)) == 2
 
     async def test_stale_pair_capability_failure_fails_open_after_max_stale(self):
         clock = FakeClock(1000.0)
@@ -729,7 +694,7 @@ class TestLabelTokenResolution:
         clock.advance(_TOKEN_ID_MAX_STALE_SECONDS)
         result = await backend.evaluate(DOCUMENT)
         assert result.score is None
-        assert result.outcome == 'unsupported_feature'  # fail-open via the capability path
+        assert result.outcome == 'unsupported_feature'
 
     async def test_successful_revalidation_rearms_the_cache(self):
         clock = FakeClock(1000.0)
@@ -750,14 +715,14 @@ class TestLabelTokenResolution:
         )
         backend._session_getter = _session_getter(degraded)
         clock.advance(_TOKEN_ID_TTL_SECONDS)
-        assert (await backend.evaluate(DOCUMENT)).score is not None  # fallback
+        assert (await backend.evaluate(DOCUMENT)).score is not None
         clock.advance(_TOKEN_ID_TTL_SECONDS)
         backend._session_getter = _session_getter(ok_session)
-        assert (await backend.evaluate(DOCUMENT)).score is not None  # re-arm succeeded
-        assert len(_tokenize_calls(ok_session)) == 4  # initial + re-arming resolution
+        assert (await backend.evaluate(DOCUMENT)).score is not None
+        assert len(_tokenize_calls(ok_session)) == 4
         clock.advance(_TOKEN_ID_MAX_STALE_SECONDS - _TOKEN_ID_TTL_SECONDS)
         backend._session_getter = _session_getter(degraded)
-        assert (await backend.evaluate(DOCUMENT)).score is not None  # still inside grace
+        assert (await backend.evaluate(DOCUMENT)).score is not None
 
     async def test_hard_expired_retries_are_suppressed(self):
         clock = FakeClock(1000.0)
@@ -773,13 +738,13 @@ class TestLabelTokenResolution:
         gone = _routed_session([(TOKENIZE_URL, _resp(404, {}))])
         backend._session_getter = _session_getter(gone)
         clock.advance(_TOKEN_ID_MAX_STALE_SECONDS)
-        assert (await backend.evaluate(DOCUMENT)).score is None  # attempt due: fails open
-        assert len(gone.post.call_log) == 1  # exactly one re-validation attempt
-        clock.advance(1.0)  # retry not yet due
+        assert (await backend.evaluate(DOCUMENT)).score is None
+        assert len(gone.post.call_log) == 1
+        clock.advance(1.0)
         result = await backend.evaluate(DOCUMENT + ' v2')
         assert result.score is None
-        assert result.outcome == 'unsupported_feature'  # expired_wait: fail open without I/O
-        assert len(gone.post.call_log) == 1  # no I/O between windows
+        assert result.outcome == 'unsupported_feature'
+        assert len(gone.post.call_log) == 1
 
     async def test_cache_scoped_per_model(self):
         tokens = llm_mod._LabelTokens()
@@ -800,8 +765,7 @@ class TestLabelTokenResolution:
         assert (await backend_a.evaluate(DOCUMENT)).score is not None
         assert (await backend_b.evaluate(DOCUMENT)).score is not None
         assert len(_tokenize_calls(session_a)) == 2
-        assert len(_tokenize_calls(session_b)) == 2  # separate cache key: re-resolved
-        # A second evaluation on A is served from the cache again.
+        assert len(_tokenize_calls(session_b)) == 2
         assert (await backend_a.evaluate(DOCUMENT)).score is not None
         assert len(_tokenize_calls(session_a)) == 2
 
@@ -818,7 +782,7 @@ class TestLabelTokenResolution:
         backend_b = _make_backend(session=session, label_tokens=tokens)
         assert (await backend_a.evaluate(DOCUMENT)).score is not None
         assert (await backend_b.evaluate(DOCUMENT)).score is not None
-        assert len(_tokenize_calls(session)) == 2  # 'yes' + 'no', once for both
+        assert len(_tokenize_calls(session)) == 2
         assert len(_inference_calls(session)) == 2
 
     async def test_label_resolution_multitoken_fails_open(self):
@@ -948,11 +912,8 @@ class TestLabelTokenResolution:
         )
         backend = _make_backend(session=session, breaker=breaker)
         assert (await backend.evaluate(DOCUMENT)).outcome == 'http_429'
-        # The breaker tripped on the tokenize transport failure: the next
-        # evaluation fast-fails without any I/O.
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'skipped_breaker_open'
-        # Only the one tokenize POST happened (no inference, no re-attempts).
         assert [url for url, _ in session.post.call_log] == [TOKENIZE_URL]
 
     async def test_capability_failure_not_breaker_worthy(self):
@@ -965,12 +926,9 @@ class TestLabelTokenResolution:
         )
         backend = _make_backend(session=session, breaker=breaker)
         assert (await backend.evaluate(DOCUMENT)).outcome == 'unsupported_feature'
-        # The capability failure did NOT trip the breaker: the next evaluation
-        # still issues requests (and fails open the same way). Each evaluation
-        # aborts after the 'yes' tokenize POST returns 404.
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'unsupported_feature'
-        assert len(session.post.call_log) == 2  # one aborted tokenize per evaluate
+        assert len(session.post.call_log) == 2
 
     async def test_pre_admitted_tokenize_waiter_is_revoked_after_breaker_opens(self):
         """A permit granted before an outage must not issue tokenize I/O after
@@ -994,11 +952,6 @@ class TestLabelTokenResolution:
             result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'skipped_breaker_open'
         assert session.post.call_log == []
-
-
-# ---------------------------------------------------------------------------
-# Fail-open integrity (ported from TestFailOpenIntegrity)
-# ---------------------------------------------------------------------------
 
 
 class TestFailOpenIntegrity:
@@ -1091,7 +1044,7 @@ class TestFailOpenIntegrity:
             RuntimeError('boom'),
             KeyError('k'),
             OSError('disk'),
-            asyncio.CancelledError(),  # covered by the cancellation suite; here it must propagate
+            asyncio.CancelledError(),
         ],
     )
     async def test_never_raises_unexpected_exceptions(self, handler_exc):
@@ -1118,11 +1071,6 @@ class TestFailOpenIntegrity:
         assert result.outcome == 'unsupported_feature'
 
 
-# ---------------------------------------------------------------------------
-# Top-k mode (ported from TestTopkMode)
-# ---------------------------------------------------------------------------
-
-
 class TestTopkMode:
     def _topk_backend(self, completion):
         session = _routed_session([(ENDPOINT, completion)])
@@ -1143,8 +1091,6 @@ class TestTopkMode:
         assert len(_inference_calls(session)) == 1
 
     async def test_both_classes_logsumexp_sigmoid(self):
-        # 'yes' and 'yes.' normalize DIFFERENTLY — distinct class entries that
-        # aggregate via logsumexp against the single 'no' variant.
         top = [_lp_entry('yes', -0.5), _lp_entry('yes.', -2.0), _lp_entry('no', -3.0)]
         backend, _ = self._topk_backend(_resp(200, _completion(top, sampled='yes')))
         expected = _compute_binary_score(llm_mod._logsumexp([-0.5, -2.0]), llm_mod._logsumexp([-3.0]))
@@ -1199,7 +1145,6 @@ class TestTopkMode:
         assert (await exact_backend.evaluate(DOCUMENT)).score == pytest.approx(
             _compute_binary_score(-0.1, -5.0), rel=1e-12
         )
-        # Topk on a variant-bearing decoded body: 'yes.' aggregates with 'yes'.
         topk_top = [_lp_entry('yes.', -0.1), _lp_entry('no', -5.0), _lp_entry('yes', -2.0)]
         topk_backend, _ = self._topk_backend(_resp(200, _completion(topk_top)))
         expected_topk = _compute_binary_score(llm_mod._logsumexp([-0.1, -2.0]), llm_mod._logsumexp([-5.0]))
@@ -1208,11 +1153,6 @@ class TestTopkMode:
     async def test_invalid_scoring_value_falls_back_to_exact(self):
         backend = _make_backend(session=_routed_session([]), scoring='bogus')
         assert backend.scoring == 'exact'
-
-
-# ---------------------------------------------------------------------------
-# HTTP layer + timeout degradation (ported from TestHttpLayer)
-# ---------------------------------------------------------------------------
 
 
 class TestHttpLayer:
@@ -1231,7 +1171,7 @@ class TestHttpLayer:
     async def test_allow_redirects_false_on_all_posts(self):
         backend, session = _exact_session(_exact_success_resp())
         await backend.evaluate(DOCUMENT)
-        assert len(session.post.call_log) == 3  # 2 tokenize + 1 inference
+        assert len(session.post.call_log) == 3
         for _, kwargs in session.post.call_log:
             assert kwargs['allow_redirects'] is False
 
@@ -1241,7 +1181,7 @@ class TestHttpLayer:
         result = await backend.evaluate(DOCUMENT)
         assert result.score is None
         assert result.outcome == 'malformed_response'
-        assert len(session.post.call_log) == 1  # the redirect was not followed
+        assert len(session.post.call_log) == 1
 
     async def test_invalid_read_timeout_falls_back(self):
         for bad in (0, -5, 'junk', float('nan'), 60, 120, 10**1000, float('inf')):
@@ -1271,21 +1211,18 @@ class TestHttpLayer:
         assert backend.connect_timeout == 59.5
 
     async def test_read_and_connect_timeouts_degrade_independently(self):
-        # A malformed read_timeout must not drag the connect_timeout with it
-        # (and vice versa) — each field degrades on its own.
         backend = _make_backend(session=_routed_session([]), read_timeout=120, connect_timeout=5)
-        assert backend.read_timeout == 10.0  # degraded to default
-        assert backend.connect_timeout == 5.0  # kept, not contaminated
+        assert backend.read_timeout == 10.0
+        assert backend.connect_timeout == 5.0
 
         backend = _make_backend(session=_routed_session([]), read_timeout=5, connect_timeout=120)
-        assert backend.read_timeout == 5.0  # kept
-        assert backend.connect_timeout == 2.0  # degraded to default, clamped to read
+        assert backend.read_timeout == 5.0
+        assert backend.connect_timeout == 2.0
 
     async def test_class_budget_read_timeout_enforces_default_on_the_wire(self):
         session = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend = _make_backend(session=session, scoring='topk', read_timeout=120)
         await backend.evaluate(DOCUMENT)
-        # The request carries the degraded default, never the >= 60 budget.
         assert _inference_calls(session)[0]['timeout'].total == 10.0
 
     async def test_connect_timeout_clamped_to_read(self):
@@ -1320,13 +1257,10 @@ class TestHttpLayer:
         still finishes strictly before 60 s."""
         session = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend = _make_backend(session=session, scoring='topk', read_timeout=59.9)
-        assert backend.read_timeout == 59.9  # the configured budget itself is kept
+        assert backend.read_timeout == 59.9
         await backend.evaluate(DOCUMENT)
         total = _inference_calls(session)[0]['timeout'].total
         assert total == 59.0
-        # Ceiling math: aiohttp waits ceil(loop_time + total) - loop_time,
-        # strictly less than total + 1. With total <= 59.0 the effective
-        # deadline can never reach the 60 s backstop.
         assert total + 1.0 <= 60.0
 
     async def test_call_budget_clamps_the_wire_total(self):
@@ -1353,7 +1287,7 @@ class TestHttpLayer:
         assert (yes_id, no_id) == (YES_ID, NO_ID)
         call = _tokenize_calls(session)[0]
         assert call['timeout'].total == 59.0
-        assert call['timeout'].connect == 59.0  # connect is clamped to the total too
+        assert call['timeout'].connect == 59.0
 
     @pytest.mark.parametrize(
         'json_exc,expected_outcome',
@@ -1374,7 +1308,6 @@ class TestHttpLayer:
         backend = _make_backend(session=session, scoring='topk', breaker=breaker)
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == expected_outcome
-        # Transport classification IS breaker evidence: one worthy failure.
         assert breaker._consecutive_failures == 1
 
     @pytest.mark.parametrize(
@@ -1404,16 +1337,10 @@ class TestHttpLayer:
         session = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend = _make_backend(session=session, scoring='topk')
         await backend.evaluate(DOCUMENT)
-        await backend.evaluate(DOCUMENT)  # memo hit — no new POST
+        await backend.evaluate(DOCUMENT)
         assert len(session.post.call_log) == 1
-        # A different text forces a second POST through the SAME session.
         await backend.evaluate(DOCUMENT + ' v2')
         assert len(session.post.call_log) == 2
-
-
-# ---------------------------------------------------------------------------
-# Memo + single-flight contract (Phase 3 requirement)
-# ---------------------------------------------------------------------------
 
 
 class TestMemoAndSingleFlight:
@@ -1421,7 +1348,7 @@ class TestMemoAndSingleFlight:
         backend, session = _exact_session(_exact_success_resp())
         first = await backend.evaluate(DOCUMENT)
         second = await backend.evaluate(DOCUMENT)
-        assert len(_inference_calls(session)) == 1  # one request, two answers
+        assert len(_inference_calls(session)) == 1
         assert second.score == first.score
         assert second.outcome == 'score'
 
@@ -1429,8 +1356,8 @@ class TestMemoAndSingleFlight:
         """The llm contract: each kind is its own question. Two kinds on the
         same text produce two requests with deliberately different answers."""
         responses = {
-            QUERY_INTOLERANCE: _exact_success_resp(yes_lp=-0.05, no_lp=-3.65),  # ~0.97
-            QUERY_RAUDE: _exact_success_resp(yes_lp=-3.65, no_lp=-0.05),  # ~0.03
+            QUERY_INTOLERANCE: _exact_success_resp(yes_lp=-0.05, no_lp=-3.65),
+            QUERY_RAUDE: _exact_success_resp(yes_lp=-3.65, no_lp=-0.05),
         }
 
         def completion(url, json=None, **kwargs):
@@ -1460,11 +1387,10 @@ class TestMemoAndSingleFlight:
         clock = FakeClock(1000.0)
         memo = ScoreMemo(clock=clock)
         backend, session = _exact_session(_exact_success_resp(), clock=clock)
-        # Rebuild the single-flight with the injected memo clock.
         backend._memo = memo
         backend._single_flight = SingleFlight(memo=memo, log_name=backend._log_name)
         await backend.evaluate(DOCUMENT)
-        clock.advance(31.0)  # past the 30 s memo TTL
+        clock.advance(31.0)
         await backend.evaluate(DOCUMENT)
         assert len(_inference_calls(session)) == 2
 
@@ -1475,7 +1401,7 @@ class TestMemoAndSingleFlight:
         ok = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend._session_getter = _session_getter(ok)
         recovered = await backend.evaluate(DOCUMENT)
-        assert recovered.score is not None  # a fresh request was made
+        assert recovered.score is not None
         assert len(ok.post.call_log) == 1
 
     async def test_concurrent_same_kind_siblings_share_one_request(self):
@@ -1484,7 +1410,7 @@ class TestMemoAndSingleFlight:
         base_json = AsyncMock(return_value=_completion([_lp_entry(YES_KEY, -0.1), _lp_entry(NO_KEY, -5.0)]))
 
         async def delayed_json():
-            await asyncio.sleep(0.05)  # keep the request open so siblings pile up
+            await asyncio.sleep(0.05)
             return await base_json()
 
         resp.json = delayed_json
@@ -1500,10 +1426,9 @@ class TestMemoAndSingleFlight:
             backend.evaluate(DOCUMENT),
             backend.evaluate(DOCUMENT),
         )
-        assert len(_inference_calls(session)) == 1  # single-flight collapse
+        assert len(_inference_calls(session)) == 1
         assert len({r.score for r in results}) == 1
         assert all(r.score is not None for r in results)
-        # Exactly ONE sibling carries the fresh duration; memo/future hits do not.
         assert sum(1 for r in results if r.duration is not None) == 1
 
     async def test_concurrent_different_kind_siblings_get_separate_answers(self):
@@ -1545,16 +1470,15 @@ class TestMemoAndSingleFlight:
         )
         backend = _make_backend(session=session, scoring='topk')
         owner = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.02)  # owner registered the in-flight future
+        await asyncio.sleep(0.02)
         sibling = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.02)  # sibling awaiting the shared future
+        await asyncio.sleep(0.02)
         sibling.cancel()
         with pytest.raises(asyncio.CancelledError):
             await sibling
         score = (await owner).score
         assert score is not None
         assert len(_inference_calls(session)) == 1
-        # A later sibling is served from the memo the owner populated.
         assert (await backend.evaluate(DOCUMENT)).score == score
 
     async def test_memo_keys_never_carry_raw_text(self):
@@ -1578,7 +1502,6 @@ class TestMemoAndSingleFlight:
         )
         backend_a = _make_backend(session=session_a)
         backend_b = _make_backend(_spec(classifier_id='other-shield'), session=session_a)
-        # Force the SHARED memo/flight and label-token cache onto both.
         backend_a._memo = memo
         backend_a._single_flight = flight
         backend_b._memo = memo
@@ -1586,13 +1509,7 @@ class TestMemoAndSingleFlight:
         backend_b._label_tokens = backend_a._label_tokens
         await backend_a.evaluate(DOCUMENT)
         await backend_b.evaluate(DOCUMENT)
-        # Two requests: the memo key differs by classifier id.
         assert len(_inference_calls(session_a)) == 2
-
-
-# ---------------------------------------------------------------------------
-# Circuit-breaker interaction (ported from TestCircuitBreaker)
-# ---------------------------------------------------------------------------
 
 
 class TestCircuitBreakerInteraction:
@@ -1619,12 +1536,11 @@ class TestCircuitBreakerInteraction:
         backend = _make_backend(session=session, scoring='topk', breaker=breaker)
         for i in range(5):
             assert (await backend.evaluate(f'text {i}')).outcome == 'http_4xx'
-        # Still CLOSED after five deterministic capability failures.
         assert breaker.allow_request() is not None
 
     async def test_success_recorded_only_after_full_validation(self):
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
-        session = _routed_session([(ENDPOINT, _resp(200, {}))])  # malformed body
+        session = _routed_session([(ENDPOINT, _resp(200, {}))])
         backend = _make_backend(session=session, breaker=breaker)
         assert (await backend.evaluate(DOCUMENT)).outcome == 'malformed_response'
         assert (await backend.evaluate(DOCUMENT)).outcome == 'skipped_breaker_open'
@@ -1636,11 +1552,10 @@ class TestCircuitBreakerInteraction:
         assert (await backend.evaluate('a')).outcome == 'connection_error'
         ok = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend._session_getter = _session_getter(ok)
-        # Cooldown elapsed -> exactly one probe; its success closes the breaker.
         breaker._opened_at -= breaker.cooldown_seconds
         probe = await backend.evaluate('b')
         assert probe.score is not None
-        assert breaker.allow_request() is not None  # CLOSED again
+        assert breaker.allow_request() is not None
 
     async def test_stale_permit_revalidated_before_inference_post(self):
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
@@ -1667,26 +1582,23 @@ class TestCircuitBreakerInteraction:
             status = 200
 
             async def json(self):
-                await asyncio.sleep(10.0)  # far beyond the test's patience
+                await asyncio.sleep(10.0)
                 return {}
 
         session = _routed_session([(ENDPOINT, SlowResponse())])
         backend = _make_backend(session=session, scoring='topk', breaker=breaker)
-        # Trip to OPEN, then wind the open timestamp back so the task's
-        # allow_request transitions OPEN -> HALF_OPEN and grants the probe.
         breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
         breaker._opened_at -= breaker.cooldown_seconds
 
         task = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.05)  # let the POST start
+        await asyncio.sleep(0.05)
         assert len(session.post.call_log) == 1
         assert breaker._state is BreakerState.HALF_OPEN
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-        # The probe was abandoned: OPEN again with a fresh cooldown.
         assert breaker._state is BreakerState.OPEN
-        assert len(session.post.call_log) == 1  # the slow endpoint was reached once
+        assert len(session.post.call_log) == 1
 
     async def test_fail_without_evidence_resolves_the_half_open_probe_both_ways(self):
         """``_fail`` with ``record_breaker=False`` (budget expiry: no endpoint
@@ -1695,22 +1607,18 @@ class TestCircuitBreakerInteraction:
         ``record_breaker=True`` path keeps recording evidence."""
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
         backend = _make_backend(session=_routed_session([]), breaker=breaker)
-        # Trip to OPEN, then rewind the open timestamp so a probe is granted.
         breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
         breaker._opened_at -= breaker.cooldown_seconds
         permit = breaker.allow_request()
         assert breaker._state is BreakerState.HALF_OPEN
         assert breaker._consecutive_failures == 1
 
-        # Path A — no breaker evidence: the probe is abandoned, not stranded,
-        # and the failure streak is untouched.
         cell = {}
         backend._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
         assert cell['outcome'] == 'read_timeout'
         assert breaker._state is BreakerState.OPEN
         assert breaker._consecutive_failures == 1
 
-        # Path B — genuine evidence: the probe resolution records the failure.
         breaker._opened_at -= breaker.cooldown_seconds
         fresh_probe = breaker.allow_request()
         assert breaker._state is BreakerState.HALF_OPEN
@@ -1725,16 +1633,10 @@ class TestCircuitBreakerInteraction:
         assert (await backend.evaluate('a')).outcome == 'connection_error'
         ok = _routed_session([(ENDPOINT, _topk_success_resp())])
         backend._session_getter = _session_getter(ok)
-        assert (await backend.evaluate('b')).score is not None  # resets the streak
+        assert (await backend.evaluate('b')).score is not None
         backend._session_getter = _session_getter(failing)
         assert (await backend.evaluate('c')).outcome == 'connection_error'
-        # Streak is only 1: the breaker stays closed.
         assert breaker.allow_request() is not None
-
-
-# ---------------------------------------------------------------------------
-# In-flight accounting + result duration contract
-# ---------------------------------------------------------------------------
 
 
 class TestInFlightAndDuration:
@@ -1745,8 +1647,8 @@ class TestInFlightAndDuration:
         assert result.score is not None
         current, high = backend._in_flight.snapshot()
         assert (current, high) == (0, 1)
-        assert (1, 1) in samples  # entered
-        assert (0, 1) in samples  # exited
+        assert (1, 1) in samples
+        assert (0, 1) in samples
 
     async def test_in_flight_decrements_on_transport_failure(self):
         session = _routed_session([(ENDPOINT, aiohttp.ClientConnectionError('down'))])
@@ -1775,7 +1677,7 @@ class TestInFlightAndDuration:
         assert fresh.duration >= 0
         memoized = await backend.evaluate(DOCUMENT)
         assert memoized.score == fresh.score
-        assert memoized.duration is None  # memo hits never fake latency
+        assert memoized.duration is None
 
     async def test_duration_none_on_failure(self):
         session = _routed_session([(ENDPOINT, aiohttp.ClientConnectionError('down'))])
@@ -1789,11 +1691,6 @@ class TestInFlightAndDuration:
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         assert result.duration is None
-
-
-# ---------------------------------------------------------------------------
-# Outcome-value contract (what the UDF will publish)
-# ---------------------------------------------------------------------------
 
 
 class TestOutcomeContract:
@@ -1828,11 +1725,6 @@ class TestOutcomeContract:
         assert isinstance(result.duration, float)
 
 
-# ---------------------------------------------------------------------------
-# Per-key async label-token coordination (cold concurrent + cancellation)
-# ---------------------------------------------------------------------------
-
-
 async def _yielding_tokenize(url, json=None, **kwargs):
     """Tokenize handler that yields to the event loop several times before
     answering, so concurrent resolvers genuinely interleave on the loop."""
@@ -1863,7 +1755,7 @@ class TestLabelTokenConcurrency:
             timeout=5.0,
         )
         assert all(r.score is not None for r in results)
-        assert len(_tokenize_calls(session)) == 2  # 'yes' + 'no', resolved once
+        assert len(_tokenize_calls(session)) == 2
         assert len(_inference_calls(session)) == 8
 
     async def test_distinct_endpoint_models_resolve_in_parallel(self):
@@ -1879,7 +1771,6 @@ class TestLabelTokenConcurrency:
             model = payload.get('model')
             prompt = payload.get('prompt')
             if prompt == 'yes':
-                # Both keys' first POST must be in flight at the same time.
                 await barrier.wait()
             await asyncio.sleep(0)
             ids = {'model-a': {'yes': [YES_ID], 'no': [NO_ID]}, 'model-b': {'yes': [13060], 'no': [2651]}}
@@ -1901,7 +1792,6 @@ class TestLabelTokenConcurrency:
         )
         assert result_a.score is not None
         assert result_b.score is not None
-        # Each key resolved its own pair independently.
         assert len(_tokenize_calls(session)) == 4
 
     async def test_cancelled_waiter_leaves_the_key_lock_usable(self):
@@ -1914,7 +1804,7 @@ class TestLabelTokenConcurrency:
         async def gated_tokenize(url, json=None, **kwargs):
             prompt = (json or {}).get('prompt')
             prompts.append(prompt)
-            if len(prompts) == 1:  # the holder's 'yes' POST
+            if len(prompts) == 1:
                 await gate.wait()
             await asyncio.sleep(0)
             return _tokenize_handler()(url, json=json, **kwargs)
@@ -1923,16 +1813,14 @@ class TestLabelTokenConcurrency:
         tokens = llm_mod._LabelTokens()
         backend = _make_backend(session=session, label_tokens=tokens)
         holder = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.02)  # holder owns the key lock, awaiting its 'yes' POST
+        await asyncio.sleep(0.02)
         waiter = asyncio.create_task(backend.evaluate('second post'))
-        await asyncio.sleep(0.02)  # waiter queued on the same key's lock
+        await asyncio.sleep(0.02)
         waiter.cancel()
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(waiter, 5.0)
         gate.set()
         assert (await asyncio.wait_for(holder, 5.0)).score is not None
-        # A later caller is served from the committed cache — no deadlock,
-        # no further tokenize I/O.
         assert (await asyncio.wait_for(backend.evaluate('third post'), 5.0)).score is not None
         assert len(_tokenize_calls(session)) == 2
 
@@ -1952,15 +1840,13 @@ class TestLabelTokenConcurrency:
         tokens = llm_mod._LabelTokens()
         backend = _make_backend(session=session, label_tokens=tokens)
         owner = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.02)  # owner holds the key lock, awaiting its 'yes' POST
+        await asyncio.sleep(0.02)
         owner.cancel()
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(owner, 5.0)
         gate.set()
-        # A fresh caller takes over cleanly: resolves the pair, scores.
         result = await asyncio.wait_for(backend.evaluate('fresh text'), 5.0)
         assert result.score is not None
-        # The owner's aborted 'yes' POST + the fresh resolution's two POSTs.
         assert len(_tokenize_calls(session)) == 3
 
     async def test_lock_wait_honors_the_caller_aggregate_deadline(self):
@@ -1973,7 +1859,7 @@ class TestLabelTokenConcurrency:
 
         async def parked_tokenize(url, json=None, **kwargs):
             started.set()
-            await gate.wait()  # the holder stalls mid-resolution, holding the lock
+            await gate.wait()
             return _tokenize_handler()(url, json=json, **kwargs)
 
         session = _routed_session([(TOKENIZE_URL, parked_tokenize), (ENDPOINT, _exact_success_resp())])
@@ -1981,7 +1867,7 @@ class TestLabelTokenConcurrency:
         owner = asyncio.create_task(
             tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None)
         )
-        await started.wait()  # holder owns the key lock, parked in its 'yes' POST
+        await started.wait()
         waiter = asyncio.create_task(
             tokens.resolve(
                 TOKENIZE_URL,
@@ -1991,18 +1877,15 @@ class TestLabelTokenConcurrency:
                 10.0,
                 lambda: True,
                 lambda outcome: None,
-                call_budget=lambda: 0.1,  # the waiter's deadline is already nearly gone
+                call_budget=lambda: 0.1,
             )
         )
         loop = asyncio.get_running_loop()
         t0 = loop.time()
         with pytest.raises(llm_mod._TokenizeBudgetExpired):
             await asyncio.wait_for(waiter, 5.0)
-        # Bailed at the waiter's own ~0.1 s deadline, NOT on holder completion
-        # (the holder is still parked; without the bounded wait this hangs).
         assert loop.time() - t0 < 1.0
         gate.set()
-        # The holder is unaffected and the committed pair is served afterwards.
         assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
         assert await tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None) == (
             YES_ID,
@@ -2037,10 +1920,10 @@ class TestLabelTokenConcurrency:
                 10.0,
                 lambda: True,
                 lambda outcome: None,
-                call_budget=lambda: 30.0,  # plenty of budget: expiry must NOT be what fires
+                call_budget=lambda: 30.0,
             )
         )
-        await asyncio.sleep(0.05)  # waiter queued on the same key's lock
+        await asyncio.sleep(0.05)
         waiter.cancel()
         with pytest.raises(asyncio.CancelledError):
             await asyncio.wait_for(waiter, 5.0)
@@ -2071,21 +1954,14 @@ class TestLabelTokenConcurrency:
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
         waiter = _make_backend(session=session, label_tokens=tokens, breaker=breaker, read_timeout=0.25)
         owner_task = asyncio.create_task(holder.evaluate(DOCUMENT))
-        await started.wait()  # holder owns the key lock, parked in its 'yes' POST
+        await started.wait()
         result = await asyncio.wait_for(waiter.evaluate('second post'), 5.0)
         assert result.outcome == 'read_timeout'
         assert result.score is None
-        # Budget expiry is OUR scheduling constraint: the breaker stays CLOSED.
         assert breaker.allow_request() is not None
         gate.set()
         assert (await asyncio.wait_for(owner_task, 5.0)).score is not None
-        # Only the holder's two tokenize POSTs exist — the waiter issued none.
         assert len(_tokenize_calls(session)) == 2
-
-
-# ---------------------------------------------------------------------------
-# Aggregate exact-mode budget (strictly below the 60 s class backstop)
-# ---------------------------------------------------------------------------
 
 
 class TestAggregateExactBudget:
@@ -2099,7 +1975,7 @@ class TestAggregateExactBudget:
         clock = FakeClock(1000.0)
 
         def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
-            clock.advance(timeout.total)  # the call consumes its whole budget
+            clock.advance(timeout.total)
             return _tokenize_handler()(url, json=json, **kwargs)
 
         def budget_eating_completion(url, json=None, timeout=None, **kwargs):
@@ -2113,23 +1989,23 @@ class TestAggregateExactBudget:
             ]
         )
         backend = self._clock_backend(clock, session, read_timeout=25)
-        assert backend._request_budget == 58.0  # min(3 * 25, 58) — strictly < 60
+        assert backend._request_budget == 58.0
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         totals = [kwargs['timeout'].total for _, kwargs in session.post.call_log]
-        assert totals[0] == 25.0  # first two calls keep their full budget
+        assert totals[0] == 25.0
         assert totals[1] == 25.0
-        assert totals[2] == pytest.approx(8.0, abs=1e-6)  # capped by what remains: 58 - 50
+        assert totals[2] == pytest.approx(8.0, abs=1e-6)
         assert all(total < 60.0 for total in totals)
 
     async def test_default_budget_is_three_reads_capped_at_58(self):
         backend = _make_backend(session=_routed_session([]))
-        assert backend._request_budget == pytest.approx(30.0)  # 3 * 10, under the cap
+        assert backend._request_budget == pytest.approx(30.0)
         capped = _make_backend(session=_routed_session([]), read_timeout=59.9)
         assert capped._request_budget == 58.0
         assert capped._request_budget < 60.0
         topk = _make_backend(session=_routed_session([]), scoring='topk')
-        assert topk._request_budget is None  # single call, already < 60
+        assert topk._request_budget is None
 
     async def test_aggregate_expiry_before_inference_fails_open_without_breaker(self):
         """When every wait plus full budget consumption exhausts the
@@ -2139,9 +2015,6 @@ class TestAggregateExactBudget:
         clock = FakeClock(1000.0)
 
         def wait_then_eat_tokenize(url, json=None, timeout=None, **kwargs):
-            # Each tokenize call queues for 5 s, then consumes its full
-            # wire budget — the "waits + full budgets" stack the aggregate
-            # bound exists for.
             clock.advance(timeout.total + 5.0)
             return _tokenize_handler()(url, json=json, **kwargs)
 
@@ -2162,9 +2035,7 @@ class TestAggregateExactBudget:
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'read_timeout'
         assert result.score is None
-        assert inference_seen == []  # no inference POST was ever issued
-        # Budget expiry is OUR scheduling constraint, not endpoint evidence:
-        # the breaker stays CLOSED.
+        assert inference_seen == []
         assert breaker.allow_request() is not None
 
     async def test_aggregate_expiry_mid_revalidation_fails_open_without_breaker(self):
@@ -2185,7 +2056,7 @@ class TestAggregateExactBudget:
         assert (await backend.evaluate(DOCUMENT)).score is not None
 
         def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
-            clock.advance(timeout.total + 20.0)  # wait + full budget: deadline gone
+            clock.advance(timeout.total + 20.0)
             return _tokenize_handler()(url, json=json, **kwargs)
 
         slow = _routed_session(
@@ -2197,13 +2068,12 @@ class TestAggregateExactBudget:
         backend._session_getter = _session_getter(slow)
         breaker = CircuitBreaker(failure_threshold=1, cooldown_seconds=60.0)
         backend._breaker = breaker
-        clock.advance(_TOKEN_ID_TTL_SECONDS)  # revalidation now due
+        clock.advance(_TOKEN_ID_TTL_SECONDS)
         result = await backend.evaluate('text two')
         assert result.outcome == 'read_timeout'
         assert result.score is None
-        assert len(_tokenize_calls(slow)) == 1  # expiry gated the 'no' POST
-        assert _inference_calls(slow) == []  # and the inference POST
-        # Still no endpoint evidence: the breaker stays CLOSED.
+        assert len(_tokenize_calls(slow)) == 1
+        assert _inference_calls(slow) == []
         assert breaker.allow_request() is not None
 
     async def test_inference_gate_expiry_abandons_a_half_open_probe(self):
@@ -2216,8 +2086,6 @@ class TestAggregateExactBudget:
         breaker.record_failure(FailureKind.CONNECTION_ERROR, breaker.allow_request())
         breaker._opened_at -= breaker.cooldown_seconds
 
-        # Warm the label-token cache so the evaluation reaches the inference
-        # gate WITHOUT any tokenize I/O draining the deadline differently.
         warm = _routed_session(
             [
                 (TOKENIZE_URL, _tokenize_handler()),
@@ -2235,18 +2103,12 @@ class TestAggregateExactBudget:
             lambda outcome: None,
         )
 
-        # Every clock read consumes 30 s of the 30 s aggregate budget, so the
-        # gate after evaluate-entry + memo/plan reads always finds it expired.
-        # No route exists: any POST would assert the test's assumptions away.
         backend = _make_backend(session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens)
         result = await backend.evaluate('fresh text')
         assert result.outcome == 'read_timeout'
         assert result.score is None
-        # The probe was resolved by abandonment: OPEN again (not stranded in
-        # HALF_OPEN), with NO failure evidence added by the expiry.
         assert breaker._state is BreakerState.OPEN
         assert breaker._consecutive_failures == 1
-        # A fresh probe can be granted once the (fresh) cooldown elapses.
         breaker._opened_at -= breaker.cooldown_seconds
         assert breaker.allow_request() is not None
 
@@ -2261,7 +2123,6 @@ class TestAggregateExactBudget:
         breaker._opened_at -= breaker.cooldown_seconds
 
         def budget_eating_tokenize(url, json=None, timeout=None, **kwargs):
-            # The 'yes' POST consumes the whole 58 s aggregate budget.
             clock.advance(58.0)
             return _tokenize_handler()(url, json=json, **kwargs)
 
@@ -2275,9 +2136,8 @@ class TestAggregateExactBudget:
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'read_timeout'
         assert result.score is None
-        assert len(_tokenize_calls(session)) == 1  # expiry gated the 'no' POST
+        assert len(_tokenize_calls(session)) == 1
         assert _inference_calls(session) == []
-        # The probe was resolved by abandonment: OPEN, no new failure evidence.
         assert breaker._state is BreakerState.OPEN
         assert breaker._consecutive_failures == 1
         breaker._opened_at -= breaker.cooldown_seconds
@@ -2294,7 +2154,7 @@ class TestAggregateExactBudget:
         backend = _make_backend(session=session, clock=clock, label_tokens=tokens)
         assert (await backend.evaluate(DOCUMENT)).score is not None
 
-        clock.advance(_TOKEN_ID_TTL_SECONDS)  # revalidation now due
+        clock.advance(_TOKEN_ID_TTL_SECONDS)
         posted = []
         original_post = session.post
 
@@ -2303,8 +2163,6 @@ class TestAggregateExactBudget:
             return await original_post(url, **kwargs)
 
         session.post = counting_post
-        # The early gate, the 'yes' gate, and the 'no' gate each consult the
-        # budget: 'yes' proceeds, 'no' finds the budget gone.
         budgets = iter([10.0, 10.0, 0.0])
 
         def call_budget():
@@ -2320,10 +2178,8 @@ class TestAggregateExactBudget:
             lambda outcome: None,
             call_budget=call_budget,
         )
-        assert (yes_id, no_id) == (YES_ID, NO_ID)  # cached pair, not an error
-        assert len(posted) == 1  # only the 'yes' POST was issued
-        # No failed attempt was recorded: the successful-resolution
-        # timestamp is untouched, so the retry is still due next window.
+        assert (yes_id, no_id) == (YES_ID, NO_ID)
+        assert len(posted) == 1
         cached = tokens._cache[(TOKENIZE_URL, 'mistralai/Shieldstral-1.0-3B')]
         assert cached[2] == 1000.0 and cached[3] == 1000.0
 
@@ -2339,11 +2195,6 @@ class TestAggregateExactBudget:
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         assert [kwargs['timeout'].total for _, kwargs in session.post.call_log] == [10.0, 10.0, 10.0]
-
-
-# ---------------------------------------------------------------------------
-# connect_timeout applied on the wire
-# ---------------------------------------------------------------------------
 
 
 class TestConnectTimeoutOnTheWire:
@@ -2384,11 +2235,6 @@ class TestConnectTimeoutOnTheWire:
         assert inference_kwargs['timeout'].connect == pytest.approx(8.0, abs=1e-6)
 
 
-# ---------------------------------------------------------------------------
-# Response release on every path (incl. real streaming HTTP)
-# ---------------------------------------------------------------------------
-
-
 def _tracked_handler(responses, inner):
     """Wrap a route handler so every response it produces is captured."""
 
@@ -2421,8 +2267,6 @@ class TestResponseRelease:
         backend = _make_backend(session=session)
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == expected_outcome
-        # Both tokenize responses and the failing inference response were
-        # released — no connection held past its request.
         assert len(responses) == 3
         assert all(r.release.called for r in responses)
 
@@ -2491,7 +2335,7 @@ class TestResponseRelease:
         session = _routed_session([(ENDPOINT, resp)])
         backend = _make_backend(session=session, scoring='topk')
         task = asyncio.create_task(backend.evaluate(DOCUMENT))
-        await asyncio.sleep(0.05)  # mid-body read
+        await asyncio.sleep(0.05)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
@@ -2535,7 +2379,7 @@ class TestResponseRelease:
             result = await asyncio.wait_for(backend.evaluate(DOCUMENT), timeout=10.0)
             assert result.score is not None
             assert result.duration is not None
-            assert not connector._acquired  # every response released
+            assert not connector._acquired
         finally:
             await session.close()
             await server.close()
@@ -2557,7 +2401,7 @@ class TestResponseRelease:
             await resp.prepare(request)
             if slow['on']:
                 await resp.write(b'{"choices":')
-                await asyncio.sleep(30.0)  # client cancels while mid-body
+                await asyncio.sleep(30.0)
             await resp.write(json.dumps(completion_payload).encode())
             await resp.write_eof()
             return resp
@@ -2573,13 +2417,11 @@ class TestResponseRelease:
                 _spec(base_url=f'http://127.0.0.1:{server.port}/v1', scoring='topk'), session=session
             )
             task = asyncio.create_task(backend.evaluate(DOCUMENT))
-            await asyncio.sleep(0.3)  # POST + headers done, body read in flight
+            await asyncio.sleep(0.3)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
             assert not connector._acquired
-            # The single pooled connection is free again: a fresh evaluation
-            # completes against a fast server.
             slow['on'] = False
             result = await asyncio.wait_for(backend.evaluate(DOCUMENT + ' v2'), timeout=5.0)
             assert result.score is not None

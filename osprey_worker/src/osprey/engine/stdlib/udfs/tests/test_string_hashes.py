@@ -7,8 +7,6 @@ pytestmark = [
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(HashMd5, HashSha1, HashSha256, HashSha512)),
 ]
 
-# Split out MD5 test since it requires usedforsecurity=False in 3.9 and will fail in the future.
-
 
 def test_hash_md5(execute: ExecuteFunction) -> None:
     data = execute(

@@ -65,7 +65,6 @@ def _is_compatible_type(type_t: type, accepted_by_t: type) -> bool:
     if get_normalized_origin(accepted_by_t) == ConstExpr:
         accepted_by_t = get_single_inner_type(accepted_by_t)
 
-    # Special case for single argument invariant generics (eg inner types must be exactly the same).
     if _is_single_arg_invariant_generic(type_t) or _is_single_arg_invariant_generic(accepted_by_t):
         if get_normalized_origin(type_t) != get_normalized_origin(accepted_by_t):
             return False
@@ -95,17 +94,11 @@ _typevar_type: type = TypeVar
 
 
 def _is_parameterized_generic(t: type) -> bool:
-    # A class that fully specifies a generic base is not itself parameterized.
-
     if not is_generic_type(t):
         return False
 
-    # Get the base type so parameterized aliases such as Foo[str] expose their parameters.
     t = get_normalized_origin(t) or t
 
-    # From python 3.9, get_parameters will return an empty tuple for non-indexed built-in generics
-    # https://github.com/ilevkivskyi/typing_inspect/pull/94
-    # Hack: Built-in generics are defined a special class typing._SpecialGenericAlias with an _nparams attribute
     if isinstance(t, typing._SpecialGenericAlias):  # type: ignore
         return t._nparams > 0
 
@@ -113,7 +106,6 @@ def _is_parameterized_generic(t: type) -> bool:
 
 
 def _is_simple_type(t: type) -> bool:
-    # is_generic_type doesn't tell you about certain "special" generics, for seemingly historical reasons
     return (
         not _is_parameterized_generic(t)
         and not is_union_type(t)
@@ -126,8 +118,6 @@ def _is_simple_type(t: type) -> bool:
 def _is_single_arg_invariant_generic(t: type) -> bool:
     origin = get_normalized_origin(t)
     return (
-        # NOTE: Treating lists as invariant is the only safe way to handle lists that might be mutated. If we assume
-        # no mutation then we could do a `is_compatible_type` check on the list item types.
         origin == List or (isinstance(origin, type) and issubclass(origin, OspreyInvariantGeneric))
     )
 
@@ -141,7 +131,6 @@ def _get_type_candidates(type_t: type) -> Sequence[type]:
         for arg in get_args(type_t):
             if get_normalized_origin(arg) == ConstExpr:
                 arg = get_single_inner_type(arg)
-            # We only allow simple types inside a Union
             if not _is_simple_type(arg):
                 raise UnsupportedTypeError(
                     f'cannot get type candidates for {to_display_str(type_t)},'
@@ -168,9 +157,7 @@ def _is_acceptable_candidate(candidate_t: type, accepted_by_t_candidates: Sequen
             (candidate_t is Any or accepted_t is Any)
             or (
                 issubclass(candidate_t, accepted_t)
-                # bools are subclasses of ints, and that sucks.
                 and not (accepted_t is int and candidate_t is bool)
-                # But we do want to allow putting an int where a float is needed.
                 or (accepted_t is float and candidate_t is int)
             )
         )

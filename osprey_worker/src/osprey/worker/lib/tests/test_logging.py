@@ -99,7 +99,6 @@ def test_dynamic_log_sampler_stays_below_target_max():
             if sampler._should_log():
                 num_successful_logs += 1
 
-        # If we stay within 0.5% of the target maximum, we consider this a success
         if abs(target_max - num_successful_logs) / target_max < 0.05:
             return 1
 
@@ -110,7 +109,6 @@ def test_dynamic_log_sampler_stays_below_target_max():
 
     num_test_iterations = 100
     num_test_successes = 0
-    # Run this test num_test_iterations times to ensure that the sampler is not just getting lucky
     for i in range(num_test_iterations):
         num_test_successes += run_test(i)
 

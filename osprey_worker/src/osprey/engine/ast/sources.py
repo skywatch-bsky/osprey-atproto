@@ -105,7 +105,6 @@ class Sources:
             sources.sort(key=lambda source: source.path)
 
             if any(_.contents for _ in self._config.sources):
-                # Preserve hashes from earlier implementations.
                 sources = self._config.sources + sources
 
             for source in sources:
@@ -211,7 +210,6 @@ class SourcesConfig(Dict[str, Any]):
                 break
 
             if isinstance(location_part, str):
-                # Keep the key so errors can point to it when the value has no source location.
                 (key,) = (k for k in current_node if k == location_part)
                 parents.append(key)
             if not key_only:

@@ -12,8 +12,6 @@ from osprey.engine.stdlib.udfs.rules import Rule, WhenRules
 from osprey.engine.stdlib.udfs.verdicts import DeclareVerdict
 from osprey.engine.udf.registry import UDFRegistry
 
-# Moved here because WhenRules is not included in the MVP yet
-
 pytestmark: List[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [

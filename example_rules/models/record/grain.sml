@@ -1,6 +1,3 @@
-# Example ruleset — social.grain.actor.profile model. Grain profile records
-# carry a displayName and description, like app.bsky.actor.profile.
-
 Import(
   rules=['models/base.sml'],
 )

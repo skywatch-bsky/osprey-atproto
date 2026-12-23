@@ -14,10 +14,6 @@ from .type_helpers import UnsupportedTypeError, get_osprey_generic_param, is_typ
 T = TypeVar('T')
 DefaultT = TypeVar('DefaultT', None, bool, int, float, str)
 _dummy_span = grammar.Span(source=grammar.Source(path='<NOT A REAL PATH>', contents=''), start_line=1, start_pos=0)
-
-# If an Arguments class has this attribute as a dict then extra arguments (otherwise unspecified on the arguments class)
-# will be collected in it. The arguments will be typechecked against the value type, e.g. extra_args: Dict[str, int]
-# would require all extra arguments to be ints
 EXTRA_ARGS_ATTR = 'extra_arguments'
 
 
@@ -36,7 +32,6 @@ class ConstExpr(Generic[T]):
         if value is None:
             literal = grammar.None_(span=_dummy_span)
         elif isinstance(value, bool):
-            # Need to check bool before int, to be more specific
             literal = grammar.Boolean(value=value, span=_dummy_span)
         elif isinstance(value, (int, float)):
             literal = grammar.Number(value=value, span=_dummy_span)
@@ -50,7 +45,6 @@ class ConstExpr(Generic[T]):
     def get_type_class(cls: 'Type[ConstExpr[T]]') -> Type[T]:
         type_class = typing_inspect.get_args(cls)[0]
         origin = typing_inspect.get_origin(type_class)
-        # It's hard to have the typing_inspection stubs be good enough here.
         return cast(Type[T], origin or type_class)
 
     @staticmethod
@@ -60,7 +54,6 @@ class ConstExpr(Generic[T]):
         list_ty = typing_inspect.get_args(cls)[0]
         item_ty = typing_inspect.get_args(list_ty)[0]
         assert item_ty in (str, float, int, bool, type(None))
-        # Mypy isn't smart enough to downcast with the above assert.
         return cast(Type[Union[str, float, int, bool, None]], item_ty)
 
     @staticmethod
@@ -78,7 +71,6 @@ class ConstExpr(Generic[T]):
             if isinstance(node, grammar.None_):
                 return None
             cls = next(arg for arg in typing_inspect.get_args(cls) if arg is not type(None))
-        # for now, only support resolution of direct literals
         literal = type_invariant(node, ConstExpr.get_literal_node_type(cls))
         if isinstance(literal, grammar.List):
             item_literal_type = ConstExpr.get_item_literal_node_type(cls)
@@ -92,7 +84,6 @@ class ConstExpr(Generic[T]):
 
         value = literal_value(literal)
         ret = ConstExpr(
-            # Comment here to force args to own lines, for more specific type ignore below
             name=name,
             value=value,  # type: ignore
             literal=literal,
@@ -144,7 +135,6 @@ class ConstExprArgumentException(Exception):
         self.message_override = message_override
 
 
-# TODO: Remove
 _LITERAL_TO_RUNTIME_TYPE_TRANSLATIONS = {
     grammar.String: str,
     grammar.Number: (int, float),
@@ -183,7 +173,6 @@ class ArgumentSpec(BaseModel):
     def param_docstring(self) -> Optional[str]:
         if not self.doc:
             return None
-        # Clean it up a bit
         doc = self.doc.strip().replace('\n\n', '\n').replace('\n', '\n    ')
         return f':param {self.name}: {doc}'
 
@@ -211,24 +200,17 @@ class ArgumentsBase:
         self._arguments = arguments
         self._resolved = resolved
 
-        # If kwargs are allowed by the base class extract them into self.kwargs
         if self.is_extra_arguments_allowed():
             expected_items = self.items().keys()
             setattr(self, EXTRA_ARGS_ATTR, {k: arguments.pop(k) for k in list(arguments) if k not in expected_items})
 
-        # Assign our values to this instance. If we have any options that have defaults that aren't set, accesses to
-        # them will fall back to accessing the attr set on the class (which is the default value). If we did override
-        # a default, we'll set it on the instance here and be able to use it moving forward.
         for argument_name, argument_value in arguments.items():
-            # The subclass should have defined any arguments in its slots (or more likely doesn't have slots and we
-            # can assign anything to it).
             setattr(self, argument_name, argument_value)
 
     def __eq__(self, o: object) -> bool:
         return isinstance(o, ArgumentsBase) and self.__class__ == o.__class__ and self._arguments == o._arguments
 
     def __hash__(self) -> int:
-        # raises TypeError('unhashable type: yada yada yada') if an argument is not hashable
         assert self._resolved, 'arguments are not comparable until resolved'
         return hash(tuple(v for _, v in sorted(self._arguments.items())))
 
@@ -252,8 +234,6 @@ class ArgumentsBase:
 
     @classmethod
     def _traverse_mro(cls) -> Sequence[type]:
-        # As of c-python 3.6, dict is guaranteed to be insertion-ordered. We can use this,
-        # to make a simple ordered set.
         ordered_mro = {}
 
         def traverse_mro(klass: Any) -> None:
@@ -345,7 +325,6 @@ class ArgumentsBase:
             return False
 
         kwarg_type = items[name]
-        # None and object can still accept None values.
         return kwarg_type in (None, object) or typing_inspect.is_optional_type(kwarg_type)
 
     @classmethod
@@ -353,7 +332,6 @@ class ArgumentsBase:
         """Whether or not the kwarg must be passed a value, or has a default
 
         The name must be a valid kwarg, otherwise will raise an exception."""
-        # If this value is set on the class, then that's the default.
         return hasattr(cls, name)
 
     def get_dependent_node_dict(self) -> Dict[str, grammar.ASTNode]:
@@ -363,9 +341,6 @@ class ArgumentsBase:
         return {
             k: v
             for k, v in self._arguments_ast.items()
-            # Nodes that inherit from LiteralBase are already in the unresolved arguments, as they
-            # are resolved statically in the validation phase. This means we don't need to
-            # add them to the dependent node map, as we already have their values.
             if not is_const_expr(items[k] if k in items else self.get_extra_arguments_values_type())
         }
 
@@ -396,8 +371,6 @@ class ArgumentsBase:
             if klass == ArgumentsBase:
                 continue
 
-            # Some hacks to access the docstrings after attributes. These aren't available on objects, so we have to
-            # re-parse it and look at the AST to get them.
             src = inspect.getsource(klass)
             parsed = ast.parse(textwrap.dedent(src))
             klass_ast = parsed.body[0]

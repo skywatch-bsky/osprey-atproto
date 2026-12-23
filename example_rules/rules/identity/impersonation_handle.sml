@@ -1,9 +1,3 @@
-# Example ruleset — impersonation-handle rule (identity events).
-#
-# Demonstrates: a RegexMatch rule over the identity handle, using the
-# shared pattern constant from models/example_patterns.sml, with a
-# deduplication guard (apply_if=) so the label is applied once.
-
 Import(
   rules=[
     'models/base.sml',

@@ -41,8 +41,6 @@ class Source:
     def ast_root(self) -> 'Root':
         """Returns the ast of this source."""
         ast_root_lock = ast_root_lock_cache[self]
-        # If there is lock contention (which there should never be), print out
-        # some debug info; a failed non-blocking acquire is the peek.
         if not ast_root_lock.acquire(blocking=False):
             import traceback
 
@@ -57,7 +55,7 @@ class Source:
             from .py_ast import transform
 
             parsed_ast_root = transform(self)
-            parsed_ast_root_cache[self] = parsed_ast_root  # hack to get around frozen dataclass for now
+            parsed_ast_root_cache[self] = parsed_ast_root
             return parsed_ast_root
 
 
@@ -154,8 +152,6 @@ class ASTNode:
     """The location of this AST node, in a given source file."""
 
     def __post_init__(self) -> None:
-        # We can't give this a default in the constructor since we want subclasses to be able to have constructor
-        # args without defaults.
         if not hasattr(self, 'parent'):
             self.parent = None
 
@@ -224,7 +220,6 @@ class Load(Context):
     """
 
 
-# Sentinel for _source_annotation
 class _Sentinel(object): ...
 
 
@@ -349,7 +344,6 @@ class Assign(Statement, IsConstant, IsExtractable):
         `should_extract == False` would be extractable.
         """
         if self.annotation and self.annotation.identifier == Annotations.ExtractLiteral:
-            # ExtractLiteral bypasses normal extraction checks.
             return True
 
         elif self.target.is_local or self.is_constant:
@@ -359,7 +353,6 @@ class Assign(Statement, IsConstant, IsExtractable):
             return True
 
         elif not self.can_extract:
-            # Do not extract values that depend on secret data.
             return False
 
         return True
@@ -593,7 +586,6 @@ class UnaryOperation(Expression):
     operand: Expression
     operator: UnaryOperator
 
-    # booleans are ok to extract
     @property
     def can_extract(self) -> bool:
         return True
@@ -839,19 +831,14 @@ class AnnotationWithVariants(Expression):
 class Annotations(str, Enum):
     """Annotations that can be used for AnnotationWithVariants"""
 
-    # Marks a feature as secret and should not be stored anywhere
     Secret = 'Secret'
 
-    # Allows for the extraction of something marked as Secret
     ExtractSecret = 'ExtractSecret'
 
-    # Marks a literal value for extraction. Without ExtractLiteral Literals will be filtered from the output
     ExtractLiteral = 'ExtractLiteral'
 
-    # Optional type annotation
     Optional = 'Optional'
 
-    # Union type annotation
     Union = 'Union'
 
 

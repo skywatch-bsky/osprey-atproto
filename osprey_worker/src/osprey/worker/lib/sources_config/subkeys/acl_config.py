@@ -55,7 +55,6 @@ class AclConfig(BaseModel):
 
     def get_abilities_for_dev_user(self, user_email: str) -> List[Ability[BaseModel, Any]]:
         try:
-            # assign local dev user acls from a file
             with open(DEV_ACL_ASSIGNMENTS_FILE) as acl_assignments_file:
                 acl_assignments = json.load(acl_assignments_file)
                 acl_user = acl_assignments.get(user_email, [])
@@ -68,16 +67,13 @@ class AclConfig(BaseModel):
             return [ability for ability in ACL.get_one('SUPER_USER')]
 
     def get_abilities_for_user(self, user_email: str) -> List[Ability[BaseModel, Any]]:
-        # For local dev, read ACLs from a file
         if CONFIG.instance().debug:
             return self.get_abilities_for_dev_user(user_email)
 
-        # next try to fetch abilities for unregistered users
         acl_user = self.users.get(user_email)
         if acl_user is None:
             return self.get_abilities_for_unregistered_user(user_email)
 
-        # if we're here, lets fetch user abilities from acl config
         return [ability for user_role in acl_user.roles for ability in self.roles[user_role]] + acl_user.abilities
 
     def _get_role_name_from_okta_group(self, okta_role: str) -> str:
@@ -87,9 +83,6 @@ class AclConfig(BaseModel):
         for role_part in okta_role[_trim:].split('-'):
             okta_role_parts.append(role_part.upper())
 
-        # converts an okta group from okta/access naming convention to
-        # osprey's uppercase snake case e.g. App-osprey-Community-Group
-        # would return COMMUNITY_GROUP
         role_name = '_'.join(okta_role_parts)
 
         return role_name
@@ -99,10 +92,8 @@ class AclConfig(BaseModel):
             self._get_role_name_from_okta_group(role)
             for role in okta_roles
             if (
-                # ignore all okta groups that do not start with App-osprey- prefix
                 # note that individual abilities are not granted from okta yet
                 role.startswith(OKTA_GROUP_PREFIX)
-                # ignore all okta groups that are not configured as an existing role
                 and self._get_role_name_from_okta_group(role) in ACL.get_roles()
             )
         )

@@ -55,7 +55,6 @@ def test_reload_is_atomic_and_recovers_after_compile_failure(
     history: list[tuple[int, bool]],
 ) -> None:
     async def run() -> None:
-        # Bypass construction's real compiler/thread pool/GC; exercise the production reload method.
         engine = object.__new__(AsyncOspreyEngine)
         provider = Provider()
         initial = Graph(Validated(Sources(0)))
@@ -113,7 +112,6 @@ def test_reload_is_atomic_and_recovers_after_compile_failure(
                 assert cleanup.call_count == len(expected_hashes)
                 assert freeze.call_count == len(expected_hashes)
             assert increment.call_count == sum(fails for _, fails in history)
-            # Earlier readers retain graph references even as new readers observe replacements.
             assert [graph.validated_sources.sources.version for graph in snapshots] == snapshot_versions
 
     asyncio.run(run())

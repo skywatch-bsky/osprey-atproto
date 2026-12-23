@@ -16,7 +16,7 @@ from osprey.engine.stdlib.udfs.categories import UdfCategories
 
 EXPERIMENT_BUCKET_ASSIGNMENT_TIMEOUT_SEC = 1
 EXPERIMENT_GRANULARITY = (
-    10000  # granularity of bucket sizes, currently we can set to the hundreth decimal place e.g. 2.55 (%)
+    10000
 )
 CONTROL_BUCKET = 'control'
 HASH_SEED = 42
@@ -98,7 +98,6 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
             return
 
         for bucket_size_percentage in arguments.bucket_sizes.value:
-            # Convert through str to avoid floating-point precision errors.
             unchecked_bucket_size = Decimal(str(bucket_size_percentage)) * Decimal(EXPERIMENT_GRANULARITY / 100)
             if floor(unchecked_bucket_size) != unchecked_bucket_size:
                 validation_context.add_error(
@@ -282,7 +281,6 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
     def execute(self, execution_context: ExecutionContext, arguments: ExperimentWhenArguments) -> List[bool]:
         resolved_bucket = arguments.experiment.resolved_bucket
         bucket = CONTROL_BUCKET if resolved_bucket is NOT_IN_EXPERIMENT_BUCKET else resolved_bucket
-        # validation that the bucket_name is a valid key in extra_arguments should already be done
         return arguments.extra_arguments[bucket]
 
 

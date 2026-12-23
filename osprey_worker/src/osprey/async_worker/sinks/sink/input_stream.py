@@ -27,7 +27,7 @@ class AsyncBaseInputStream(abc.ABC, Generic[_T]):
     @abc.abstractmethod
     async def _gen(self) -> AsyncIterator[_T]:
         raise NotImplementedError
-        yield  # make this an async generator
+        yield
 
     async def stop(self) -> None:
         pass
@@ -86,9 +86,6 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
         self._poll_timeout_ms = poll_timeout_ms
         self._max_records = max_records
         self._stopped = False
-        # kafka-python consumers are NOT safe for concurrent calls. Funnel every
-        # consumer operation (poll/commit/close) through a single worker thread so
-        # stop()'s close() can never race an in-flight poll() on another thread.
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='async-kafka-consumer')
 
     async def _run_on_consumer(self, fn: Callable[[], Any]) -> Any:
@@ -123,15 +120,11 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
                         logger.exception('Error decoding Kafka record; skipping')
                         continue
                     yield NoopAckingContext(action)
-            # Reached only after the generator resumes past the last yielded
-            # record of this batch, i.e. once the batch has been processed.
             if batches and not self._stopped:
                 await self._run_on_consumer(self._consumer.commit)
 
     async def stop(self) -> None:
         self._stopped = True
-        # close() is queued on the single worker thread, so it runs only after any
-        # in-flight poll/commit returns — never concurrently with them.
         try:
             await self._run_on_consumer(self._consumer.close)
         finally:

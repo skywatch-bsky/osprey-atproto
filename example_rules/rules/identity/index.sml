@@ -1,6 +1,3 @@
-# Example ruleset — identity-event rules. #identity events carry the
-# resolved handle at $.identity.handle (see models/identity.sml).
-
 Import(
   rules=[
     'models/base.sml',

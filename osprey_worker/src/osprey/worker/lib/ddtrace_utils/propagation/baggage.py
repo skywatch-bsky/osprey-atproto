@@ -34,16 +34,13 @@ class HTTPBaggagePropagator(object):
             self._possible_headers.append(f'x-{baggage_header}')
 
     def inject(self, baggage: Baggage, headers: Dict[str, str]) -> None:
-        # Extract any existing baggage first so it's not overwridden
         existing_baggage = self.extract(headers)
         existing_baggage.update(baggage)
 
         baggage = {}
 
         for k, v in existing_baggage.items():
-            # Don't continue propagating `peer`-prefixed values
-            if not k.startswith(BaggagePrefix.PEER.value):  # Skip `peer`-prefixed values
-                # Propagate `local` values as `peer`
+            if not k.startswith(BaggagePrefix.PEER.value):
                 k = sub(_LOCAL_PREFIX_PATTERN, BaggagePrefix.PEER.value, k)
 
                 baggage[k] = v
@@ -60,7 +57,6 @@ class HTTPBaggagePropagator(object):
             try:
                 key, value = entry.split('=', 1)
             except Exception:
-                # Invalid baggage pair
                 continue
 
             key = unquote_plus(key).strip().lower()
