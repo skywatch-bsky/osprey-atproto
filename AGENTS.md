@@ -58,7 +58,7 @@ Standalone Python projects (`sidecars/signup_anomaly/`, `sidecars/url_overdisper
 ## Conventions
 - Plugin registration via `register_async_plugins.py` hookimpls (`register_udfs`, `register_async_output_sinks`, `register_udf_helpers`)
 - Domain AGENTS.md files exist in `skywatch_plugins/src/services/`, `skywatch_plugins/src/output_sinks/`, `skywatch_plugins/src/udfs/`, and its `standard/` and `atproto/` subdirectories
-- Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` lists the topics; pages are plain Markdown read directly in the repository
+- Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` lists the topics; read the Markdown directly in the repository or run `mdbook build` from the repository root to build the GitHub Pages site
 - Statistical sidecars live in the `sidecars/` git submodule and follow the Functional Core / Imperative Shell pattern documented in each sidecar's CLAUDE.md there
 - See `example_rules/README.md` for the public ruleset layout and capability examples. Production rules work happens in the separate private rules repository (`skywatch-bsky/osprey-ruleset`).
 - Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exceptions (workspace-run, no PEP 723 block, `uv run python scripts/<script>.py`): `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, and `scripts/check_proto_codegen.py` must generate its comparison bytes with the workspace-pinned `grpcio-tools` via `gen-protos.sh`. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`

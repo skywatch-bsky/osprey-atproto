@@ -24,7 +24,7 @@ Use Python 3.14 or higher with the GIL enabled, [uv](https://docs.astral.sh/uv/)
 
 The root [pyproject.toml](../pyproject.toml) includes the common and development dependency groups by default. The member [pyproject.toml](pyproject.toml) defines both command-line entry points. `osprey-async-cli` runs the worker. `osprey-cli` publishes rules.
 
-For a configured local deployment, follow the [stack configuration instructions](../README.md#configure-and-start-the-stack), then run:
+For a configured local deployment, follow the [stack configuration instructions](../README.md#install-and-run), then run:
 
 ```sh
 docker compose up

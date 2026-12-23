@@ -1,0 +1,12 @@
+[book]
+title = "Osprey for AT Protocol"
+authors = ["SkyWatch"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "docs/_build"
+create-missing = false
+
+[output.html]
+site-url = "/osprey-atproto/"

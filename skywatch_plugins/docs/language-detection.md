@@ -317,7 +317,7 @@ invalidation.
 
 - `skywatch_plugins/src/udfs/AGENTS.md` — the UDF contract this guide builds
   on: bridge, memo, and fail-open outcome labels.
-- `docs/rules.md` — rule authoring; the wiring patterns here compose with the
+- `../../docs/rules/index.md` — rule authoring; the wiring patterns here compose with the
   effects (`WhenRules`) described there.
 - `skywatch_plugins/src/udfs/atproto/AGENTS.md` — the `AtprotoTag` UDF and its
   effect, which these recipes apply.

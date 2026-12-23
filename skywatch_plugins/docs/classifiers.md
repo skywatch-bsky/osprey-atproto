@@ -527,7 +527,7 @@ Behavior changes to plan for:
   backend, all entries inert.
 - `skywatch_plugins/src/udfs/AGENTS.md` — the UDF-layer contract: guard
   order, outcome publication, executor strategies, timeout budget.
-- `docs/rules.md` — rule authoring. The wiring patterns here compose with
+- `../../docs/rules/index.md` — rule authoring. The wiring patterns here compose with
   the effects (`WhenRules`) described there.
 - `skywatch_plugins/docs/language-detection.md` — the sibling guide for
   `SkywatchDetectLanguage`, which stays bespoke by design.

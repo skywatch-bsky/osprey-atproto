@@ -49,8 +49,7 @@ uv run ty check --update-baseline
 uv run ty check
 ```
 
-Do not regenerate the baseline to hide new errors. Its format is a preview feature.
-When upgrading ty, regenerate and review the baseline. The locked ty version supports it without `--preview`.
+Do not regenerate the baseline to hide new errors. The baseline file's format is a ty preview feature; the locked ty version reads and writes it without `--preview`. When upgrading ty, regenerate and review the baseline.
 The retained `types-*` packages provide PEP 561 stubs. `mypy-extensions` remains only as a transitive dependency of `typing-inspect`.
 
 ## Pre-commit - Git Hooks
@@ -62,6 +61,9 @@ The retained `types-*` packages provide PEP 561 stubs. `mypy-extensions` remains
 **Commands**:
 
 ```bash
+# Install hooks into this clone (once)
+uv run pre-commit install
+
 # Run all hooks on staged files
 uv run pre-commit run
 
@@ -71,8 +73,8 @@ uv run pre-commit run --all-files
 # Run specific hook
 uv run pre-commit run ruff
 
-# Update hook versions
-uv run pre-commit autoupgrade
+# Update hook versions in .pre-commit-config.yaml
+uv run pre-commit autoupdate
 
 # Bypass hooks (emergency only)
 git commit --no-verify
@@ -116,7 +118,7 @@ Exception: a script that imports first-party workspace modules cannot declare it
 
 ```python
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
 # dependencies = [
 #     "requests>=2.31",
 # ]
@@ -133,6 +135,6 @@ uv run path/to/script.py
 uv add --script path/to/script.py package-name
 ```
 
-**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `check_proto_codegen.py` (workspace-run protobuf codegen freshness checker and the `proto-codegen-fresh` pre-commit hook, run with `uv run python scripts/check_proto_codegen.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and bash scripts (`smoke_public_boot.sh`, `verify_public_release.sh`, `verify-freethreading.sh`). `example_data/` holds bash scripts and a JSON template. The convention governs future standalone single-file scripts.
+**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `check_proto_codegen.py` (workspace-run protobuf codegen freshness checker and the `proto-codegen-fresh` pre-commit hook, run with `uv run python scripts/check_proto_codegen.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and bash scripts (`smoke_public_boot.sh`, `verify_public_release.sh`, `verify-freethreading.sh`). `example_data/` holds `atproto_fixtures.py` (a stdlib-only fixture emitter run with `uv run example_data/atproto_fixtures.py` or invoked by `scripts/smoke_public_boot.sh`), the legacy bash generator (`generate_test_data.sh`), and `template.json`. The convention governs future standalone single-file scripts.
 
-**Out of scope**: Git submodules (`sidecars/`). Each sidecar is a multi-file project with its own `pyproject.toml`. See `docs/statistical-sidecars.md`.
+**Out of scope**: Git submodules (`sidecars/`). Each sidecar is a standalone multi-file project with its own `pyproject.toml` in the `skywatch-bsky/osprey-sidecars` repository.
