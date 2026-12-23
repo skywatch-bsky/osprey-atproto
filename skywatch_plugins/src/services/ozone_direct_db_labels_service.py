@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 import copy
 from collections.abc import Generator
 from contextlib import contextmanager

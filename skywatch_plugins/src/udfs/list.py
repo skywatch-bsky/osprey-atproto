@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 import os
 import re
 from typing import Dict, List, Optional, Set, cast

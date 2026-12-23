@@ -1,3 +1,4 @@
+# pattern: Functional Core
 from sqlalchemy import BigInteger, Boolean, Column, MetaData, String
 from sqlalchemy.ext.declarative import declarative_base
 

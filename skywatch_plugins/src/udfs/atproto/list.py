@@ -1,3 +1,4 @@
+# pattern: Functional Core
 from dataclasses import dataclass
 from typing import List, Optional, Self, cast
 

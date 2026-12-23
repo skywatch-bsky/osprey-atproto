@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 from contextlib import contextmanager
 from typing import Any, Generator
 

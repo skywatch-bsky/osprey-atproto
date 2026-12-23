@@ -1,3 +1,4 @@
+# pattern: Functional Core
 from datetime import timezone
 from typing import Optional
 

@@ -1,3 +1,4 @@
+# pattern: Functional Core
 import re
 import unicodedata
 from typing import Dict, List

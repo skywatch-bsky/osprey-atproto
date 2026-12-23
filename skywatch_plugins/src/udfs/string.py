@@ -1,3 +1,4 @@
+# pattern: Functional Core
 import re
 from typing import List, Optional, Set
 from urllib.parse import urlparse

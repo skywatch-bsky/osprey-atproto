@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 """Standard.site publication verification UDF.
 
 Establishes whether a `site.standard.publication` record is properly verified

@@ -73,11 +73,21 @@ class LabelStatus(IntEnum):
         return not self.is_manual()
 
 
-#  If you change this also change osprey/engine/stdlib/configs/labels_config.py
 class LabelConnotation(Enum):
     POSITIVE = 'positive'
     NEGATIVE = 'negative'
     NEUTRAL = 'neutral'
+
+    def get_color_code(self) -> int:
+        """Given a label connotation, return a color code that may be used to stylize places where we
+        display a label that has the given connotation."""
+
+        if self == LabelConnotation.POSITIVE:
+            return 0x3E7025
+        elif self == LabelConnotation.NEGATIVE:
+            return 0xF5DEDC
+        else:
+            return 0xDBDCDF
 
 
 @dataclass

@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 import asyncio
 import threading
 import time

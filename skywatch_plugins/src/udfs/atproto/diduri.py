@@ -1,3 +1,4 @@
+# pattern: Functional Core
 from typing import Optional
 
 from osprey.engine.executor.execution_context import ExecutionContext

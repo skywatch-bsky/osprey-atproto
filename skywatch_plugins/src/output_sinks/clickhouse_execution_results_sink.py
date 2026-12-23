@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 from datetime import datetime
 from threading import RLock
 from time import time

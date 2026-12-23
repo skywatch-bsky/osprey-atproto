@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 """Resolve a PDS host to its IP addresses (A + AAAA) for infrastructure gating.
 
 ``ResolveHostIps`` turns a bare hostname (e.g. ``$.eventMetadata.pdsHost``, like

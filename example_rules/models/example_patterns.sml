@@ -1,7 +1,6 @@
-# Example ruleset — shared pattern constants. Exported bare (no `_` prefix)
-# because importing files consume them; per the conventions, shared model
-# files export pattern strings and lists only — never Rule() or
-# IncrementWindow().
+# Example ruleset — shared pattern constants. `*_patterns.sml` files export
+# bare pattern strings and lists for importing files. Label-guard rules also
+# live in models/, including models/label_guards.sml.
 #
 
 ExamplecoinPattern = r'examplecoin[-\s]?(airdrop|giveaway)'

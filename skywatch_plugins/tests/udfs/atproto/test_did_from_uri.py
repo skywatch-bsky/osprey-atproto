@@ -6,9 +6,6 @@ those values unconditionally, so an empty URI means "absent", not
 "malformed": the UDF must return `None` instead of raising
 `InvalidAtUriError`. Malformed non-empty URIs still raise, per the
 documented contract in `skywatch_plugins/src/udfs/AGENTS.md`.
-
-Both identical implementations are pinned because `facets.py` duplicates the
-`diduri.py` definition.
 """
 
 from typing import Any, Tuple, Type
@@ -18,8 +15,6 @@ from osprey.engine.ast import grammar
 from osprey.engine.udf.arguments import ArgumentsBase
 from udfs.atproto.diduri import DidFromUri as DidFromUriRegistered
 from udfs.atproto.diduri import DidFromUriArguments as DidFromUriRegisteredArguments
-from udfs.atproto.facets import DidFromUri as DidFromUriFacets
-from udfs.atproto.facets import DidFromUriArguments as DidFromUriFacetsArguments
 from udfs.atproto.lib.exceptions import InvalidAtUriError
 
 TEST_SPAN = grammar.Span(source=grammar.Source(path='<test>', contents=''), start_line=1, start_pos=0)
@@ -28,7 +23,6 @@ Implementations = Tuple[Type[Any], Type[ArgumentsBase]]
 
 IMPLEMENTATIONS = [
     pytest.param((DidFromUriRegistered, DidFromUriRegisteredArguments), id='diduri'),
-    pytest.param((DidFromUriFacets, DidFromUriFacetsArguments), id='facets'),
 ]
 
 

@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 """Async-worker plugin glue for the skywatch plugin set.
 
 Registers SkyWatch UDFs, async output sinks, and the async labels service

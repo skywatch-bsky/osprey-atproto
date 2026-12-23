@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 import copy
 from contextlib import contextmanager
 from typing import Any, Dict, Generator

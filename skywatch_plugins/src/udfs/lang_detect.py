@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 """Detect the language of post, embed-card, or profile text with lingua.
 
 ``SkywatchDetectLanguage`` returns the lowercase ISO 639-1 code of the

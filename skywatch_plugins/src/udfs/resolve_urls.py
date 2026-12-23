@@ -1,3 +1,4 @@
+# pattern: Imperative Shell
 import asyncio
 from typing import List, Set
 from urllib.parse import urlparse, urlunparse

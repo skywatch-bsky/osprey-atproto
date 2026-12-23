@@ -1,3 +1,4 @@
+# pattern: Functional Core
 # Credit https://github.com/MarshalX/atproto/blob/main/packages/atproto_core/uri/uri.py
 
 import re
