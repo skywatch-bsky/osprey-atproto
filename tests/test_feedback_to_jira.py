@@ -17,6 +17,7 @@ Run explicitly (root ``tests/`` is deliberately outside ``pyproject.toml``'s
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 import sys
 from dataclasses import dataclass, field
@@ -126,7 +127,7 @@ def test_adf_multiline_body_uses_hard_breaks():
     )
     assert adf['type'] == 'doc' and adf['version'] == 1
     kinds = _adf_kinds(adf)
-    for first, second in zip(kinds, kinds[1:]):
+    for first, second in itertools.pairwise(kinds):
         assert not (first == 'text' and second == 'text'), 'text runs must be hardBreak-separated'
     texts = _adf_texts(adf)
     assert texts[:3] == [
@@ -269,6 +270,43 @@ def test_search_error_fails_closed_without_create():
         comments=[{'author': BOT, 'body': 'Mirror to Jira in progress (attempt 999)', 'id': 'stale'}],
     )
     jira = FakeJira(search_results=RuntimeError('jira unavailable'))
+    assert run_mirror(gh, jira) != 0
+    assert jira.created_payloads == []
+
+
+def test_real_transport_comment_normalization_feeds_marker_gates():
+    """Regression: the live transport normalizes raw GitHub comment JSON
+    (``user.login``) into the documented ``author`` shape; without it the
+    done-marker and attempt-marker gates go blind on reruns."""
+    raw_pages = [[{'id': 11, 'user': {'login': BOT}, 'body': 'Mirrored to Jira: OSPFB-1'}]]
+    normalized = ftj.normalize_gh_comments(raw_pages)
+    assert normalized == [{'id': 11, 'author': BOT, 'body': 'Mirrored to Jira: OSPFB-1'}]
+    assert ftj.is_valid_marker(normalized[0]['author'], normalized[0]['body'])
+
+    def no_writes(*_args):
+        raise AssertionError('marker gate must short-circuit before any write')
+
+    gh = ftj.GitHubTransports(
+        fetch_issue=lambda number: make_issue(),
+        list_comments=lambda number: ftj.normalize_gh_comments(raw_pages),
+        create_comment=no_writes,
+        delete_comment=no_writes,
+    )
+    jira = FakeJira(search_results=[])
+    assert run_mirror(gh, jira) == 0
+    assert jira.search_calls == 0
+    assert jira.created_payloads == []
+
+    attempt_pages = [
+        [{'id': 12, 'user': {'login': BOT}, 'body': 'Mirror to Jira in progress (attempt 99)'}]
+    ]
+    gh = ftj.GitHubTransports(
+        fetch_issue=lambda number: make_issue(),
+        list_comments=lambda number: ftj.normalize_gh_comments(attempt_pages),
+        create_comment=no_writes,
+        delete_comment=no_writes,
+    )
+    jira = FakeJira(search_results=[])
     assert run_mirror(gh, jira) != 0
     assert jira.created_payloads == []
 

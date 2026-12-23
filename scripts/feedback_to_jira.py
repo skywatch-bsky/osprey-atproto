@@ -68,8 +68,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 BOT_LOGIN = 'github-actions[bot]'
 
@@ -231,6 +234,19 @@ def _gh_api(*gh_args: str) -> object:
     return json.loads(completed.stdout)
 
 
+def normalize_gh_comments(pages: object) -> list[dict]:
+    """Flatten paginated comment JSON into the documented ``{'id', 'author', 'body'}`` shape."""
+    return [
+        {
+            'id': comment.get('id'),
+            'author': (comment.get('user') or {}).get('login') or '',
+            'body': comment.get('body') or '',
+        }
+        for page in pages or []
+        for comment in page
+    ]
+
+
 def build_github_transports() -> GitHubTransports:
     repo = os.environ.get('GITHUB_REPOSITORY', '')
     if not repo:
@@ -243,7 +259,7 @@ def build_github_transports() -> GitHubTransports:
     def list_comments(number: int) -> list:
         # --slurp wraps every page into one JSON array of pages.
         pages = _gh_api('--paginate', '--slurp', f'{base}/issues/{number}/comments')
-        return [comment for page in pages or [] for comment in page]
+        return normalize_gh_comments(pages)
 
     def create_comment(number: int, body: str) -> dict:
         return _gh_api('-X', 'POST', f'{base}/issues/{number}/comments', '-f', f'body={body}')
@@ -358,9 +374,10 @@ def issue_url(number: int, env: dict[str, str]) -> str:
 
 
 def label_names(issue: dict) -> list[str]:
-    names = []
-    for label in issue.get('labels') or []:
-        names.append(label.get('name') if isinstance(label, dict) else str(label))
+    names = [
+        label.get('name') if isinstance(label, dict) else str(label)
+        for label in issue.get('labels') or []
+    ]
     return [name for name in names if name]
 
 
