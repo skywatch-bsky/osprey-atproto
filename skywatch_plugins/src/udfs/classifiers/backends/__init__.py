@@ -155,9 +155,6 @@ def get_backend(
         try:
             backend = build_backend(spec, model_factory=model_factory)
         except Exception as exc:
-            # One-time ERROR, exception type only — the message could carry
-            # endpoint URLs or paths. The classifier stays inert; the UDF
-            # fails open with inference_error on every dispatch.
             _failed.add(classifier_id)
             logger.error(
                 'ClassifierScore[%s]: backend construction failed and is marked inert (exception=%s)',

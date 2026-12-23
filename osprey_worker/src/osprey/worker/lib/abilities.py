@@ -69,7 +69,6 @@ class HashableEntityKey(ExplicitHash):
     type: str
     id: str
 
-    # This exists because mypy doesn't recognise this class as having `__hash__` from @dataclass(frozen=True)
     def __hash__(self) -> int:
         return hash((self.type, self.id))
 
@@ -90,15 +89,8 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
     Abilities cannot have allowances AND disallowances.
     """
 
-    #  This name is the name that's set in the `register` decorator
     class_name: ClassVar[str]
-    #  This name is needed for the config to load
     name: str
-    # The root validator method ensures the following of the 3 variables below:
-    # - Only one of these 3 variables can be present in any given Ability, as they conflict with each other
-    # - At least one of these 3 variables has to be present in any given Ability. Empty abilities are not allowed
-    # - allow_specific and allow_all_except are sets so they cannot be empty if they are present
-    # - allow_all cannot be false if it is present
     allow_all: Optional[bool] = None
     allow_specific: Optional[Set[ItemT]] = None
     allow_all_except: Optional[Set[ItemT]] = None
@@ -114,7 +106,6 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
             return item not in self.allow_all_except
         elif self.allow_specific:
             return item in self.allow_specific
-        # All lists are empty and allow_all is false. This ability is virtually empty.
         return False
 
     def request_is_allowed(self, input_model: ModelT) -> bool:
@@ -154,7 +145,6 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
             )
         return values
 
-    # This is a hack around https://github.com/samuelcolvin/pydantic/issues/619 not existing yet
     @classmethod
     def validate(cls: Type[Ability[Any, Any]], value: Any) -> Ability[Any, Any]:
         if isinstance(value, Ability):
@@ -179,7 +169,6 @@ class QueryFilterAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
     def _request_is_allowed(self, input_model: ModelT) -> bool:
         return True
 
-    # The default query filter (None)
     @abstractmethod
     def _get_query_filter(self) -> Optional[Dict[str, Any]]:
         raise NotImplementedError()
@@ -194,7 +183,7 @@ Start DataCensorAbility classes
 class DictPath:
     action_name: Optional[str]
     path: str
-    is_star_path: bool  # True if this path applies to everything
+    is_star_path: bool
 
     def __init__(self, item: str):
         if ':' in item:
@@ -295,8 +284,6 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
     """
 
     if TYPE_CHECKING:
-        # Duplicate these type definitions from the superclass to work around a bug in the Pydantic mypy plugin:
-        # https://github.com/samuelcolvin/pydantic/issues/2613
         allow_specific: Optional[Set[ItemT]]
         allow_all_except: Optional[Set[ItemT]]
 
@@ -502,7 +489,6 @@ class CanViewLabelsForEntity(Ability[GetLabelsForEntityRequest, HashableEntityKe
 
 @register_ability('CAN_VIEW_LABELS')
 class CanViewLabels(Ability[BaseModel, str]):
-    # Note: Not actually a marker ability, also intended to be used to check if a given label is allowed.
     def _request_is_allowed(self, input_model: BaseModel) -> bool:
         return True
 
@@ -517,7 +503,6 @@ class CanMutateEntities(Ability[ManualEntityLabelMutationRequest, HashableEntity
 class CanMutateLabels(Ability[ManualEntityLabelMutationRequest, str]):
     def _request_is_allowed(self, request_model: ManualEntityLabelMutationRequest) -> bool:
         return any(self.item_is_allowed(mutation.label_name) for mutation in request_model.mutations)
-        # Original: any(mutation.label_name in label_names for mutation in request_model.mutations)
 
 
 @register_ability('CAN_VIEW_EVENTS_BY_ENTITY')
@@ -532,7 +517,7 @@ class CanViewEventsByEntity(Ability[EventQueryBase, HashableEntityKey]):
 class CanViewEventsByAction(QueryFilterAbility[EventQueryBase, str]):
     def _get_query_filter(self) -> Optional[Dict[str, Any]]:
         if self.allow_all:
-            return None  # if allow all is set, then we don't need to inject an acl filter into the query
+            return None
 
         if self.allow_specific:
             return {

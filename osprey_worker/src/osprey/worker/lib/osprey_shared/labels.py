@@ -8,7 +8,6 @@ from typing import Any, Dict, Self
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.utils.request_utils import SessionWithRetries
 
-# The requests session we will be using to contact osprey API.
 _session = SessionWithRetries()
 
 _REQUEST_TIMEOUT_SECS = 5
@@ -26,15 +25,9 @@ def _guarantee_utc_timezone_awareness(dt: datetime | None) -> datetime | None:
 
 
 class MutationDropReason(IntEnum):
-    # If a label mutation was dropped due to another mutation that conflicted & was higher priority
-    # (priority of conflicting mutations in a given entity update is determined by the int value of the
-    # label status enum)
     CONFLICTING_MUTATION = 0
-    # If the existing label status was manual and the attempted mutation was not
     CANNOT_OVERRIDE_MANUAL = 1
-    # if the label name was an empty string
     INVALID_LABEL_NAME = 2
-    # if the entity id was an empty string
     INVALID_ENTITY_ID = 3
 
 
@@ -176,13 +169,10 @@ class LabelReasons(UserDict[str, LabelReason]):
             )
 
         if current_reason.created_at > reason.created_at + timedelta(seconds=5):
-            # the reason we are trying to append is older than the one currently at the reason_name key,
-            # so we will discard it (5sec added to adjust for potential code exec time).
             return False
 
         self[reason_name] = replace(
             reason,
-            # since the current reason is older by this point in the code, we want to preserve the original created_at timestamp
             created_at=current_reason.created_at,
         )
         return True
@@ -308,8 +298,6 @@ class LabelState:
 
     def _shift_current_state_to_previous_state(self) -> None:
         if not self.reasons:
-            # to make this function idempotent, we don't want to shift an empty state to the previous state.
-            # we should always have reasons to shift
             return
         self.previous_states.insert(0, LabelStateInner(status=self.status, reasons=copy.deepcopy(self.reasons)))
         self.reasons = LabelReasons()
@@ -327,12 +315,9 @@ class LabelState:
             self.reasons = desired_state.reasons
             return None
 
-        # if the current status is manual, we will drop automatic statuses (unless the current state is expired)
         if self.status.is_manual() and desired_state.status.is_automatic():
             return MutationDropReason.CANNOT_OVERRIDE_MANUAL
 
-        # if the statuses are different and we've made it this far, the desired state is allowed to overwrite
-        # the current state. so lets do that by shifting to previous state and updating
         if self.status != desired_state.status:
             self._shift_current_state_to_previous_state()
             self.status = desired_state.status

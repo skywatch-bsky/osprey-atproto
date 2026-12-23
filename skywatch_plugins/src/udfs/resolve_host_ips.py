@@ -65,9 +65,6 @@ _MEMO_TTL = 5 * MINUTE
 _MEMO_MAX_ENTRIES = 100_000
 _DNS_LIFETIME_SECONDS = 2.0
 _DNS_MIN_ATTEMPT_SECONDS = 0.2
-# A scheme is only recognized at the start of the input: a ``://`` inside a
-# path (``example.com/redirect/https://target.example``) must not switch the
-# input into URL parsing mode.
 _SCHEME_PATTERN = re.compile(r'^[a-z][a-z0-9+.-]*://')
 
 resolver: 'aiodns.DNSResolver | None' = None
@@ -84,19 +81,6 @@ def _get_resolver() -> 'aiodns.DNSResolver':
     if resolver is None:
         resolver = aiodns.DNSResolver(timeout=_DNS_LIFETIME_SECONDS)
     return resolver
-
-
-# PDS hosts are FQDNs; aiodns sends no search-list suffixes (the dnspython
-# ``resolver.search = []`` posture).
-
-# dnspython → aiodns/pycares error-code mapping (classification table). aiodns
-# raises ``aiodns.error.DNSError`` whose ``args[0]`` is the pycares errno:
-#   dnspython NXDOMAIN      -> ENOTFOUND (host does not exist)
-#   dnspython NoAnswer      -> ENODATA (host exists, no A/AAAA record)
-#   dnspython Timeout       -> ETIMEOUT (query budget exhausted)
-#   NoNameservers (all SERVFAIL) -> ESERVFAIL
-# Anything else is a transport-level surprise and is logged + treated like a
-# timeout family failure (non-fatal, empty list, fail-open).
 
 
 def _classify_ares_error(exc: Exception) -> str:
@@ -118,24 +102,8 @@ def _classify_ares_error(exc: Exception) -> str:
     return 'other'
 
 
-# Injectable clock so tests can advance time without mutating the shared
-# ``time`` module (house pattern: the clock classes in tests/udfs/test_shield.py).
 _now = monotonic
 
-# In-process memo in front of the Redis layer: normalized host -> (expiry, ips)
-# in expiry order. Stores negative results (empty lists) too, and is bounded by
-# eviction in ``_memo_put`` so a long-lived worker's RSS cannot grow with
-# distinct-host cardinality. An OrderedDict is required, not a nice-to-have:
-# eviction repeatedly deletes from the front, and a compact dict's
-# ``next(iter(d))`` degrades quadratically over accumulated tombstones (an
-# OrderedDict's linked list keeps it O(1)). All memo access runs under
-# ``_MEMO_LOCK``: the check-then-act sequences here are compound, and
-# GIL-atomic single dict operations do not make them safe against a concurrent
-# expiry-pop racing eviction. DNS and Redis I/O happen outside the lock. The
-# lock stays a ``threading.Lock`` (not asyncio): every guarded section is
-# synchronous with no ``await`` inside, and the async executor runs UDFs on a
-# single event-loop thread, so the lock is uncontended in practice — it exists
-# to keep the compound check-then-act atomic, not to arbitrate threads.
 _memo: OrderedDict[str, Tuple[float, List[str]]] = OrderedDict()
 _MEMO_LOCK = threading.Lock()
 
@@ -156,7 +124,6 @@ class ResolveHostIpsArguments(ArgumentsBase):
 class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
     """Resolve a PDS host to its A + AAAA IP addresses (see module docstring)."""
 
-    # DNS lifetime × both families plus cache round-trips.
     timeout = 15.0
 
     async def async_execute(
@@ -171,8 +138,6 @@ class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
         if _is_excluded(host, arguments.exclude):
             return []
 
-        # An IP literal resolves to itself with no memo/Redis/DNS I/O. Checked
-        # after exclusions so operators can still glob-exclude literal inputs.
         if _is_ip_literal(host):
             return [host]
 
@@ -183,10 +148,6 @@ class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
         cache_key = f'{_CACHE_PREFIX}{host}'
         cached = await async_cache_client.get_str(cache_key)
         if cached:
-            # A falsy value means cache miss -- including the Redis-down
-            # degradation path where ``get_str`` returns its default. The
-            # negative sentinel is non-empty so a negative hit stays
-            # distinguishable from a miss.
             ips = [] if cached == _NEGATIVE_MARKER else cached.split(',')
             _memo_put(host, ips)
             return ips
@@ -195,7 +156,6 @@ class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
         if ips:
             await async_cache_client.set(cache_key, ','.join(ips), _CACHE_TTL)
         else:
-            # Negatively cache the failure under the same key.
             await async_cache_client.set(cache_key, _NEGATIVE_MARKER, _NEGATIVE_TTL)
         _memo_put(host, ips)
         return ips
@@ -214,28 +174,14 @@ def _normalize_host(host: str) -> str:
         try:
             normalized = urlparse(normalized).hostname or ''
         except ValueError:
-            # Malformed authority (e.g. an unclosed ``[`` bracket or an NFKC-
-            # confusable character): treat as unparseable input rather than
-            # letting a parsing error escape the UDF's fail-open contract.
             return ''
     else:
-        # Strip the path/query/fragment first: an ``@`` inside any of them
-        # must not be mistaken for userinfo
-        # (``evil.example/path@safe.example``). These characters can only
-        # start a path/query/fragment in scheme-less input; bare IPv6 literals
-        # never contain one, so this cannot corrupt them.
         normalized = re.split(r'[/?#]', normalized, maxsplit=1)[0]
         if '@' in normalized:
             normalized = normalized.rsplit('@', 1)[-1]
-        # Bracketed IPv6 authority (the scheme-less form of
-        # ``https://[::1]:443``): unwrap ``[addr]`` or ``[addr]:port`` when the
-        # bracketed text is a valid IP literal.
         bracketed = re.fullmatch(r'\[([^\]]+)\](?::\d+)?', normalized)
         if bracketed and _is_ip_literal(bracketed.group(1)):
             normalized = bracketed.group(1)
-        # urlparse would mangle a bare (unbracketed) IPv6 literal by splitting
-        # at the first colon, so the ``:port`` suffix is only stripped when the
-        # host is not an IP literal.
         if not _is_ip_literal(normalized):
             normalized = re.sub(r':\d+$', '', normalized)
     if normalized.endswith('.'):
@@ -271,8 +217,6 @@ async def _resolve_host_ips(host: str) -> List[str]:
             answers = await asyncio.wait_for(_get_resolver().query(host, rdtype), timeout=remaining)
             ips.update(str(r.host) for r in answers)
         except Exception as e:
-            # Expected families (missing record, nonexistent host, timeout,
-            # servfail) stay silent per-classification; anything else logs.
             kind = _classify_ares_error(e)
             if kind == 'other':
                 logger.warning(f'DNS resolution failed for {host} ({rdtype}): {e}')
@@ -301,8 +245,6 @@ def _memo_get(host: str) -> Optional[List[str]]:
         if _now() >= expiry:
             _memo.pop(host, None)
             return None
-        # Copy on read so a downstream mutation of the returned list cannot
-        # corrupt memoized state.
         return list(ips)
 
 
@@ -315,12 +257,9 @@ def _memo_put(host: str, ips: List[str]) -> None:
     executor thread cannot interleave with eviction.
     """
     with _MEMO_LOCK:
-        # A refresh must move the entry to the end of the dict: insertion
-        # order is the expiry order that ``_memo_evict`` relies on.
         _memo.pop(host, None)
         if len(_memo) >= _MEMO_MAX_ENTRIES:
             _memo_evict()
-        # Copy on write, for the same reason as the copy in ``_memo_get``.
         _memo[host] = (_now() + _MEMO_TTL, list(ips))
 
 

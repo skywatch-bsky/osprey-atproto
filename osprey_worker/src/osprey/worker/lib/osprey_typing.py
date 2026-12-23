@@ -15,9 +15,6 @@ class SupportsItems(Protocol[KT_co, VT_co]):
         pass
 
 
-# Comparison protocols
-
-
 class SupportsDunderLT(Protocol[T_contra]):
     def __lt__(self, __other: T_contra) -> bool: ...
 

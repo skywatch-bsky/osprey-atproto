@@ -1,11 +1,6 @@
 #!/bin/bash
 set -e
 
-# Helper script to start Osprey with different configurations
-# Usage:
-#   ./start.sh                    # Start with worker directly consuming from Kafka
-#   ./start.sh --help             # Show this help
-
 show_help() {
     echo "Osprey Startup Helper"
     echo ""
@@ -24,7 +19,6 @@ show_help() {
 COMPOSE_FILES="-f docker-compose.yaml"
 COMPOSE_ARGS=()
 
-# Parse arguments
 while [[ $# -gt 0 ]]; do
     case $1 in
         --help|-h)
@@ -32,7 +26,6 @@ while [[ $# -gt 0 ]]; do
             exit 0
             ;;
         *)
-            # Pass remaining args to docker compose
             COMPOSE_ARGS+=("$1")
             shift
             ;;
@@ -41,7 +34,6 @@ done
 
 echo "Starting Osprey with direct Kafka consumption..."
 
-# If no compose args provided, default to 'up'
 if [ ${#COMPOSE_ARGS[@]} -eq 0 ]; then
     COMPOSE_ARGS=("up")
 fi

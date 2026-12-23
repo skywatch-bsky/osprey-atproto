@@ -37,8 +37,6 @@ from udfs.classifiers.config import ConfigError, parse_classifiers_yaml
 REPO_ROOT = Path(__file__).resolve().parents[4]
 EXAMPLE_CLASSIFIERS_YAML = REPO_ROOT / 'example_rules' / 'config' / 'classifiers.yaml'
 
-# The shipped exemplar must cover every backend, pinned by id so a rename
-# here is a deliberate, review-visible event.
 EXAMPLE_CLASSIFIER_IDS = frozenset(
     {
         'example-hate',
@@ -118,7 +116,5 @@ def test_shipped_classifier_primary_kind_is_declared(classifier_id, poison_trans
     primary = primary_kind(spec)
     known = getattr(backend, 'kinds', None)
     if known is None:
-        # sequence_classification derives kinds from id2label at load time;
-        # unstaged, they are legitimately unknown-until-loaded.
         pytest.skip('kinds unknown until the checkpoint is staged')
     assert primary in known

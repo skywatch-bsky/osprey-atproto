@@ -14,7 +14,6 @@ class Arguments(ArgumentsBase):
 
 
 def convert_js_timestamp_to_python(timestamp: str) -> str:
-    # Date is str len 10, time is HH:MM:SS.ffffff (15), includes the 'T'
     timestamp = timestamp[:26] + '+00:00'
     return timestamp
 

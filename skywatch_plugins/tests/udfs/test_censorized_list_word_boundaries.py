@@ -57,7 +57,6 @@ class TestCensorCacheSubstringsParam:
         word_boundaries = True
 
         cache = CensorCache()
-        # After fix: substrings=not word_boundaries (i.e. False)
         pattern = cache.get_censorized_regex('retard', plurals=False, substrings=not word_boundaries)
         assert pattern.search('you are a retard') is not None
         assert pattern.search('firetarded people') is None

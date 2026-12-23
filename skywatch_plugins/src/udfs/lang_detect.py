@@ -148,86 +148,29 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
         pass
 
 
-# Module-level indirection so tests can inject a clock; never patch
-# time.monotonic itself (shared stdlib state under ddtrace).
 _now = time.monotonic
 
-# No-linguistic-content guard: the minimum alphabetic characters that must
-# remain after stripping URL-like spans and @mentions before the classifier
-# is trusted with the text. Below this, detection is skipped deterministically.
 _MIN_ALPHA_CHARS = 3
 
 _LOCAL_MODEL_RETRY_SECONDS = 60.0
 
-# Bounded admission. Detection is sub-millisecond-typical, far cheaper than
-# a torch forward pass, so a wider bound than the classifiers' default 2 is
-# right: 8 admitted calls (one running + seven queued) before overload fails
-# open.
 _MAX_IN_FLIGHT = 8
 
-# Internal deadline for one admitted execution (queue wait + load-or-cache +
-# detection). The class-level ``timeout`` below stays purely a backstop
-# above this; 5 s covers even a cold first build on slow disks.
 _DEFAULT_LANG_TIMEOUT = 5.0
 _CLASS_TIMEOUT = 60.0
 
 _DEFAULT_MIN_CONFIDENCE = 0.5
 
-# Input bound (review finding): record text fields are attacker-controlled
-# and unbounded at the record layer, so every downstream cost (guard scan,
-# alpha count, memo key, lingua inference) is paid on a prefix of at most
-# this many characters. Detection is ngram-frequency-based — text beyond a
-# few hundred characters adds no signal — so an 8 KB prefix loses nothing
-# real while capping hostile-input work on the event loop.
 _MAX_TEXT_CHARS = 8192
 
-# Bounded LRU memo: text-digest -> (iso_code, top_confidence). Detection is a
-# deterministic pure function of the text, so no TTL (unlike
-# resolve_host_ips' DNS memo); the entry cap bounds cardinality and the
-# DIGEST keys bound footprint — raw text keys would let a hostile stream
-# pin entry-count x input-bound characters of RSS (measured up to
-# ~128 MiB at the caps), while 16-byte digests hold the whole memo under
-# ~1 MiB.
 _MEMO_MAX_ENTRIES = 4096
 
-# URL-like span stripping for the no-linguistic-content guard, following the
-# package's URL extraction conventions (``URL_PATTERN`` in udfs.string):
-# a scheme with an authority (any RFC 3986 scheme — at:// URIs are
-# idiomatic in this domain — not just http/https), optional www., dotted
-# domain labels, TLD, optional path/query/fragment — plus schemeless URLs
-# and Bluesky @mention handles. Scheme and www. matching is
-# case-insensitive ("HTTPS://…", "WWW.…" are URLs too) and the schemeless
-# domain suffix consumes ``?``/``#`` runs as well as ``:``/``/`` so a
-# query-string-only URL ("example.com?x=1") is fully stripped. The guard
-# strips these from a COPY of the input; the classification input stays
-# the original text.
-#
-# ReDoS discipline: the bare-domain alternative carries a
-# negative lookbehind and a possessive label repetition. Without them,
-# hostile near-miss input (``'a.' * n`` — a legal embed description shape)
-# makes ``re.sub`` retry the unanchored label run at every start position
-# and backtrack through it, quadratic in input length, measured at
-# ~1 s for 16 KB — on the EVENT LOOP, before admission, so the thread
-# bridge cannot bound it. The lookbehind (ASCII classes — a Unicode-aware
-# ``\w`` would let accent- or CJK-glued domains escape stripping) allows a
-# label run to start only at a true run boundary; the MIDDLE labels are a
-# possessive run whose elements must be followed by another domain
-# character, so they can never swallow the terminal TLD —
-# ``example.com.`` (a link before sentence punctuation) still strips
-# ``example.com`` and ``example.com./path`` strips whole, while ``++``
-# refuses to give labels back after the TLD check fails. Together they
-# make the scan linear (verified: 16× data → ~13× time, byte-identical
-# verdicts on the guard corpus).
 _URL_LIKE_PATTERN = re.compile(
     r'(?i:(?<![A-Za-z0-9+.\-@])[a-z][a-z0-9+.\-]*+://\S+)'
     r'|(?<![A-Za-z0-9_.@-])[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.(?=[a-zA-Z0-9]))*+[a-zA-Z]{2,}(?:[:/.?#][^\s]*)?'
     r'|@[A-Za-z0-9_.-]+'
 )
 
-# Outcome label values for lang_detect_evaluations. Load outcomes are reported
-# by async_execute when the loader hands back a failure (fresh or
-# suppressed); cancelled calls publish nothing (the caller never observed a
-# result and the thread-side late result is dropped).
 OUTCOME_DETECTED = 'detected'
 OUTCOME_LOW_CONFIDENCE = 'low_confidence'
 OUTCOME_SKIPPED_DISABLED = 'skipped_disabled'
@@ -338,10 +281,6 @@ def _score_text(detector: Any, text: str) -> Tuple[Optional[str], Optional[float
     return code, confidence
 
 
-# ---------------------------------------------------------------------------
-# Process-wide lazy loader (single-flight, fail-open, retry-suppressed)
-# ---------------------------------------------------------------------------
-
 _LOCK = threading.Lock()
 _DETECTOR: Optional[Any] = None
 _DETECTOR_LOAD_FAILED_AT: Optional[float] = None
@@ -409,7 +348,6 @@ def _get_loaded_detector() -> Tuple[Optional[Any], Optional[str]]:
             and _LAST_LOAD_OUTCOME is not None
             and (now - _DETECTOR_LOAD_FAILED_AT) < _LOCAL_MODEL_RETRY_SECONDS
         ):
-            # Retry suppression window: fail open against the cached failure.
             return None, _LAST_LOAD_OUTCOME
 
         started = now
@@ -419,7 +357,6 @@ def _get_loaded_detector() -> Tuple[Optional[Any], Optional[str]]:
             _warn_dependency_once()
             outcome = OUTCOME_DEPENDENCY_MISSING
         except Exception as exc:
-            # Exception type only — load errors could embed filesystem paths.
             _safe_log(
                 logging.WARNING,
                 'SkywatchDetectLanguage: lingua detector failed to load, failing open (exception=%s)',
@@ -449,10 +386,6 @@ def _get_loaded_detector() -> Tuple[Optional[Any], Optional[str]]:
             _safe_log(logging.WARNING, 'SkywatchDetectLanguage: metric reporting failed')
         return None, outcome
 
-
-# ---------------------------------------------------------------------------
-# Bounded LRU memo of raw (code, confidence) — deterministic pure function
-# ---------------------------------------------------------------------------
 
 _MEMO: 'OrderedDict[bytes, Tuple[str, float]]' = OrderedDict()
 _MEMO_LOCK = threading.Lock()
@@ -498,16 +431,11 @@ def _memo_put(text: str, code: str, confidence: float) -> None:
     """
     key = _memo_key(text)
     with _MEMO_LOCK:
-        # Pop first so a re-insertion of a present key refreshes LRU order.
         _MEMO.pop(key, None)
         if len(_MEMO) >= _MEMO_MAX_ENTRIES:
             _MEMO.popitem(last=False)
         _MEMO[key] = (code, confidence)
 
-
-# ---------------------------------------------------------------------------
-# Bounded admission (worker-owned slot lifecycle)
-# ---------------------------------------------------------------------------
 
 _ADMISSION_LOCK = threading.Lock()
 _IN_FLIGHT = 0
@@ -527,9 +455,6 @@ def _release_slot() -> None:
     global _IN_FLIGHT
     with _ADMISSION_LOCK:
         if _IN_FLIGHT <= 0:
-            # Over-release (double release, or a reset racing live workers):
-            # keep the floor at zero — releasing must never raise — but make
-            # the accounting bug visible instead of silently absorbing it.
             _safe_log(
                 logging.WARNING,
                 'SkywatchDetectLanguage: admission slot release underflow (in_flight already 0)',
@@ -543,11 +468,6 @@ def _reset_admission() -> None:
         _IN_FLIGHT = 0
 
 
-# Dedicated single-worker executor: the bridge for lingua's GIL-held native
-# compute. One worker = single-flight detection (the detector is a
-# process-wide singleton) and no CPU oversubscription; the event loop stays
-# responsive under the heartbeat gates (see module docs — lazy load is part
-# of the design, never eager-preload on this bridge).
 _LANG_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='lang-detect')
 
 
@@ -565,16 +485,12 @@ def _worker_execute(text: str) -> Tuple[str, Optional[str], Optional[float], Opt
     try:
         detector, load_outcome = _get_loaded_detector()
         if detector is None:
-            # The loader already classified the failure (fresh or within
-            # the retry-suppression window); hand the outcome to the caller.
             return (load_outcome or OUTCOME_MODEL_LOAD_FAILED, None, None, None)
 
         started = _now()
         try:
             code, confidence = _score_text(detector, text)
         except Exception as exc:
-            # Inference errors are process-local; exception TYPE only —
-            # messages could carry post content.
             _safe_log(
                 logging.WARNING,
                 'SkywatchDetectLanguage: inference failed, failing open (exception=%s)',
@@ -584,19 +500,15 @@ def _worker_execute(text: str) -> Tuple[str, Optional[str], Optional[float], Opt
         duration = _now() - started
 
         if code is None or confidence is None:
-            # Non-finite/empty ranking from a nominally successful pass.
             _safe_log(logging.WARNING, 'SkywatchDetectLanguage: unusable model output, failing open')
             return (OUTCOME_INFERENCE_ERROR, None, None, None)
 
         try:
             _memo_put(text, code, confidence)
         except Exception:
-            # A memo failure must never change an execution's outcome.
             _safe_log(logging.WARNING, 'SkywatchDetectLanguage: memo write failed')
         return (OUTCOME_DETECTED, code, confidence, duration)
     except Exception as exc:
-        # Fail open on unexpected worker errors. Exception text may contain
-        # post content; report the type only.
         _safe_log(
             logging.WARNING,
             'SkywatchDetectLanguage: unexpected internal failure; failing open (exception=%s)',
@@ -605,11 +517,6 @@ def _worker_execute(text: str) -> Tuple[str, Optional[str], Optional[float], Opt
         return (OUTCOME_INFERENCE_ERROR, None, None, None)
     finally:
         _release_slot()
-
-
-# ---------------------------------------------------------------------------
-# Arguments + UDF
-# ---------------------------------------------------------------------------
 
 
 class SkywatchDetectLanguageArguments(ArgumentsBase):
@@ -635,15 +542,11 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
     ``skywatch_plugins/docs/language-detection.md``.
     """
 
-    # Purely a backstop above OSPREY_LANG_DETECT_TIMEOUT (default 5 s): the
-    # measured one-time lazy build is 0.10 s and steady-state detection is
-    # sub-millisecond.
     timeout = _CLASS_TIMEOUT
 
     def __init__(self, validation_context: 'ValidationContext', arguments: SkywatchDetectLanguageArguments):
         super().__init__(validation_context, arguments)
 
-        # Pre-initialise defaults so execute() doesn't crash if CONFIG.instance() throws
         self.enabled: bool = True
         self.min_confidence: float = _DEFAULT_MIN_CONFIDENCE
         self.lang_timeout: float = _DEFAULT_LANG_TIMEOUT
@@ -651,8 +554,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
         try:
             config = CONFIG.instance()
         except Exception as exc:
-            # Exception type only — a config/dependency exception's message
-            # could carry paths or infrastructure details.
             _safe_log(
                 logging.WARNING,
                 'SkywatchDetectLanguage: failed to read config, using defaults (exception=%s)',
@@ -660,11 +561,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             )
             return
 
-        # Each field parses INDEPENDENTLY: one malformed value falls back to
-        # its own default and must not skip the others. Values are fixed for
-        # the worker's lifetime (read once per UDF instance); the memo
-        # stores raw values precisely so threshold changes never require
-        # memo invalidation across differently-configured instances.
         try:
             self.enabled = bool(config.get_bool('OSPREY_LANG_DETECT_ENABLED', True))
         except Exception as exc:
@@ -729,8 +625,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
     async def async_execute(
         self, execution_context: ExecutionContext, arguments: SkywatchDetectLanguageArguments
     ) -> Optional[str]:
-        # Cheap guards first: zero side effects, no admission, no executor
-        # work, no model load.
         if not self.enabled:
             self._publish(OUTCOME_SKIPPED_DISABLED)
             return None
@@ -743,14 +637,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             self._publish(OUTCOME_SKIPPED_WHEN_ALL_FALSE)
             return None
 
-        # Bound the input once, then run the no-linguistic-content guard —
-        # both inside the fail-open wrapper: the engine statically types
-        # ``text`` as str, but the never-raises contract holds regardless
-        # (the truncating subscript is the first place a non-str would
-        # escape, before any executor try/except could catch it). The guard
-        # rejects URL/mention/emoji-only text deterministically instead of
-        # trusting the classifier (which assigns real confidences to
-        # noise). Exception type only.
         try:
             text = arguments.text[:_MAX_TEXT_CHARS]
             has_language_content = _has_language_content(text)
@@ -766,11 +652,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             self._publish(OUTCOME_SKIPPED_NO_LANGUAGE_CONTENT)
             return None
 
-        # Memo hit: re-apply THIS instance's threshold to the stored raw
-        # values — no admission slot, no thread work, no duration metric.
-        # The digest lookup stays inside the fail-open boundary: encoding
-        # raises on lone surrogates (a JSON-decodable str shape), which must
-        # fail open like every other seam instead of escaping async_execute.
         try:
             memoized = _memo_get(text)
         except Exception as exc:
@@ -789,24 +670,14 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             self._publish_decision(OUTCOME_LOW_CONFIDENCE, code, confidence, None)
             return None
 
-        # Bounded admission: further calls fail open immediately — the
-        # runtime would otherwise convert long queue waits into outer-timeout
-        # node errors (not fail-open Nones).
         if not _acquire_slot():
             self._publish(OUTCOME_SKIPPED_OVERLOADED)
             return None
 
-        # GIL-held native compute must never run inline on the event loop;
-        # the single-worker executor is the measured bridge (see module
-        # docs). The slot is now owned by the worker wrapper until its
-        # callable actually finishes (its finally releases it).
         loop = asyncio.get_running_loop()
         try:
             inner = loop.run_in_executor(_LANG_EXECUTOR, _worker_execute, text)
         except Exception as exc:
-            # Submission failure (e.g. executor shutdown): the slot was
-            # acquired but no wrapper exists to release it — release inline
-            # and fail open. Exception type only.
             _release_slot()
             _safe_log(
                 logging.WARNING,
@@ -816,30 +687,16 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             self._publish(OUTCOME_INFERENCE_ERROR)
             return None
 
-        # shield() makes the timeout safe: on expiry wait_for cancels only
-        # the outer shield — the admitted thread work continues to
-        # completion and its wrapper releases the slot. Repeated timed-out
-        # calls therefore cannot pile up executor work beyond _MAX_IN_FLIGHT.
         try:
             outcome, code, confidence, duration = await asyncio.wait_for(
                 asyncio.shield(inner), timeout=self.lang_timeout
             )
         except asyncio.TimeoutError:
-            # Late worker result is deliberately DISCARDED (not published):
-            # outcome publication stays single-count per execution.
             self._publish(OUTCOME_INFERENCE_TIMEOUT)
             return None
         except asyncio.CancelledError:
-            # External cancellation propagates to the caller. Cleanup NEVER
-            # awaits worker completion (that would defeat the internal
-            # deadline): the admitted work keeps running so its wrapper
-            # releases the slot. A cancelled call publishes NO outcome —
-            # the caller never observed a result and the thread's late
-            # result is dropped.
             raise
         except Exception as exc:
-            # The wrapper never raises by contract; a belt-and-braces
-            # fail-open for infrastructure surprises. Type only.
             _safe_log(
                 logging.WARNING,
                 'SkywatchDetectLanguage: bridge await failed, failing open (exception=%s)',
@@ -848,8 +705,6 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             self._publish(OUTCOME_INFERENCE_ERROR)
             return None
 
-        # Threshold decision on the fresh raw values (the worker already
-        # memoized them for future callers).
         if outcome == OUTCOME_DETECTED and code is not None and confidence is not None:
             if confidence >= self.min_confidence:
                 self._publish_decision(OUTCOME_DETECTED, code, confidence, duration)

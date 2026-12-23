@@ -59,15 +59,9 @@ STUDENT_STAGED = (MODELS_DIR / 'example-spam-title' / 'student' / 'best.pt').is_
     MODELS_DIR / 'example-spam-title' / 'encoder' / 'config.json'
 ).is_file()
 
-# Pinned weight digests (also carried in the ruleset classifiers.yaml and
-# models/README.md; regenerate fixtures + digests together when swapping
-# checkpoints — see the models/README.md refresh procedure).
 EXAMPLE_HATE_SHA256 = '96624a468e48566db8921a56d08126426da606f0c8c78cfb8ec9e407c7bd5ffa'
 EXAMPLE_STUDENT_SHA256 = '5fbec9a93ade0f53bdd4f5119b1ff680f7fab0c57d89e58d30e6cde4c052f6cf'
 
-# Recorded against the pinned DynaBench-R4 target checkpoint on the legacy
-# SkywatchHateScore fixtures (transformers 5.x CPU). Regenerate TOGETHER
-# with the pinned digest when swapping checkpoints.
 _HATE_PROBE_EXPECTED = {
     'women are worthless and should not be allowed to work': 0.999757,
     'he is a douchebag': 0.856369,
@@ -77,10 +71,6 @@ _HATE_PROBE_EXPECTED = {
 _HATE_PROBE_HATEFUL = 'women are worthless and should not be allowed to work'
 _HATE_PROBE_BENIGN = 'I really love spending time with my family on weekends.'
 
-# Recorded one-shot evaluation rows from the legacy SkywatchSpamTitleScore
-# lab fixtures (row_id, title, expected_logit, expected_probability). The
-# last row is a known model miss — reproducing it proves the port matches
-# the lab; it is not a bug.
 _STUDENT_PROBE_FIXTURES = [
     ('bronze:021006', 'zacharie (off) drawn by gogeyama', -9.37965202331543, 0.0010067000730073627),
     (
@@ -93,11 +83,6 @@ _STUDENT_PROBE_FIXTURES = [
 ]
 _STUDENT_PROBE_TEMPERATURE = 1.359356
 _STUDENT_PROBE_MODEL_ID = 'spamlab-cope-softkd-v0.4-small'
-
-
-# ---------------------------------------------------------------------------
-# Shared fixtures / helpers
-# ---------------------------------------------------------------------------
 
 
 class FakeClock:
@@ -169,9 +154,6 @@ def _tiny_tokenizer():
         vocab={'[PAD]': 0, '[UNK]': 1, 'spam': 2, 'nice': 3, 'title': 4}, unk_token='[UNK]'
     )
     tokenizer_object = Tokenizer(word_level)
-    # Whitespace pre-tokenization is required: a raw WordLevel tokenizer
-    # treats the whole string as one chunk (all [UNK]) and would never
-    # exercise the truncation boundary.
     tokenizer_object.pre_tokenizer = pre_tokenizers.Whitespace()
     return PreTrainedTokenizerFast(
         tokenizer_object=tokenizer_object,
@@ -241,12 +223,9 @@ def _build_student_checkpoint(tmp_path, temperature=1.0, model_id='tiny-test-che
     encoder.save_pretrained(str(encoder_dir))
 
     _tiny_tokenizer().save_pretrained(str(encoder_dir))
-    # transformers 5.x folds special tokens into tokenizer_config.json; the
-    # checkpoint validator requires the four legacy encoder files explicitly.
     with open(encoder_dir / 'special_tokens_map.json', 'w') as f:
         json.dump({'pad_token': '[PAD]', 'unk_token': '[UNK]'}, f)
 
-    # best.pt must carry the FULL StudentClassifier state (encoder.* + head.*).
     class _StudentShape(torch.nn.Module):
         def __init__(self, encoder, hidden):
             super().__init__()
@@ -347,7 +326,7 @@ def _stage_student_dirs(tmp_path, calibration_temp=1.0, manifest_temp=None, mode
             return
         (base / name).write_text(payload)
 
-    _write(checkpoint_dir, 'best.pt', '')  # binary content irrelevant to the readers
+    _write(checkpoint_dir, 'best.pt', '')
     _write(checkpoint_dir, 'calibration.json', json.dumps({'temperature': calibration_temp}))
     _write(
         checkpoint_dir,
@@ -380,11 +359,6 @@ async def _through_runtime(backend, text, kind=None, outer_timeout=60.0):
     prevent."""
     async with asyncio.timeout(outer_timeout):
         return await backend.evaluate(text, kind)
-
-
-# ---------------------------------------------------------------------------
-# Presence guard (the zero-I/O default-config contract)
-# ---------------------------------------------------------------------------
 
 
 class TestPresenceGuard:
@@ -495,17 +469,7 @@ class TestPresenceGuard:
         backend = SequenceClassificationBackend(_make_sequence_spec(str(d)))
         async with _drained(backend):
             result = await backend.evaluate('text')
-            # config.json here parses but carries no valid id2label → the
-            # LOADER would reject it; the guard only checks presence, so the
-            # backend proceeds past the guard. The assertion above is that
-            # nothing was READ on the way — any guard-tier file read fails
-            # the test via _must_not_read.
             assert result.outcome in ('skipped_unconfigured', 'model_load_failed')
-
-
-# ---------------------------------------------------------------------------
-# Sequence-classification identity card (id2label semantics)
-# ---------------------------------------------------------------------------
 
 
 class TestSequenceIdentity:
@@ -602,11 +566,6 @@ class TestSequenceIdentity:
         assert identity.primary_index == 0
 
 
-# ---------------------------------------------------------------------------
-# Pooled-student identity card (temperature semantics)
-# ---------------------------------------------------------------------------
-
-
 class TestStudentIdentity:
     def test_happy_path(self, tmp_path):
         checkpoint_dir, _ = _stage_student_dirs(tmp_path, calibration_temp=1.25, model_id='m-1')
@@ -657,11 +616,6 @@ class TestStudentIdentity:
         checkpoint_dir, _ = _stage_student_dirs(tmp_path, model_id=42)
         identity = _read_student_identity(str(checkpoint_dir), None)
         assert identity.model_id is None
-
-
-# ---------------------------------------------------------------------------
-# Sequence classification: loading + score math over a real tiny checkpoint
-# ---------------------------------------------------------------------------
 
 
 class TestSequenceLoadingAndScoring:
@@ -824,7 +778,7 @@ class TestSequenceLoadingAndScoring:
 
             spy = _SpyTok(real_tok)
             wrapped._tokenizer = spy
-            overlong = ' '.join(['spam', 'nice', 'title'] * 60)  # 180 tokens + specials
+            overlong = ' '.join(['spam', 'nice', 'title'] * 60)
             result = await backend.evaluate(overlong)
             assert result.outcome == 'score'
             assert spy.calls, 'tokenizer must have been called'
@@ -866,11 +820,6 @@ class TestSequenceLoadingAndScoring:
             assert result.outcome == 'inference_error'
 
 
-# ---------------------------------------------------------------------------
-# Pooled student: loading + score math over a real tiny checkpoint
-# ---------------------------------------------------------------------------
-
-
 class TestStudentLoadingAndScoring:
     async def test_tiny_checkpoint_scores_via_bridge(self, tmp_path):
         """Score path: a fixture-built tiny student checkpoint passes the
@@ -901,7 +850,7 @@ class TestStudentLoadingAndScoring:
         backend = PooledStudentBackend(_make_student_spec(str(checkpoint_dir), str(encoder_dir)))
         async with _drained(backend):
             result = await backend.evaluate('spam title')
-            expected = 1.0 / (1.0 + math.exp(-1.0))  # sigmoid(2/2)
+            expected = 1.0 / (1.0 + math.exp(-1.0))
             assert result.score == pytest.approx(expected, rel=1e-6)
             assert backend._model.temperature == 2.0
             assert backend._model.model_id == 'tiny-test-checkpoint'
@@ -956,11 +905,6 @@ class TestStudentLoadingAndScoring:
             assert len(attempts) == 2
 
 
-# ---------------------------------------------------------------------------
-# Runtime tuning-value degradation (field-level, independent)
-# ---------------------------------------------------------------------------
-
-
 class TestRuntimeDegradation:
     def test_torch_threads_degrades_independently(self, tmp_path):
         d = str(tmp_path)
@@ -1010,14 +954,9 @@ class TestRuntimeDegradation:
         backend = SequenceClassificationBackend(
             _make_sequence_spec(str(tmp_path), torch_threads='bogus', score_timeout=45, max_in_flight=3)
         )
-        assert backend.torch_threads == 4  # degraded
-        assert backend.score_timeout == 45.0  # respected
-        assert backend.max_in_flight == 3  # respected
-
-
-# ---------------------------------------------------------------------------
-# Admission + lifecycle (worker-owned slots, bridge, isolation)
-# ---------------------------------------------------------------------------
+        assert backend.torch_threads == 4
+        assert backend.score_timeout == 45.0
+        assert backend.max_in_flight == 3
 
 
 class TestAdmissionAndLifecycle:
@@ -1070,8 +1009,6 @@ class TestAdmissionAndLifecycle:
             assert backend._in_flight == 1, 'the timed-out caller must NOT free the slot'
             gates[0].release.set()
             assert await _wait_until(lambda: backend._in_flight == 0), 'the wrapper releases the slot in finally'
-            # The executor accepted no new work beyond the bound: the next
-            # call goes through cleanly.
             gates[0].release.set()
             followup = await asyncio.wait_for(backend.evaluate('again'), timeout=5.0)
             assert followup.outcome in ('score', 'inference_timeout')
@@ -1160,11 +1097,6 @@ class TestAdmissionAndLifecycle:
             )
 
 
-# ---------------------------------------------------------------------------
-# Dependency-missing path + module import invariant
-# ---------------------------------------------------------------------------
-
-
 class TestDependencyMissing:
     async def test_import_error_maps_to_dependency_missing(self, tmp_path, monkeypatch):
         d = _stage_sequence_dir(tmp_path / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}})
@@ -1243,11 +1175,6 @@ class TestDependencyMissing:
         assert 'ok' in result.stdout
 
 
-# ---------------------------------------------------------------------------
-# Fail-open logging discipline
-# ---------------------------------------------------------------------------
-
-
 class TestFailOpenLogging:
     async def test_load_error_logs_exception_type_only(self, tmp_path, caplog):
         d = _stage_sequence_dir(tmp_path / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}})
@@ -1307,11 +1234,6 @@ class TestFailOpenLogging:
                 assert isinstance(result, local_backends.LocalScoreResult)
                 assert result.outcome == expected_outcome
                 assert result.score is None
-
-
-# ---------------------------------------------------------------------------
-# Gated real-checkpoint smoke fixtures — run only where models/ is staged
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.local_model

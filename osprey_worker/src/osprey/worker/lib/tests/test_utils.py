@@ -29,9 +29,6 @@ def make_postgres_database_config_fixture() -> object:
         try:
             create_database(url)
         except ProgrammingError as e:
-            # If the database already exists, we're chill and have nothing left to do!
-            # This is a workaround to avoid calling `database_exists` as it is currently broken,
-            # see: https://github.com/kvesteri/sqlalchemy-utils/issues/472
             if not isinstance(e.orig, DuplicateDatabase):
                 raise
 
@@ -44,7 +41,6 @@ def make_postgres_database_config_fixture() -> object:
         try:
             drop_database(url)
         except ProgrammingError as e:
-            # Don't fail if the database is already closed
             from psycopg2.errors import InvalidCatalogName
 
             if not isinstance(e.orig, InvalidCatalogName):

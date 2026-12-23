@@ -6,7 +6,6 @@ from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 
-# a collection of lookalike characters that we have found useful (and have been used in the wild during e.g. raids)
 lookalikes = {
     'a': [
         '𝝰',
@@ -1686,9 +1685,6 @@ def create_censorize_regex(
 
     regex = ''
 
-    # When not including substrings, require the start of the string or a
-    # non-word character before the token. The matching right boundary is
-    # added at the end of the pattern.
     if not include_substrings:
         regex += r'(^|\W)'
 
@@ -1702,9 +1698,6 @@ def create_censorize_regex(
             regex += re.escape(char_variation)
         regex += ']'
 
-        # Between token characters, allow the listed punctuation separators
-        # (for example, 'c#a#t' or 'c_a_t'). Zero-width characters are not
-        # included here. Normalize them with CleanString() first.
         if index < len(token) - 1:
             regex += r'[,.+/|&%#!@_]*'
 

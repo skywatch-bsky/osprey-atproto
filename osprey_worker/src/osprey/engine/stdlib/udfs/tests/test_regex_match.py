@@ -16,11 +16,9 @@ pytestmark: List[Callable[[Any], Any]] = [
 @pytest.mark.parametrize(
     'pattern, target, should_match',
     (
-        # Anchored
         ('^[abc]+$', 'abc', True),
         ('^[abc]+$', 'abcd', False),
         ('^[abc]+$', 'zabc', False),
-        # Non-anchored
         ('[abc]+', 'abcd', True),
         ('[abc]+', 'zabcd', True),
         ('(foo|bar)', 'foo', True),
@@ -44,11 +42,9 @@ def test_returns_whether_the_string_matches(
 @pytest.mark.parametrize(
     'pattern, target, should_match',
     (
-        # Anchored
         ('^[abc]+$', 'abc', True),
         ('^[abc]+$', 'abcd', False),
         ('^[abc]+$', 'zabc', False),
-        # Non-anchored
         ('[abc]+', 'abcd', True),
         ('[abc]+', 'zabcd', True),
         ('(foo|bar)', 'foo', True),
@@ -78,13 +74,10 @@ def test_regex_map_all_and_any(execute: ExecuteFunction, pattern: str, target: s
 @pytest.mark.parametrize(
     'pattern, target, case_insensitive, should_match',
     (
-        # Default
         ('[abc]+', 'abc', None, True),
         ('[abc]+', 'ABC', None, False),
-        # Sensitive
         ('[abc]+', 'abc', False, True),
         ('[abc]+', 'ABC', False, False),
-        # Insensitive
         ('[abc]+', 'abc', True, True),
         ('[abc]+', 'ABC', True, True),
     ),

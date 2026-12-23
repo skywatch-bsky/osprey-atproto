@@ -122,7 +122,6 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
     category = UdfCategories.ENGINE
 
     def resolve_arguments(self, execution_context: ExecutionContext, call_executor: CallExecutor) -> WhenRulesArguments:
-        # Resolve list items individually so one failed item does not invalidate the entire list.
         then_node = call_executor.dependent_node_dict['then']
         rules_any_node = call_executor.dependent_node_dict['rules_any']
 

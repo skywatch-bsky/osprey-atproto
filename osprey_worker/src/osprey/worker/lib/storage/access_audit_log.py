@@ -5,14 +5,13 @@ from osprey.engine.utils.types import add_slots
 
 
 @add_slots
-# Can unfreeze if we ever need to modify instances of this.
 @dataclasses.dataclass(frozen=True)
 class AccessAuditLog:
     """
     Stores the access log in scylladb.
     """
 
-    id: int  # snowflake
+    id: int
     requester_email: Optional[str]
     request_method: str
     request_path: str

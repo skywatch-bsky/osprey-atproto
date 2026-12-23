@@ -59,19 +59,10 @@ _WELL_KNOWN_PREFIX = '/.well-known/site.standard.publication'
 
 _HEADERS = {
     'User-Agent': 'Mozilla/5.0 (compatible; SkyWatch/1.0; +https://github.com/skywatch-bsky/skywatch-automod)',
-    # The verification body is a plain-text AT-URI; requesting identity keeps
-    # the client from transparently decompressing an attacker-chosen encoding
-    # into memory before our size cap applies.
     'Accept-Encoding': 'identity',
 }
 
-# Longer than resolve_urls' 3s: verification hits arbitrary publication sites
-# rather than known shortener domains.
 _TIMEOUT = 5
-# Wall-clock budget for a whole fetch (hops + body read). The per-request
-# timeout only bounds socket inactivity, so a slow-drip endpoint could
-# otherwise hold a fetch open indefinitely; the deadline is checked
-# cooperatively at hop boundaries and between body-read chunks.
 _TOTAL_TIMEOUT = 20
 _MAX_HOPS = 3
 _MAX_BODY_BYTES = 64 * 1024
@@ -83,42 +74,23 @@ _ERROR_CACHE_TTL = HOUR
 _WK_CACHE_PREFIX = 'stdverify:wk:'
 _WK_ERR_CACHE_PREFIX = 'stdverify:wkerr:'
 
-# Publication at-uri -> well-known endpoint URL, written by
-# VerifyStandardPublication and read by VerifyDocumentPublication. A URL
-# pointer, not a trust decision: the verified/mismatch status is always
-# recomputed from the raw well-known body, so the pointer may outlive the
-# 24h trust TTL.
 _PUB_MAP_CACHE_PREFIX = 'stdverify:pub:'
 _PUB_MAP_CACHE_TTL = 30 * DAY
 
 _CGNAT_NET = ipaddress.ip_network('100.64.0.0/10')
 
-# did:method:id — both method and method-specific id must be non-empty; the
-# id allows ':' segments and strictly percent-encoded bytes (did-core
-# grammar, simplified).
 _DID_PATTERN = re.compile(r'^did:[a-z0-9]+:(?:[:A-Za-z0-9._-]|%[0-9A-Fa-f]{2})+$')
 
-# Fetch outcome kinds (raw fetch layer; distinct from the public status
-# taxonomy below).
 FETCH_OK = 'ok'
-FETCH_MISSING = 'missing'  # definitive 404 / endpoint absent
-FETCH_ERROR = 'error'  # network, timeout, HTTP error, guard refusal
+FETCH_MISSING = 'missing'
+FETCH_ERROR = 'error'
 
-# Public status taxonomy. Only 'verified' gates moderation on.
 STATUS_VERIFIED = 'verified'
 STATUS_MISMATCH = 'mismatch'
 STATUS_MISSING = 'missing'
 STATUS_FETCH_ERROR = 'fetch-error'
 STATUS_INVALID_URL = 'invalid-url'
-# VerifyDocumentPublication only: the publication at-uri has no endpoint
-# mapping (the evaluator never processed the publication record, or Redis
-# was down). Fail-safe direction: gates moderation off.
 STATUS_UNKNOWN_PUBLICATION = 'unknown-publication'
-
-
-# ---------------------------------------------------------------------------
-# Pure helpers (Functional Core)
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -136,7 +108,6 @@ def _netloc_of(parsed) -> Optional[str]:
     except ValueError:
         return None
     if ':' in host:
-        # IPv6 literals need brackets inside an authority.
         host = f'[{host}]'
     if port is not None:
         return f'{host}:{port}'
@@ -217,11 +188,6 @@ def compare_status(expected_at_uri: str, fetched: Optional[str], fetch_outcome: 
     if fetched is None:
         return STATUS_MISSING
     return STATUS_VERIFIED if fetched.strip() == expected_at_uri else STATUS_MISMATCH
-
-
-# ---------------------------------------------------------------------------
-# SSRF guard + DNS connection pinning
-# ---------------------------------------------------------------------------
 
 
 def _address_is_global(ip_str: str) -> bool:
@@ -324,12 +290,6 @@ async def _check_url(url: str) -> Optional[str]:
     return url if checked is not None else None
 
 
-# Connection pinning: aiohttp would re-resolve the hostname at connect time,
-# reopening the classic DNS-rebinding TOCTOU (the preflight above sees a
-# global IP; the connect-time lookup returns an internal one). We close it by
-# giving each fetch's TCPConnector a resolver that answers lookups of the
-# just-validated hostname with exactly the validated addr_infos (ports
-# rewritten) and refuses every other name.
 def _rewrite_ports(addr_infos: list, port) -> list:
     """Copy addr_infos with each sockaddr's port replaced (getaddrinfo(None) yields port 0)."""
     rewritten = []
@@ -378,17 +338,8 @@ class _PinnedResolver(AbstractResolver):
         return None
 
 
-# ---------------------------------------------------------------------------
-# Guarded fetch shell (Imperative Shell)
-# ---------------------------------------------------------------------------
-
-
 async def _guarded_fetch_inner(url: str, max_hops: int) -> FetchResult:
     current = url
-    # Anti-downgrade: the verification endpoint URL is https-forced by
-    # construction, and a fetch that starts over https must never follow a
-    # redirect to plaintext http — an on-path attacker on the insecure hop
-    # could forge the body and manufacture 'verified'.
     initial_scheme = urlparse(url).scheme.lower()
     deadline = asyncio.get_running_loop().time() + _TOTAL_TIMEOUT
     for _ in range(max_hops + 1):
@@ -401,17 +352,10 @@ async def _guarded_fetch_inner(url: str, max_hops: int) -> FetchResult:
             return FetchResult(outcome=FETCH_ERROR)
         safe_url, hostname, addr_infos = checked
         try:
-            # Connect only to the pre-validated addresses (anti-rebinding),
-            # ignoring environment proxy configuration. A per-fetch session
-            # with a pinned resolver replaces the thread-local getaddrinfo
-            # monkey-patch of the previous runtime.
             connector = aiohttp.TCPConnector(resolver=_PinnedResolver(hostname, addr_infos))
             async with aiohttp.ClientSession(
                 connector=connector,
                 trust_env=False,
-                # Accept-Encoding: identity is only a request — a hostile
-                # server can still send gzip; auto_decompress would inflate
-                # it into memory before the 64 KiB cap applies.
                 auto_decompress=False,
                 timeout=aiohttp.ClientTimeout(total=_TIMEOUT),
                 headers=_HEADERS,
@@ -433,14 +377,6 @@ async def _guarded_fetch_inner(url: str, max_hops: int) -> FetchResult:
                     if not 200 <= resp.status < 300:
                         logger.warning(f'HTTP {resp.status} fetching {current}')
                         return FetchResult(outcome=FETCH_ERROR)
-                    # Read raw (undecoded) bytes so an attacker-chosen
-                    # Content-Encoding cannot be decompressed into memory
-                    # before the cap applies; we request identity and never
-                    # decode, so a compressed body simply fails to match. Read
-                    # at most one byte beyond the cap so an oversized body is
-                    # detected rather than silently truncated: a truncated
-                    # prefix that happens to match the AT-URI must never read
-                    # as verified.
                     buf = b''
                     while True:
                         chunk = await resp.content.read(_READ_CHUNK)
@@ -463,7 +399,6 @@ async def _guarded_fetch_inner(url: str, max_hops: int) -> FetchResult:
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            # aiohttp.ClientError, OSError, guard refusals — all FETCH_ERROR.
             logger.warning(f'Fetch failed for {current}: {e}')
             return FetchResult(outcome=FETCH_ERROR)
     logger.warning(f'Too many redirects fetching {url}')
@@ -519,11 +454,6 @@ async def _get_wellknown_body(endpoint_url: str) -> Tuple[str, Optional[str]]:
     return (FETCH_OK, body)
 
 
-# ---------------------------------------------------------------------------
-# UDF
-# ---------------------------------------------------------------------------
-
-
 class VerifyStandardPublicationArguments(ArgumentsBase):
     at_uri: str
     url: Optional[str]
@@ -534,7 +464,6 @@ class VerifyStandardPublicationArguments(ArgumentsBase):
 class VerifyStandardPublication(AsyncUDFBase[VerifyStandardPublicationArguments, str]):
     """Verify a site.standard.publication record via its .well-known endpoint."""
 
-    # 20 s whole-fetch budget plus margin.
     timeout = 25.0
 
     async def async_execute(
@@ -546,8 +475,6 @@ class VerifyStandardPublication(AsyncUDFBase[VerifyStandardPublicationArguments,
         endpoint = publication_wellknown_url(arguments.url or '')
         if not at_uri or parse_at_uri(at_uri) is None or endpoint is None:
             return STATUS_INVALID_URL
-        # Publish the at-uri -> endpoint mapping for VerifyDocumentPublication.
-        # Written before the fetch so it lands even when the fetch errors.
         await async_cache_client.set(_PUB_MAP_CACHE_PREFIX + at_uri, endpoint, _PUB_MAP_CACHE_TTL)
         outcome, body = await _get_wellknown_body(endpoint)
         return compare_status(at_uri, body, outcome)
@@ -571,7 +498,6 @@ class VerifyDocumentPublication(AsyncUDFBase[VerifyDocumentPublicationArguments,
     gates moderation off like every non-'verified' status.
     """
 
-    # Same budget as VerifyStandardPublication (shared body cache).
     timeout = 25.0
 
     async def async_execute(

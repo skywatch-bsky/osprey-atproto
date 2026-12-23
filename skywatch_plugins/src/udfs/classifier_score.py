@@ -87,49 +87,25 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
         pass
 
 
-# Outcome label values this UDF publishes for its own guards (the backend
-# result outcomes flow through verbatim).
 OUTCOME_SCORE = 'score'
 OUTCOME_SKIPPED_UNKNOWN_CLASSIFIER = 'skipped_unknown_classifier'
 OUTCOME_SKIPPED_EMPTY_TEXT = 'skipped_empty_text'
 OUTCOME_SKIPPED_WHEN_ALL_FALSE = 'skipped_when_all_false'
 OUTCOME_INFERENCE_ERROR = 'inference_error'
-# Pre-inference infrastructure failure: the registry could not be read or the
-# backend could not be constructed. No inference was attempted, so this is
-# evaluations-only — it must never increment the inference-outcome counter.
 OUTCOME_CONSTRUCTION_FAILED = 'construction_failed'
 
-# Outcomes that classify an actually-attempted inference: every granular
-# remote classification from udfs.classifiers.breaker.Outcome (minus the
-# never-returned 'success' alias), plus the local/bridge inference failures.
-# Guard skips (unconfigured/invalid kind/empty text/when_all), breaker
-# fast-fails, score_unavailable, and load failures are evaluations-only —
-# no inference was attempted (or, for load failures, nothing inferable ran).
 _INFERENCE_ATTEMPT_OUTCOMES = (frozenset(outcome.value for outcome in Outcome) - {'success'}) | {
     'inference_error',
     'inference_timeout',
 }
 
-# Local-family load failures drive the model_loaded gauge to 0.
 _LOAD_FAILURE_OUTCOMES = frozenset({'model_load_failed', 'dependency_missing'})
 
-# The worst-case internal budget across the backends (local internal
-# deadlines, remote client timeouts) — the executor wraps every execution in
-# asyncio.timeout() with this class budget as the backstop. Asserted by
-# tests/udfs/test_async_udf_timeout_budgets.py. Every backend-level budget
-# must stay strictly below it.
 _CLASS_TIMEOUT = 60.0
 
-# Once-per-id warning state for unknown classifier ids. A lock, not an
-# asyncio primitive: the guarded sections are synchronous with no await.
 _unknown_warn_lock = threading.Lock()
 _unknown_warned: set[str] = set()
 
-# UDF-level in-flight accounting for the tracker-less remote backends
-# (``http``, ``systemone``). The guarded sections are synchronous with no
-# await between check and mutation, so on the single event-loop thread the
-# lock is uncontended; the gauges themselves are published outside the lock
-# and never throw.
 _in_flight_lock = threading.Lock()
 _in_flight_current: dict[str, int] = {}
 _in_flight_high_water: dict[str, int] = {}
@@ -216,13 +192,6 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
 
     def __init__(self, validation_context: 'ValidationContext', arguments: ClassifierScoreArguments):
         super().__init__(validation_context, arguments)
-        # The ruleset registry and backend cache are process-level (lazy,
-        # lock-guarded) — a per-instance copy would fork breaker/memo state
-        # per rule node. Nothing to read from CONFIG here: classifier config
-        # lives in config/classifiers.yaml, credentials are resolved inside
-        # the backends through CONFIG at construction.
-
-    # -- metric publication (caller-owned, exactly once) ----------------------
 
     def _publish_evaluation(self, classifier_id: str, outcome: str) -> None:
         """One evaluation counter per completed invocation, plus the
@@ -269,27 +238,20 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             except Exception:
                 _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
 
-    # -- main entry point -----------------------------------------------------
-
     async def async_execute(
         self, execution_context: ExecutionContext, arguments: ClassifierScoreArguments
     ) -> Optional[float]:
         classifier_id = arguments.classifier_id
 
-        # Guard 1: structural — the id must exist in the ruleset registry.
         try:
             spec = get_spec(classifier_id)
         except Exception as exc:
-            # Belt-and-braces: registry reads catch their own I/O failures.
-            # An exception here is an infrastructure surprise. Type only.
             _safe_log(
                 logging.WARNING,
                 'ClassifierScore[%s]: registry read failed, failing open (exception=%s)',
                 classifier_id,
                 type(exc).__name__,
             )
-            # Pre-inference construction failure: no inference was attempted,
-            # so it is evaluations-only (never an inference_error count).
             self._publish_evaluation(classifier_id, OUTCOME_CONSTRUCTION_FAILED)
             return None
         if spec is None:
@@ -297,50 +259,29 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             self._publish_evaluation(classifier_id, OUTCOME_SKIPPED_UNKNOWN_CLASSIFIER)
             return None
 
-        # Guard 2: empty text (zero side effects — no backend, no admission).
         if not arguments.text:
             self._publish_evaluation(classifier_id, OUTCOME_SKIPPED_EMPTY_TEXT)
             return None
 
-        # Guard 3: the when_all gate.
         if not all(arguments.when_all):
             self._publish_evaluation(classifier_id, OUTCOME_SKIPPED_WHEN_ALL_FALSE)
             return None
 
-        # Guard 4 (unknown kind) is enforced by the backend against its
-        # configured/loaded kinds — including the local family whose kinds
-        # derive from the checkpoint at load — and flows back as a
-        # skipped_invalid_kind result below. Only an unset score_kind (None)
-        # resolves to the primary kind: an explicit value — including an
-        # empty string — is handed to the backend verbatim, so an unknown
-        # one (e.g. '') skips as an invalid kind without any inference.
         kind = primary_kind(spec) if arguments.score_kind is None else arguments.score_kind
         backend = get_backend(classifier_id)
         if backend is None:
-            # Known spec but construction failed (marked inert by the
-            # factory): fail open rather than crash the worker. Pre-inference
-            # construction failure — no inference was attempted, so it is
-            # evaluations-only (never an inference_error count).
             self._publish_evaluation(classifier_id, OUTCOME_CONSTRUCTION_FAILED)
             return None
 
         is_local = getattr(spec, 'backend', None) == 'local'
-        # The LLM backend tracks request-level concurrency through its own
-        # tracker (factory-wired); the http/systemone backends carry no
-        # tracker, so this module counts concurrent dispatches for them.
         udf_counts_in_flight = getattr(spec, 'backend', None) in ('http', 'systemone')
         if udf_counts_in_flight:
             _enter_in_flight(classifier_id)
         try:
             result = await backend.evaluate(arguments.text, kind)
         except asyncio.CancelledError:
-            # Caller cancellation: publish nothing (the caller never
-            # observed a result), and let the backend-owned cleanup
-            # (admission slots, breaker probes) settle inside evaluate.
             raise
         except Exception as exc:
-            # Backend evaluate is fail-open by contract; this covers
-            # infrastructure surprises in the dispatch plumbing itself.
             _safe_log(
                 logging.WARNING,
                 'ClassifierScore[%s]: backend dispatch failed, failing open (exception=%s)',
@@ -357,8 +298,6 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
         if outcome == OUTCOME_SCORE:
             score = _coerce_finite_score(getattr(result, 'score', None))
             if score is None:
-                # Backend contract breach (a non-finite score): fail open
-                # rather than hand the engine a poisoned number.
                 _safe_log(
                     logging.WARNING,
                     'ClassifierScore[%s]: backend returned a non-finite score; failing open',

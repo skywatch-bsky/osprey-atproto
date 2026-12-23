@@ -31,9 +31,6 @@ from services.async_local_db_labels_service import AsyncLocalDbLabelsService
 from shared.metrics import prom_metrics
 
 if TYPE_CHECKING:
-    # Type-only: the runtime module pulls the legacy patched stack through
-    # its import chain, which must stay off the async module's closure (the
-    # closure audit is the gate).
     from osprey.worker.sinks.sink.output_sink import BaseOutputSink
 from shared.cache import async_cache_client
 from udfs.atproto.diduri import DidFromUri
@@ -79,20 +76,6 @@ from udfs.string import (
 )
 from udfs.tokenize import Tokenize
 
-# --- Ruleset config surface -------------------------------------------------
-#
-# The engine validates every ruleset ``config/*.yaml`` against registered
-# config subkeys, so ``config/classifiers.yaml`` (the ClassifierScore
-# registry that ``udfs.classifiers.registry`` reads directly) needs the
-# top-level key admitted here, on the plugin side. This model is a
-# DELIBERATE passthrough: the classifier framework owns the schema
-# (``udfs/classifiers/config.py`` — two-tier validation, entries degrade to
-# inert at load with one-time logs, the worker never crashes on classifier
-# config), so duplicating field-level validation here would only drift.
-# Registering at import time is what makes ``osprey-cli push-rules
-# --dry-run`` and the worker agree: both bootstrap this plugin module before
-# they fetch the config registry (osprey.worker.lib.sources_config).
-
 
 @register_config_subkey('classifiers')
 class ClassifiersSourcesConfig(_ClassifierConfigBase):
@@ -114,10 +97,6 @@ class ClassifiersSourcesConfig(_ClassifierConfigBase):
     __root__: Dict[str, Any]
 
 
-# Sync sink default is 5s; the async runtime defaults to 2s. The native sinks
-# pin explicit budgets (matching their sync counterparts); Kafka keeps the
-# #44 to_thread bridge because kafka-python's producer is blocking-sync with
-# no async client available — it leaves with the legacy stack in #46.
 _KAFKA_OUTPUT_TIMEOUT_SECONDS = 10.0
 
 logger = logging.getLogger(__name__)
@@ -181,9 +160,6 @@ def _ensure_metrics(config: Config) -> None:
 
 @hookimpl_osprey_async
 def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
-    # Sole registration surface: the sync register_plugins adaptor was
-    # deleted (refactor: gevent sinks runtime + sync plugin adaptor removal),
-    # so new UDFs are added here only.
     return [
         StringContains,
         Tokenize,
@@ -228,7 +204,6 @@ def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
         ResolveShortenedUrls,
         VerifyDocumentPublication,
         VerifyStandardPublication,
-        # Query UDFs
         Regex,
     ]
 
@@ -236,16 +211,10 @@ def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
 @hookimpl_osprey_async
 def register_async_output_sinks(config: Config) -> Sequence[AsyncBaseOutputSink]:
     _ensure_metrics(config)
-    # The cache UDFs require an initialized client (see skywatch_plugins/src/udfs/AGENTS.md).
-    # The async runtime reads Redis only through the async client; the sync
-    # client stays for the transitional sync path.
     async_cache_client.initialize(config)
 
     sinks: list[AsyncBaseOutputSink] = [AsyncClickhouseExecutionResultsSink(config=config)]
     if config.get_bool('OSPREY_KAFKA_OUTPUT_SINK', False):
-        # Imported inside the branch: kafka_output_sink's import chain pulls
-        # patched clients and the sync storage module, which must stay
-        # off the async module's import closure (the closure audit is the gate).
         from kafka import KafkaProducer
         from osprey.worker.sinks.sink.kafka_output_sink import KafkaOutputSink
 
@@ -266,14 +235,10 @@ def register_async_output_sinks(config: Config) -> Sequence[AsyncBaseOutputSink]
 
 @hookimpl_osprey_async
 def register_udf_helpers(config: Config) -> Sequence[tuple[Type[UDFBase[Any, Any]], Any]]:
-    # Supply the plugin-provided database helper for the async HasLabel.
     labels_service = AsyncLocalDbLabelsService(config=config)
     try:
         labels_service.initialize_from_config(config)
     except Exception as exc:
-        # The framework's bootstrap contract (vendored plugin-manager tests)
-        # invokes this hook with minimal configs; an unconfigured POSTGRES_HOSTS
-        # must not break bootstrap. Reads fail open per handle_read_error.
         logger.warning(f'AsyncLocalDbLabelsService: engine not initialized ({exc}); label reads will fail open')
     AsyncLocalDbLabelsService.set_async_instance(labels_service)
     from osprey.async_worker.stdlib_udfs.async_has_label import HasLabel as AsyncHasLabel

@@ -49,7 +49,6 @@ def test_ac7_1_create_session_has_timeout(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response) as mock_post:
         OzoneSession(mock_config)
 
-        # Verify requests.post was called with timeout=10
         assert mock_post.called
         call_kwargs = mock_post.call_args[1]
         assert 'timeout' in call_kwargs
@@ -68,20 +67,14 @@ def test_ac7_2_refresh_session_has_timeout(mock_config):
 
     with patch('services.ozone_session.requests.post', return_value=mock_response) as mock_post:
         session = OzoneSession(mock_config)
-        # Reset call count after __init__ (which calls _create_session)
         mock_post.reset_mock()
 
-        # Call _refresh_session
         session._refresh_session()
 
-        # Verify requests.post was called with timeout=10
         assert mock_post.called
         call_kwargs = mock_post.call_args[1]
         assert 'timeout' in call_kwargs
         assert call_kwargs['timeout'] == 10
-
-
-# Tests for _parse_rate_limit_reset() — Rate Limit Header Parsing
 
 
 def test_ac1_4_missing_ratelimit_reset_header():
@@ -123,7 +116,6 @@ def test_valid_future_ratelimit_reset():
 
     result = OzoneSession._parse_rate_limit_reset(mock_response)
 
-    # Allow 1 second tolerance for execution time
     assert 29.0 <= result <= 31.0
 
 
@@ -135,7 +127,6 @@ def test_ratelimit_reset_integer_timestamp():
 
     result = OzoneSession._parse_rate_limit_reset(mock_response)
 
-    # Allow 1 second tolerance for execution time
     assert 44.0 <= result <= 46.0
 
 
@@ -160,16 +151,11 @@ def test_parse_rate_limit_reset_ignores_ratelimit_remaining():
 
     result = OzoneSession._parse_rate_limit_reset(mock_response)
 
-    # Should compute based on RateLimit-Reset, not RateLimit-Remaining
     assert 24.0 <= result <= 26.0
-
-
-# Tests for _create_session() Retry Logic
 
 
 def test_ac1_1_create_session_handles_429_with_retry(mock_config):
     """AC1.1: On HTTP 429, method sleeps until RateLimit-Reset and retries successfully."""
-    # First call returns 429, second call returns 200
     mock_response_429 = MagicMock()
     mock_response_429.status_code = 429
     future_timestamp = time.time() + 5
@@ -187,12 +173,10 @@ def test_ac1_1_create_session_handles_429_with_retry(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._access_jwt == 'test_access_jwt'
             assert session._refresh_jwt == 'test_refresh_jwt'
             assert session._did == 'did:plc:test'
 
-            # Verify time.sleep was called with approximately 5 seconds
             mock_sleep.assert_called()
             sleep_call = mock_sleep.call_args[0][0]
             assert 4.0 <= sleep_call <= 6.0
@@ -215,13 +199,10 @@ def test_ac1_2_create_session_handles_transient_error_with_backoff(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._access_jwt == 'test_access_jwt'
 
-            # Verify time.sleep was called (with backoff delay)
             mock_sleep.assert_called()
             sleep_call = mock_sleep.call_args[0][0]
-            # First backoff delay with min=1.0, max=30.0 should be around 1.0-1.5 with jitter
             assert 0.5 <= sleep_call <= 2.0
 
 
@@ -236,13 +217,11 @@ def test_ac1_3_create_session_raises_on_non_retryable_error(mock_config):
             with pytest.raises(requests.exceptions.HTTPError):
                 OzoneSession(mock_config)
 
-            # Verify time.sleep was NOT called
             mock_sleep.assert_not_called()
 
 
 def test_ac1_7_create_session_retries_multiple_429s(mock_config):
     """AC1.7: After multiple consecutive 429s, method continues retrying until success."""
-    # Three 429 responses followed by successful 200
     mock_response_429_1 = MagicMock()
     mock_response_429_1.status_code = 429
     future_timestamp = time.time() + 2
@@ -271,10 +250,8 @@ def test_ac1_7_create_session_retries_multiple_429s(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._did == 'did:plc:test'
 
-            # Verify time.sleep was called three times (once for each 429)
             assert mock_sleep.call_count == 3
 
 
@@ -299,19 +276,13 @@ def test_ac3_1_create_session_uses_backoff_for_transient_errors(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._did == 'did:plc:test'
 
-            # Verify time.sleep was called twice with increasing delays (exponential backoff)
             assert mock_sleep.call_count == 2
             sleep_calls = [call[0][0] for call in mock_sleep.call_args_list]
 
-            # First delay should be around 1.0 (min_delay)
             assert 0.5 <= sleep_calls[0] <= 2.0
 
-            # Second delay should be larger (exponential backoff: 2 * min_delay)
-            # Range check already verifies independent delay values; strict > comparison
-            # is flaky due to jitter + rounding (both could round to 1.0)
             assert 1.0 <= sleep_calls[1] <= 30.0
 
 
@@ -335,14 +306,13 @@ def test_ac4_1_create_session_logs_rate_limit_wait(mock_config):
             with patch('services.ozone_session.logger') as mock_logger:
                 OzoneSession(mock_config)
 
-                # Find the warning call that contains rate limit info
                 warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
                 rate_limit_warning = [c for c in warning_calls if 'Rate limited' in c and 'remaining' in c]
 
                 assert len(rate_limit_warning) > 0
                 msg = rate_limit_warning[0]
                 assert 'waiting' in msg
-                assert '5' in msg  # RateLimit-Remaining value
+                assert '5' in msg
                 assert 'remaining' in msg
 
 
@@ -363,7 +333,6 @@ def test_ac4_2_create_session_logs_transient_error_retry(mock_config):
             with patch('services.ozone_session.logger') as mock_logger:
                 OzoneSession(mock_config)
 
-                # Find the warning call about transient error
                 warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
                 transient_warning = [c for c in warning_calls if 'Transient error' in c]
 
@@ -390,10 +359,8 @@ def test_ac7_3_create_session_treats_timeout_as_transient(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._did == 'did:plc:test'
 
-            # Verify time.sleep was called (with backoff delay, not rate limit parsing)
             mock_sleep.assert_called_once()
 
 
@@ -414,22 +381,15 @@ def test_create_session_handles_500_with_backoff(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
-            # Verify session was created successfully
             assert session._did == 'did:plc:test'
 
-            # Verify time.sleep was called with backoff delay
             mock_sleep.assert_called_once()
             sleep_call = mock_sleep.call_args[0][0]
-            # Should be backoff delay (around 1.0-1.5 with jitter), not rate limit parsing
             assert 0.5 <= sleep_call <= 2.0
-
-
-# Tests for _refresh_session() Retry and Fallback Logic
 
 
 def test_ac2_1_refresh_session_retries_on_transient_error(mock_config):
     """AC2.1: On transient error, _refresh_session() retries up to 3 times with backoff."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -441,7 +401,6 @@ def test_ac2_1_refresh_session_retries_on_transient_error(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Now test _refresh_session with transient errors
     mock_response_after_retry = MagicMock()
     mock_response_after_retry.status_code = 200
     mock_response_after_retry.json.return_value = {
@@ -460,17 +419,14 @@ def test_ac2_1_refresh_session_retries_on_transient_error(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
-            # Verify session was refreshed successfully
             assert session._access_jwt == 'new_access_jwt'
             assert session._refresh_jwt == 'new_refresh_jwt'
 
-            # Verify time.sleep was called twice (for two transient errors)
             assert mock_sleep.call_count == 2
 
 
 def test_ac2_2_refresh_session_fallback_on_auth_error_401(mock_config):
     """AC2.2: On auth error 401, _refresh_session() falls back to _create_session()."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -482,10 +438,8 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_401(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock _create_session to avoid infinite recursion
     session._create_session = MagicMock()
 
-    # Mock 401 response from refresh
     mock_response_401 = MagicMock()
     mock_response_401.status_code = 401
 
@@ -493,10 +447,8 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_401(mock_config):
         with patch('services.ozone_session.logger') as mock_logger:
             session._refresh_session()
 
-            # Verify _create_session was called as fallback
             session._create_session.assert_called_once()
 
-            # Verify logger warning about fallback
             warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
             fallback_warning = [c for c in warning_calls if 'falling back' in c]
             assert len(fallback_warning) > 0
@@ -504,7 +456,6 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_401(mock_config):
 
 def test_ac2_2_refresh_session_fallback_on_auth_error_403(mock_config):
     """AC2.2: On auth error 403, _refresh_session() falls back to _create_session()."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -516,10 +467,8 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_403(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock _create_session to avoid infinite recursion
     session._create_session = MagicMock()
 
-    # Mock 403 response from refresh
     mock_response_403 = MagicMock()
     mock_response_403.status_code = 403
 
@@ -527,10 +476,8 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_403(mock_config):
         with patch('services.ozone_session.logger') as mock_logger:
             session._refresh_session()
 
-            # Verify _create_session was called as fallback
             session._create_session.assert_called_once()
 
-            # Verify logger warning about fallback
             warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
             fallback_warning = [c for c in warning_calls if 'falling back' in c]
             assert len(fallback_warning) > 0
@@ -538,7 +485,6 @@ def test_ac2_2_refresh_session_fallback_on_auth_error_403(mock_config):
 
 def test_ac2_3_refresh_session_fallback_on_exhausted_retries(mock_config):
     """AC2.3: After 3 transient retries exhausted, _refresh_session() falls back to _create_session()."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -550,10 +496,8 @@ def test_ac2_3_refresh_session_fallback_on_exhausted_retries(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock _create_session to avoid infinite recursion
     session._create_session = MagicMock()
 
-    # Mock three transient errors (all attempts exhausted)
     with patch(
         'services.ozone_session.requests.post',
         side_effect=[
@@ -565,13 +509,11 @@ def test_ac2_3_refresh_session_fallback_on_exhausted_retries(mock_config):
         with patch('services.ozone_session.time.sleep'):
             session._refresh_session()
 
-            # Verify _create_session was called as fallback
             session._create_session.assert_called_once()
 
 
 def test_ac2_4_refresh_session_handles_429_without_consuming_retry_budget(mock_config):
     """AC2.4: On 429, _refresh_session() parses RateLimit-Reset and waits (defensive, no retry budget consumed)."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -583,7 +525,6 @@ def test_ac2_4_refresh_session_handles_429_without_consuming_retry_budget(mock_c
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock 429 then success
     mock_response_429 = MagicMock()
     mock_response_429.status_code = 429
     future_timestamp = time.time() + 5
@@ -600,10 +541,8 @@ def test_ac2_4_refresh_session_handles_429_without_consuming_retry_budget(mock_c
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
-            # Verify session was refreshed successfully
             assert session._access_jwt == 'new_access_jwt'
 
-            # Verify time.sleep was called with rate limit wait time
             mock_sleep.assert_called_once()
             sleep_call = mock_sleep.call_args[0][0]
             assert 4.0 <= sleep_call <= 6.0
@@ -611,7 +550,6 @@ def test_ac2_4_refresh_session_handles_429_without_consuming_retry_budget(mock_c
 
 def test_ac3_2_refresh_session_uses_backoff_for_transient_errors(mock_config):
     """AC3.2: _refresh_session() uses Backoff(min_delay=1.0, max_delay=30.0) for transient errors."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -623,7 +561,6 @@ def test_ac3_2_refresh_session_uses_backoff_for_transient_errors(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock timeouts for backoff testing
     mock_response_after_retry = MagicMock()
     mock_response_after_retry.status_code = 200
     mock_response_after_retry.json.return_value = {
@@ -642,23 +579,18 @@ def test_ac3_2_refresh_session_uses_backoff_for_transient_errors(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
-            # Verify session was refreshed successfully
             assert session._access_jwt == 'new_access_jwt'
 
-            # Verify time.sleep was called twice (exponential backoff)
             assert mock_sleep.call_count == 2
             sleep_calls = [call[0][0] for call in mock_sleep.call_args_list]
 
-            # First delay should be around 1.0 (min_delay)
             assert 0.5 <= sleep_calls[0] <= 2.0
 
-            # Second delay should be exponential (>= first delay), within max_delay
             assert 1.0 <= sleep_calls[1] <= 30.0
 
 
 def test_ac4_3_refresh_session_logs_fallback_reason(mock_config):
     """AC4.3: Refresh-to-create fallback logs warning explaining the fallback reason."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -670,10 +602,8 @@ def test_ac4_3_refresh_session_logs_fallback_reason(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock _create_session to avoid infinite recursion
     session._create_session = MagicMock()
 
-    # Mock 403 response (auth error)
     mock_response_403 = MagicMock()
     mock_response_403.status_code = 403
 
@@ -681,7 +611,6 @@ def test_ac4_3_refresh_session_logs_fallback_reason(mock_config):
         with patch('services.ozone_session.logger') as mock_logger:
             session._refresh_session()
 
-            # Verify logger.warning was called with fallback explanation
             warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
             fallback_warning = [c for c in warning_calls if 'falling back' in c]
 
@@ -693,7 +622,6 @@ def test_ac4_3_refresh_session_logs_fallback_reason(mock_config):
 
 def test_refresh_session_handles_500_with_backoff(mock_config):
     """Server errors (500+) during refresh are retried via backoff."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -705,7 +633,6 @@ def test_refresh_session_handles_500_with_backoff(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock 500 then success
     mock_response_500 = MagicMock()
     mock_response_500.status_code = 500
 
@@ -720,10 +647,8 @@ def test_refresh_session_handles_500_with_backoff(mock_config):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
-            # Verify session was refreshed successfully
             assert session._access_jwt == 'new_access_jwt'
 
-            # Verify time.sleep was called with backoff delay
             mock_sleep.assert_called_once()
             sleep_call = mock_sleep.call_args[0][0]
             assert 0.5 <= sleep_call <= 2.0
@@ -731,7 +656,6 @@ def test_refresh_session_handles_500_with_backoff(mock_config):
 
 def test_refresh_session_handles_multiple_429s_without_exhausting_retry_budget(mock_config):
     """Multiple 429s are retried without consuming transient retry budget."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -743,7 +667,6 @@ def test_refresh_session_handles_multiple_429s_without_exhausting_retry_budget(m
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock three 429s then success
     mock_response_429_1 = MagicMock()
     mock_response_429_1.status_code = 429
     future_timestamp = time.time() + 2
@@ -771,16 +694,13 @@ def test_refresh_session_handles_multiple_429s_without_exhausting_retry_budget(m
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
-            # Verify session was refreshed successfully
             assert session._access_jwt == 'new_access_jwt'
 
-            # Verify time.sleep was called three times (once for each 429)
             assert mock_sleep.call_count == 3
 
 
 def test_refresh_session_fallback_on_other_4xx_error(mock_config):
     """Other 4xx errors (non-401/403) fall back to _create_session()."""
-    # Create session first
     mock_response_success = MagicMock()
     mock_response_success.status_code = 200
     mock_response_success.json.return_value = {
@@ -792,10 +712,8 @@ def test_refresh_session_fallback_on_other_4xx_error(mock_config):
     with patch('services.ozone_session.requests.post', return_value=mock_response_success):
         session = OzoneSession(mock_config)
 
-    # Mock _create_session to avoid infinite recursion
     session._create_session = MagicMock()
 
-    # Mock 400 response (bad request)
     mock_response_400 = MagicMock()
     mock_response_400.status_code = 400
     mock_response_400.raise_for_status.side_effect = requests.exceptions.HTTPError('Bad request')
@@ -804,18 +722,12 @@ def test_refresh_session_fallback_on_other_4xx_error(mock_config):
         with patch('services.ozone_session.logger') as mock_logger:
             session._refresh_session()
 
-            # Verify _create_session was called as fallback
             session._create_session.assert_called_once()
 
-            # Verify logger warning about unexpected error
             warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
             fallback_warning = [c for c in warning_calls if 'falling back' in c]
             assert len(fallback_warning) > 0
 
-
-# ---------------------------------------------------------------------------
-# AsyncOzoneSession (issue #45): aiohttp transport, same contracts
-# ---------------------------------------------------------------------------
 
 import asyncio  # noqa: E402
 from datetime import datetime, timedelta  # noqa: E402
@@ -919,7 +831,7 @@ def _async_session(config):
 async def test_async_construction_does_not_hit_network(mock_config):
     session, _get = _http_routes([])
     with patch.object(ozone_session_mod, 'get_shared_session', _get):
-        AsyncOzoneSession(mock_config)  # constructor: config parsing only
+        AsyncOzoneSession(mock_config)
     assert session.calls == []
 
 
@@ -987,7 +899,6 @@ async def test_async_get_headers_creates_then_reuses_session(mock_config):
         assert headers['authorization'] == 'Bearer access'
         again = await svc.get_headers()
         assert again['authorization'] == 'Bearer access'
-    # One creation, no refresh: the 30-minute interval has not elapsed.
     assert len(session.calls) == 1
 
 
@@ -1026,7 +937,7 @@ async def test_async_refresh_transient_retries_then_fallback(mock_config, fast_s
         svc._last_refresh = datetime.now() - timedelta(hours=2)
         await svc.get_headers()
     refresh_attempts = sum(1 for url, _ in session.calls if url.endswith(_REFRESH_PATH))
-    assert refresh_attempts == 3  # bounded, then the create fallback
+    assert refresh_attempts == 3
     assert any(url.endswith(_CREATE_PATH) for url, _ in session.calls)
 
 
@@ -1049,5 +960,4 @@ async def test_async_rate_limit_wait_does_not_consume_refresh_budget(mock_config
         svc._last_refresh = datetime.now() - timedelta(hours=2)
         await svc.get_headers()
     refresh_attempts = sum(1 for url, _ in session.calls if url.endswith(_REFRESH_PATH))
-    # 429 wait + 3 transient retries (the 429 does not consume budget).
     assert refresh_attempts == 4

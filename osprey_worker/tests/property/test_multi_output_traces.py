@@ -76,7 +76,6 @@ def test_fanout_attempts_and_backoff_match_schedule(deliveries: list[Delivery]) 
         result = object()
         multi = AsyncMultiOutputSink(sinks)
         assert multi.will_do_work(result) == any(spec.enabled for spec in deliveries)
-        # Replace only this module's reference, leaving the event loop's sleep intact.
         seam = SimpleNamespace(
             gather=asyncio.gather,
             get_running_loop=asyncio.get_running_loop,

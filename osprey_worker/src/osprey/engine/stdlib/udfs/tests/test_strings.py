@@ -201,12 +201,10 @@ class Scenario:
         Scenario('🅐,🅑,🅒,🅓,🅔,🅕,🅖,🅗,🅘,🅙,🅚,🅛,🅜,🅝,🅞,🅟,🅠,🅡,🅢,🅣,🅤,🅥,🅦,🅧,🅨,🅩', string.ascii_lowercase),
         Scenario('🅰,🅱,🅲,🅳,🅴,🅵,🅶,🅷,🅸,🅹,🅺,🅻,🅼,🅽,🅾,🅿,🆀,🆁,🆂,🆃,🆄,🆅,🆆,🆇,🆈,🆉', string.ascii_lowercase),
         Scenario('🇦,🇧,🇨,🇩,🇪,🇫,🇬,🇭,🇮,🇯,🇰,🇱,🇲,🇳,🇴,🇵,🇶,🇷,🇸,🇹,🇺,🇻,🇼,🇽,🇾,🇿', string.ascii_lowercase),
-        Scenario('plaϲeholder', 'placeholder'),  # the 'ϲ' is irregular
-        Scenario('EXAMΡLE', 'example'),  # the 'P' is irregular
-        Scenario('ｄｒｏｉｄ', 'droid'),  # the whole thing is irregular
+        Scenario('plaϲeholder', 'placeholder'),
+        Scenario('EXAMΡLE', 'example'),
+        Scenario('ｄｒｏｉｄ', 'droid'),
         Scenario('🅳🆁🅾🅸🅳', 'droid'),
-        # TODO: Define how normalization should handle these combining marks.
-        # Scenario('\u032f\u034e\u0330\u032a\u032b', 'noidea'),
     ],
 )
 def test_string_normalization(s: Scenario, execute: ExecuteFunction) -> None:

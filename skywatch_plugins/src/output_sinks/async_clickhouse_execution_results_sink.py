@@ -34,8 +34,6 @@ from shared.metrics import prom_metrics
 logger = get_logger('async_clickhouse_execution_results_sink')
 
 DEFAULT_BATCH_SIZE = 1000
-# Shutdown drain: per-pass wait for deferred insert tasks, bounded passes.
-# A task that misses every pass keeps its rows (no-duplication trade).
 _DRAIN_WAIT_SECONDS = 5.0
 _DRAIN_MAX_PASSES = 10
 
@@ -56,10 +54,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         self._ch_table = ch_table
         self._ch_batch_size = ch_batch_size
 
-        # Retained so the client can be constructed lazily on first use:
-        # get_async_client stays a coroutine function in clickhouse-connect
-        # 1.x (it builds the aiohttp-backed client), and __init__ runs in the
-        # sync hookimpl before any loop exists.
         self._ch_conn_kwargs: Dict[str, Any] = {
             'host': ch_host,
             'port': ch_port,
@@ -71,7 +65,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         self._batch: List[Dict[str, Any]] = []
         self._batch_lock = asyncio.Lock()
         self._schema_lock = asyncio.Lock()
-        # Deferred inserts whose rows are owned by the still-running task.
         self._inflight: set = set()
 
         self._known_columns: Set[str] | None = None
@@ -133,8 +126,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                 await self._flush_batch(batch_to_flush)
             if not self._inflight:
                 break
-            # asyncio.wait never cancels: pending tasks keep running and keep
-            # row ownership across the budget.
             _, pending = await asyncio.wait(set(self._inflight), timeout=drain_budget)
             if pending:
                 logger.warning(
@@ -142,7 +133,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                     f'{drain_budget}s drain; their rows will NOT be re-queued '
                     '(owned by the tasks — shutdown trade)'
                 )
-                break  # shutdown performs a single bounded wait; remaining tasks keep their rows and stay running
+                break
         if self._batch:
             logger.error(f'Shutdown drain left {len(self._batch)} unflushed rows after retries')
         if self._inflight:
@@ -205,8 +196,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             insert_task.add_done_callback(lambda t, b=batch: self._reconcile_insert(t, b))
 
             try:
-                # Budget only bounds the WAIT; the shielded-by-design task
-                # keeps running and owns the rows.
                 await asyncio.wait_for(asyncio.shield(insert_task), timeout=self.timeout)
                 status = 'ok'
                 logger.info(f'Inserted {len(batch)} rows into ClickHouse')
@@ -218,14 +207,10 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         except asyncio.CancelledError:
             status = 'cancelled'
             if insert_task is None:
-                # Cancelled before any task existed — re-queue unconditionally.
                 async with self._batch_lock:
                     self._batch.extend(batch)
                 logger.warning(f'Flush cancelled before insert started; re-queued {len(batch)} rows')
             else:
-                # The task exists: it owns the rows and its done-callback
-                # alone reconciles the outcome (pending or done — done()
-                # is not proof the caller's cancellation preceded delivery).
                 logger.warning(
                     'Flush cancelled while insert task exists; row ownership '
                     'retained by the in-flight task (no re-queue from this sink)'
@@ -234,7 +219,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         except Exception as e:
             logger.error(f'Error starting flush to Clickhouse: {e}')
             if insert_task is None:
-                # Failed before the task took ownership — re-queue here.
                 async with self._batch_lock:
                     self._batch.extend(batch)
         finally:
@@ -252,9 +236,6 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         never cancels inserts; only interpreter shutdown can."""
         self._inflight.discard(task)
         if task.cancelled():
-            # Ambiguous outcome resolves toward no-duplication: the insert may
-            # have delivered, so re-queueing risks double submission. Logged
-            # loudly as a possible loss (documented shutdown trade).
             logger.error(
                 f'Insert task was cancelled; dropping {len(batch)} rows (possible loss accepted over duplication risk)'
             )

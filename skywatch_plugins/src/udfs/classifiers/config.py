@@ -30,16 +30,9 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, TypeGuard
 
-# ---------------------------------------------------------------------------
-# Vocabulary (validated, never defaulted)
-# ---------------------------------------------------------------------------
-
 BACKENDS = frozenset({'local', 'http', 'systemone', 'llm'})
 LOCAL_FAMILIES = frozenset({'sequence_classification', 'pooled_student'})
 SCORING_MODES = frozenset({'exact', 'topk'})
-
-# CoPE-B-S1 answers up to 26 typed Noul questions per request. Jev runs
-# questions in parallel, but the request-shape limit is the contract.
 SYSTEMONE_MAX_KINDS = 26
 
 
@@ -49,11 +42,6 @@ class ConfigError:
 
     classifier_id: str
     reason: str
-
-
-# ---------------------------------------------------------------------------
-# Backend specs
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -71,8 +59,6 @@ class SequenceClassificationSpec:
     model_dir: str
     sha256: str
     primary_label: str
-    # Tuning values below are carried RAW; each is validated/clamped
-    # independently at backend construction with a warning.
     torch_threads: Any = None
     score_timeout: Any = None
     max_in_flight: Any = None
@@ -166,11 +152,6 @@ ClassifierSpec = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Parser
-# ---------------------------------------------------------------------------
-
-
 def parse_classifiers_yaml(data: object) -> dict[str, 'ClassifierSpec | ConfigError']:
     """Parse the ``classifiers.yaml`` document into per-id parse results.
 
@@ -189,7 +170,6 @@ def parse_classifiers_yaml(data: object) -> dict[str, 'ClassifierSpec | ConfigEr
     results: dict[str, ClassifierSpec | ConfigError] = {}
     for classifier_id, entry in classifiers.items():
         if not isinstance(classifier_id, str) or not classifier_id:
-            # Non-string/empty ids have no meaningful rule-side spelling.
             results[str(classifier_id)] = ConfigError(
                 classifier_id=str(classifier_id),
                 reason='classifier id must be a non-empty string',
@@ -435,9 +415,6 @@ def _parse_llm(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSp
     if isinstance(api_key_env, ConfigError):
         return api_key_env
 
-    # Carried raw when a string: unknown modes degrade to 'exact' with a
-    # warning at construction.
-    # A non-string scoring is a wrong type and rejects the entry.
     scoring = entry.get('scoring')
     if scoring is not None and not isinstance(scoring, str):
         return _error(classifier_id, "scoring must be a string ('exact' or 'topk')")

@@ -58,7 +58,6 @@ class _DogStatsd(DogStatsd):
         constant_tags: Optional[List[str]] = None,
         use_ms: bool = False,
     ):
-        # If not None, this will override host/port
         socket_path = os.getenv('DOGSTATSD_SOCKET_PATH')
         host = os.getenv('DD_AGENT_HOST', host)
         port = int(os.getenv('DD_AGENT_PORT', port))
@@ -66,8 +65,6 @@ class _DogStatsd(DogStatsd):
         if constant_tags is None:
             constant_tags = []
 
-        # Use the DD_SERVICE as the `role` tag if it's present, as it fulfills the same purpose in K8s as the role tag
-        # from Salt days
         role = os.getenv('DD_SERVICE')
         if role is not None:
             constant_tags.append('role:{}'.format(role))
@@ -115,8 +112,6 @@ class _DogStatsd(DogStatsd):
         FYI Every unique set of metric name + tags is counted as a separate metric we get billed for
         """
 
-        # Unfortunately, gauge is already typed in the base class, so we must do the transformation
-        # ahead of the call to _report in order to ensure our tags are of the proper type
         super().gauge(metric, value, self._transform_tags(tags), sample_rate)
 
     def increment(
@@ -131,8 +126,6 @@ class _DogStatsd(DogStatsd):
 
         FYI Every unique set of metric name + tags is counted as a separate metric we get billed for
         """
-        # Unfortunately, increments is already typed in the base class, so we must do the transformation
-        # ahead of the call to _report in order to ensure our tags are of the proper type
         super().increment(metric, value, self._transform_tags(tags), sample_rate)
 
     def distribution(

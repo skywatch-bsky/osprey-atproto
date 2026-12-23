@@ -8,7 +8,6 @@ import ddtrace
 from ddtrace.trace import Span
 from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage
 
-# Re-export globals
 from osprey.worker.lib.ddtrace_utils.internal.globals import baggage_manager, baggage_propagator  # noqa: F401
 
 F = TypeVar('F', bound=Callable[..., Any])
@@ -43,7 +42,6 @@ def noop_span() -> Span:
     return _noop_span()
 
 
-# python-upgrade-compat: Span has a different type signature in the later version of ddtrace
 if sys.version_info < (3, 11):
 
     def _noop_span() -> Span:

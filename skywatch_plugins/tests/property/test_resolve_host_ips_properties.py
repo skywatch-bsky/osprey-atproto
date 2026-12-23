@@ -31,7 +31,6 @@ OPERATIONS = st.builds(
 
 
 def replay_memo(operations: list[MemoOperation], capacity: int) -> list[tuple[str, ...] | None]:
-    # Insertion serials model order independently of OrderedDict.
     model: dict[str, tuple[int, int, tuple[str, ...]]] = {}
     observations: list[tuple[str, ...] | None] = []
     now = 0

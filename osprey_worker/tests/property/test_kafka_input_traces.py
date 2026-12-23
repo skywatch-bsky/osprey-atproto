@@ -158,7 +158,6 @@ async def test_stop_close_is_serialized_after_blocked_poll() -> None:
         original = stream._run_on_consumer
 
         async def observe_submission(fn: object) -> object:
-            # This coroutine runs through submission before the waiter can resume.
             stop_queued.set()
             return await original(fn)
 

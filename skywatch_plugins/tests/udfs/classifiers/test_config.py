@@ -85,11 +85,6 @@ def _assert_error(entry, fragment: str | None = None) -> ConfigError:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Valid entries parse into the right spec shapes
-# ---------------------------------------------------------------------------
-
-
 def test_sequence_classification_parses_fully():
     spec = _parse_one(VALID_SEQUENCE_CLASSIFICATION)
     assert isinstance(spec, SequenceClassificationSpec)
@@ -129,7 +124,7 @@ def test_pooled_student_parses_without_kinds():
 def test_http_parses_with_explicit_primary():
     spec = _parse_one(VALID_HTTP)
     assert isinstance(spec, HttpClassifierSpec)
-    assert spec.url == ''  # empty url parses fine: inert at runtime, not a parse error
+    assert spec.url == ''
     assert spec.api_key_env == 'OSPREY_CLASSIFIER_PII_API_KEY'
     assert spec.kinds['asking'] == 'asking_pii'
     assert spec.primary == 'asking'
@@ -173,18 +168,13 @@ def test_llm_absent_scoring_carries_none_construction_applies_default():
     entry = dict(VALID_LLM)
     entry.pop('scoring')
     spec = _parse_one(entry)
-    assert spec.scoring is None  # raw None; backend construction applies the 'exact' default
+    assert spec.scoring is None
 
 
 def test_unknown_keys_are_ignored_forward_compatibility():
     entry = dict(VALID_HTTP, some_future_field={'nested': True})
     spec = _parse_one(entry)
     assert isinstance(spec, HttpClassifierSpec)
-
-
-# ---------------------------------------------------------------------------
-# Entry-rejection: structural/identity failures
-# ---------------------------------------------------------------------------
 
 
 def test_unknown_backend_rejects_entry():
@@ -322,11 +312,6 @@ def test_non_mapping_entry_rejects():
     _assert_error('not-a-mapping', 'entry must be a mapping')
 
 
-# ---------------------------------------------------------------------------
-# Deliberate non-errors: inert posture and credential-name carriage
-# ---------------------------------------------------------------------------
-
-
 def test_absent_url_and_base_url_parse_as_inert_empty_strings():
     entry = {k: v for k, v in VALID_HTTP.items() if k != 'url'}
     assert _parse_one(entry).url == ''
@@ -363,11 +348,6 @@ def test_tuning_values_are_carried_raw_not_validated_at_parse():
     assert spec.timeout is None
     spec = _parse_one(dict(VALID_LLM, read_timeout='soon', connect_timeout=object()))
     assert spec.read_timeout == 'soon'
-
-
-# ---------------------------------------------------------------------------
-# Document-level shape
-# ---------------------------------------------------------------------------
 
 
 def test_document_without_classifiers_mapping_yields_empty():

@@ -16,14 +16,12 @@ from sqlalchemy import insert
 @pytest.fixture
 def label_table_cleanup() -> Iterator[None]:
     """Function-scoped fixture that cleans the label table before and after each test."""
-    # Clean up the label table before the test
     with scoped_session(database='ozone_db') as session:
         session.query(OzoneLabelModel).delete()
         session.commit()
 
     yield
 
-    # Clean up the label table after each test
     with scoped_session(database='ozone_db') as session:
         session.query(OzoneLabelModel).delete()
         session.commit()

@@ -31,8 +31,6 @@ class EnumChoice(click.Choice, Generic[T]):
         super().__init__(choices=list(self.choice_map.keys()))
 
     def convert(self, value: Union[str, T], param: Optional[Parameter], ctx: Optional[Context]) -> Optional[T]:
-        # This is to support when click is given a default that is a variant. If we have a value that is our variant,
-        # we can just return it without trying to coerce.
         if isinstance(value, self.enum):
             return value
 

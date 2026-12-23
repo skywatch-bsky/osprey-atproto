@@ -62,7 +62,7 @@ def test_config_registry_enforces_one_to_one_model_subkey(registry: ConfigRegist
 
 
 def test_config_registry_returns_registered_models(registry: ConfigRegistry) -> None:
-    registry.register('test1', TestModel1)  # Re-register to ensure we de-duplicate
+    registry.register('test1', TestModel1)
 
     assert len(registry.get_registered_subkeys()) == 2, registry.get_registered_subkeys()
     assert set(registry.get_registered_subkeys()) == {

@@ -35,8 +35,6 @@ class FacetModel:
 def expected_values(facets: tuple[FacetModel, ...], kind: str) -> list[str]:
     values = [feature.value for facet in facets for feature in (facet.features or ()) if feature.kind == kind]
     if kind == 'link':
-        # Generated links have a deliberately mixed-case scheme and authority,
-        # and an independently constructed case-sensitive path/query/fragment.
         return [value.replace('HTTPS://EXAMPLE.TEST', 'https://example.test', 1) for value in values]
     return [value.lower() for value in values]
 

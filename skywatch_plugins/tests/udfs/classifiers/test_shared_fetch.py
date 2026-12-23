@@ -52,11 +52,6 @@ def _counting_fetch(result=None, *, delay=0.0):
     return fetch, calls
 
 
-# ---------------------------------------------------------------------------
-# Key builders
-# ---------------------------------------------------------------------------
-
-
 def test_text_sha256_matches_pii_memo_key_format():
     expected = hashlib.sha256(b'hello').hexdigest()
     assert text_sha256('hello') == expected
@@ -70,15 +65,8 @@ def test_key_builders_shape_the_two_contracts():
     sha = text_sha256('post')
     assert kind_shared_key('pii', sha) == ('pii', sha)
     assert kind_specific_key('shield', 'intolerance', sha) == ('shield', 'intolerance', sha)
-    # Different classifier ids never collide, even on the same text.
     assert kind_shared_key('pii', sha) != kind_shared_key('other', sha)
-    # Different kinds never collide on the same classifier and text.
     assert kind_specific_key('shield', 'a', sha) != kind_specific_key('shield', 'b', sha)
-
-
-# ---------------------------------------------------------------------------
-# ScoreMemo
-# ---------------------------------------------------------------------------
 
 
 def test_memo_roundtrip():
@@ -104,7 +92,7 @@ def test_memo_reput_refreshes_ttl():
     memo.put('k', 'first')
     clock.advance(20.0)
     memo.put('k', 'second')
-    clock.advance(20.0)  # 40 s after the first put, 20 s after the second
+    clock.advance(20.0)
     assert memo.get('k') == 'second'
 
 
@@ -112,7 +100,7 @@ def test_memo_evicts_front_at_capacity():
     memo = ScoreMemo(max_entries=3)
     for key in ('a', 'b', 'c'):
         memo.put(key, key)
-    memo.put('d', 'd')  # evicts 'a' (oldest insertion)
+    memo.put('d', 'd')
     assert memo.get('a') is None
     assert memo.get('b') == 'b'
     assert memo.get('d') == 'd'
@@ -131,11 +119,6 @@ def test_memo_clear_drops_everything():
     assert memo.get('k') is None
 
 
-# ---------------------------------------------------------------------------
-# SingleFlight: the http/systemone contract (one fetch answers all kinds)
-# ---------------------------------------------------------------------------
-
-
 async def test_same_key_siblings_share_one_fetch():
     memo = _memo()
     sf = SingleFlight(memo=memo, log_name='under-test')
@@ -145,7 +128,7 @@ async def test_same_key_siblings_share_one_fetch():
     results = await asyncio.gather(sf.run(key, fetch), sf.run(key, fetch), sf.run(key, fetch))
 
     assert results == [{'asking': 0.9}] * 3
-    assert len(calls) == 1  # collapsed to one request
+    assert len(calls) == 1
 
 
 async def test_sequential_repeat_hits_memo_not_fetch():
@@ -192,12 +175,12 @@ async def test_no_memo_still_single_flights():
     """Without a memo, concurrent same-key callers still share the owner's
     fetch — but a sequential repeat legitimately refetches (there is nothing
     to memoize)."""
-    sf = SingleFlight()  # memo-less construction is legal (caller decides)
+    sf = SingleFlight()
     calls = []
 
     async def yielding_fetch():
         calls.append(1)
-        await asyncio.sleep(0)  # suspend so the sibling registers on the map
+        await asyncio.sleep(0)
         return 'value'
 
     key = kind_shared_key('pii', text_sha256('post'))
@@ -205,11 +188,6 @@ async def test_no_memo_still_single_flights():
 
     assert results == ['value', 'value']
     assert len(calls) == 1
-
-
-# ---------------------------------------------------------------------------
-# SingleFlight: the llm contract (each kind is its own question)
-# ---------------------------------------------------------------------------
 
 
 async def test_sibling_kinds_deliberately_get_different_responses():
@@ -259,11 +237,6 @@ async def test_same_kind_siblings_do_share_within_one_classifier():
     assert len(calls) == 1
 
 
-# ---------------------------------------------------------------------------
-# Cancellation semantics
-# ---------------------------------------------------------------------------
-
-
 async def test_owner_cancellation_resolves_waiters_to_none_and_cleans_map():
     """External cancellation propagates to the owner, awaiting siblings fail
     open instead of hanging, and the map is left clean so the next
@@ -294,7 +267,7 @@ async def test_owner_cancellation_resolves_waiters_to_none_and_cleans_map():
         return 'fresh'
 
     assert await sf.run(key, quick_fetch) == 'fresh'
-    assert len(calls) == 2  # the cancelled owner left no stale future behind
+    assert len(calls) == 2
 
 
 async def test_one_waiter_cancelled_does_not_affect_owner_or_other_waiters():
@@ -312,7 +285,7 @@ async def test_one_waiter_cancelled_does_not_affect_owner_or_other_waiters():
     cancelled_waiter = asyncio.ensure_future(sf.run(key, gated_fetch))
     survivor = asyncio.ensure_future(sf.run(key, gated_fetch))
 
-    await asyncio.sleep(0)  # let all three register
+    await asyncio.sleep(0)
     cancelled_waiter.cancel()
     with pytest.raises(asyncio.CancelledError):
         await cancelled_waiter

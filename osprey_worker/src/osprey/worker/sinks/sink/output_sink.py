@@ -16,7 +16,6 @@ DEFAULT_SINK_TIMEOUT = 5
 
 
 class BaseOutputSink(abc.ABC):
-    # Default timeout for sink operations. Subclasses can override this.
     timeout: float = DEFAULT_SINK_TIMEOUT
 
     @abc.abstractmethod
@@ -69,17 +68,13 @@ def _get_label_effects_from_result(result: ExecutionResult) -> Mapping[EntityT[A
     effects: DefaultDict[EntityT[Any], list[EntityLabelMutation]] = defaultdict(list)
 
     for label_effect in result.effects.get(LabelEffect, []):
-        # assert for typing
         assert isinstance(label_effect, LabelEffect), (
             'impossible D: effect in label effect mapping is not a label effect'
         )
 
-        # The effect was suppressed, so we can skip over this one.
         if label_effect.suppressed:
             continue
 
-        # If we have a dependent rule, but it has not evaluated to true, we
-        # can skip this effect entirely.
         dependent_rule = label_effect.dependent_rule
         if dependent_rule and not dependent_rule.value:
             continue

@@ -61,11 +61,6 @@ def _is_finite_number(value: object) -> bool:
         return False
 
 
-# ---------------------------------------------------------------------------
-# Outcome categories (metric labels) and breaker failure kinds
-# ---------------------------------------------------------------------------
-
-
 class Outcome(Enum):
     """Outcome label values for the remote backends' ``*_inference_outcomes`` metrics."""
 
@@ -179,12 +174,7 @@ class CircuitBreaker:
         self._state = BreakerState.CLOSED
         self._consecutive_failures = 0
         self._opened_at = 0.0
-        # Incremented on every state transition; scopes result reporting.
         self._generation = 0
-        # Whether _opened_at came from a real clock read. Synthetic timestamps
-        # (clock fault fallback) complete transitions but are NOT trusted for
-        # admission: the next reliable read re-anchors and enforces a full
-        # cooldown before any probe is granted.
         self._open_time_reliable = True
 
     def _now(self) -> tuple[float, bool]:
@@ -245,13 +235,8 @@ class CircuitBreaker:
                 if self._state == BreakerState.OPEN:
                     now, reliable = self._now()
                     if not reliable:
-                        # Time is unknown: conservatively deny admission
-                        # rather than trusting a synthetic timestamp.
                         return None
                     if not self._open_time_reliable:
-                        # The open timestamp was synthetic (clock fault during
-                        # the trip or a probe resolution). Re-anchor to a real
-                        # read and require a full cooldown before any probe.
                         self._opened_at = now
                         self._open_time_reliable = True
                         return None
@@ -260,7 +245,6 @@ class CircuitBreaker:
                         self._generation += 1
                         return self._generation
                     return None
-                # HALF_OPEN: exactly one probe is already in flight
                 return None
         except Exception:
             _safe_log(logging.WARNING, '%s: circuit breaker internal fault', self._log_name)
@@ -280,11 +264,10 @@ class CircuitBreaker:
                 was_open = self._state != BreakerState.CLOSED
                 if self._state == BreakerState.HALF_OPEN:
                     if permit != self._generation:
-                        return  # stale result; only the probe may close
+                        return
                 elif self._state == BreakerState.OPEN:
-                    return  # stale result while open; ignored
+                    return
                 elif permit != self._generation:
-                    # CLOSED: a stale completion must not reset the new streak.
                     return
                 self._state = BreakerState.CLOSED
                 self._consecutive_failures = 0
@@ -309,9 +292,6 @@ class CircuitBreaker:
             with self._lock:
                 if self._state != BreakerState.HALF_OPEN or permit != self._generation:
                     return
-                # Read the timestamp BEFORE mutating state; _now() never
-                # raises, so the transition always completes. A synthetic
-                # timestamp is marked unreliable for admission.
                 opened_at, reliable = self._now()
                 self._opened_at = opened_at
                 self._open_time_reliable = reliable
@@ -363,8 +343,6 @@ class CircuitBreaker:
             reopened = False
             with self._lock:
                 if self._state == BreakerState.HALF_OPEN and permit == self._generation:
-                    # The probe produced no validated score. It proves only
-                    # that the host answered, not recovery; restart cooldown.
                     opened_at, reliable = self._now()
                     self._opened_at = opened_at
                     self._open_time_reliable = reliable
@@ -391,9 +369,6 @@ class CircuitBreaker:
             if self._state == BreakerState.HALF_OPEN:
                 if permit != self._generation:
                     return False
-                # The probe failed: re-open with a restarted cooldown. The
-                # timestamp is read BEFORE mutating state and never raises,
-                # so this terminal transition always completes.
                 opened_at, reliable = self._now()
                 self._consecutive_failures += 1
                 self._opened_at = opened_at
@@ -404,15 +379,12 @@ class CircuitBreaker:
             if self._state == BreakerState.OPEN:
                 if permit != self._generation:
                     return False
-                # Defensive: a current-generation failure while OPEN (not
-                # normally reachable) still restarts the cooldown.
                 opened_at, reliable = self._now()
                 self._consecutive_failures += 1
                 self._opened_at = opened_at
                 self._open_time_reliable = reliable
                 self._generation += 1
                 return True
-            # CLOSED: only current-generation results count toward the streak.
             if permit != self._generation:
                 return False
             self._consecutive_failures += 1

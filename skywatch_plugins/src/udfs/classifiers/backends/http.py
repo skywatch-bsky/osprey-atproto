@@ -139,34 +139,18 @@ def _release_response(response: Optional[aiohttp.ClientResponse]) -> None:
         pass
 
 
-# Module-level indirection so tests can inject a clock; never patch
-# time.monotonic itself (shared stdlib state under ddtrace).
 _now = time.monotonic
 
 _DEFAULT_TIMEOUT = 10.0
-# Internal deadline must stay strictly below the ClassifierScore class
-# budget (60 s — asserted by the timeout-budget suite); the
-# class budget is a backstop that steady state must never reach. aiohttp
-# rounds the request's absolute deadline UP to the next whole second once
-# the total reaches its ceil threshold, adding up to one second of real
-# wait — so a value is accepted only when ceil(value) < _MAX_TIMEOUT,
-# which keeps the ROUNDED deadline strictly below the budget as well.
 _MAX_TIMEOUT = 60.0
 
 _USER_AGENT = 'skywatch-osprey-classifier/1.0'
 
-# Outcome label values returned in LocalScoreResult.outcome. Metric
-# publication is caller-owned (the ClassifierScore UDF); this module only
-# classifies. Transport/HTTP/parse failure labels come from
-# udfs.classifiers.breaker.Outcome.
 OUTCOME_SCORE = 'score'
 OUTCOME_SKIPPED_UNCONFIGURED = 'skipped_unconfigured'
 OUTCOME_SKIPPED_INVALID_KIND = 'skipped_invalid_kind'
 OUTCOME_SKIPPED_BREAKER_OPEN = 'skipped_breaker_open'
 OUTCOME_INFERENCE_ERROR = 'inference_error'
-# Evaluation-only fallback for an invocation that JOINED a failed flight (it
-# awaited a sibling's request and must not republish that request's
-# classified outcome — one real inference, one classified count).
 OUTCOME_SCORE_UNAVAILABLE = 'score_unavailable'
 
 
@@ -197,9 +181,6 @@ def _contains_connect_timeout(exc: BaseException) -> bool:
     """
     root_is_transport = isinstance(exc, (aiohttp.ClientConnectorError, aiohttp.ClientConnectionError))
     seen: set[int] = set()
-    # Two priority queues share one hard node budget. Every discovered
-    # exception contributes explicit cause/context edges before arbitrary
-    # args, including exceptions that were themselves found through args.
     explicit: list[object] = [exc]
     arbitrary: list[object] = []
     explicit_enqueued = 1
@@ -277,7 +258,7 @@ def _validate_score_field(raw: object) -> Optional[float]:
         return None
     if not _is_finite_number(raw):
         return None
-    value = float(raw)  # safe: raw is a finite int/float
+    value = float(raw)
     if value < 0.0 or value > 1.0:
         return None
     return value
@@ -315,12 +296,9 @@ class HttpBackend:
         cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
     ):
         self.classifier_id = spec.classifier_id
-        # The per-instance log name is assigned before every fallible step:
-        # the credential resolver's exception handler logs with it, so a
-        # config failure must never observe this attribute missing.
         self._log_name = f'ClassifierScore[{self.classifier_id}]'
         self.url = spec.url
-        self.kinds_map: dict[str, str] = dict(spec.kinds)  # kind → response field
+        self.kinds_map: dict[str, str] = dict(spec.kinds)
         self.primary = spec.primary
         self.timeout = _parse_timeout(spec.timeout, self.classifier_id)
         self.api_key = self._resolve_api_key(spec.api_key_env)
@@ -334,8 +312,6 @@ class HttpBackend:
         )
         self._memo = ScoreMemo(clock=clock_fn)
         self._flights = SingleFlight(memo=self._memo, log_name=self._log_name)
-
-    # -- surface -------------------------------------------------------------
 
     @property
     def kinds(self) -> tuple[str, ...]:
@@ -359,8 +335,6 @@ class HttpBackend:
                 type(exc).__name__,
             )
             return None
-
-    # -- failure bookkeeping -------------------------------------------------
 
     def _fail(self, outcome: Outcome, permit: Optional[int], cell: dict) -> None:
         """Record a failed-open inference: breaker resolution + log — no-throw.
@@ -395,8 +369,6 @@ class HttpBackend:
         )
         return None
 
-    # -- async entry point ---------------------------------------------------
-
     async def evaluate(self, text: str, kind: Optional[str] = None) -> LocalScoreResult:
         """Score ``text`` for ``kind`` (``None`` → the spec's primary kind),
         fail-open; only caller cancellation propagates.
@@ -412,45 +384,25 @@ class HttpBackend:
             return LocalScoreResult(OUTCOME_SKIPPED_INVALID_KIND)
 
         key = kind_shared_key(self.classifier_id, text_sha256(text))
-        # Per-invocation outcome/duration cell: only the flight OWNER's fetch
-        # writes into it, so each invocation reports exactly what IT did —
-        # a joining sibling and a memo hit never inherit another flight's
-        # classification or latency.
         cell: dict = {}
         fetched = await self._flights.run(key, lambda: self._fetch_all(text, cell))
         if fetched is None:
-            # Empty cell = this invocation joined a failed flight (or the
-            # flight layer failed open): evaluation-only score_unavailable,
-            # not a republished inference attempt.
             return LocalScoreResult(cell.get('outcome') or OUTCOME_SCORE_UNAVAILABLE)
         return LocalScoreResult(OUTCOME_SCORE, fetched.scores[resolved], cell.get('duration'))
-
-    # -- one request cycle ---------------------------------------------------
 
     async def _fetch_all(self, text: str, cell: dict) -> Optional[_FetchResult]:
         """One breaker-gated POST round trip answering every declared kind;
         ``None`` on any failure. Never raises except caller cancellation
         (which abandons a granted HALF_OPEN probe before propagating)."""
-        # If the endpoint is known to be down, fast-fail open without
-        # spending a request or a full timeout window on it. The returned
-        # permit scopes every result reported back.
         permit = self._breaker.allow_request()
         if permit is None:
             return self._skip_breaker(cell)
         try:
             return await self._fetch_cycle(text, permit, cell)
         except asyncio.CancelledError:
-            # Cancellation says nothing about endpoint health: abandon the
-            # granted probe (no-throw, generation-guarded) so HALF_OPEN can
-            # never strand, then propagate.
             self._breaker.abandon_probe(permit)
             raise
         except Exception as exc:
-            # Structured handling covers every anticipated failure mode; this
-            # last-resort guard ensures no unexpected exception (ours or a
-            # dependency's) escapes or strands a granted probe. The exception
-            # TYPE is the only detail logged: its message could carry the
-            # endpoint, auth, or document content.
             _safe_log(
                 logging.WARNING,
                 '%s: unexpected internal failure; failing open (exception=%s)',
@@ -464,15 +416,9 @@ class HttpBackend:
         if self.api_key:
             headers['Authorization'] = f'Bearer {self.api_key}'
 
-        # Atomically commit the request-start lease before the POST. A later
-        # OPEN transition does not retroactively cancel this started call;
-        # its generation-scoped result remains stale and cannot mutate the
-        # newer breaker state.
         if not self._breaker.begin_request(permit):
             return self._skip_breaker(cell)
 
-        # Best-effort latency anchor: a clock fault must not prevent the
-        # request itself — duration is simply not reported.
         try:
             start_value = _now()
             start = float(start_value) if _is_finite_number(start_value) else None
@@ -483,9 +429,6 @@ class HttpBackend:
         transport_outcome: Optional[Outcome] = None
         response: Optional[aiohttp.ClientResponse] = None
         try:
-            # Redirects are refused: a 307/308 would replay this POST
-            # (including any auth header and the document) to another
-            # origin, breaking the one-POST-per-execution contract.
             response = await session.post(
                 self.url,
                 json={'text': text},
@@ -503,13 +446,8 @@ class HttpBackend:
             transport_outcome = Outcome.CONNECTION_ERROR
 
         if transport_outcome is not None:
-            # No response object exists: aiohttp already tore down the failed
-            # request's transport, so there is no connector slot to hand back.
             return self._fail(transport_outcome, permit, cell)
         if response is None:
-            # Defensive: the POST completed without producing a response
-            # object — classify as an unexplained transport fault and fail
-            # closed rather than dereference an absent response.
             return self._fail(Outcome.CONNECTION_ERROR, permit, cell)
 
         try:
@@ -519,17 +457,10 @@ class HttpBackend:
             if status >= 500:
                 return self._fail(Outcome.HTTP_5XX, permit, cell)
             if status >= 400:
-                # Deterministic capability/config failure: the caller's problem,
-                # not the service's health — fail open without breaker count.
                 return self._fail(Outcome.HTTP_4XX, permit, cell)
             if status >= 300:
-                # 3xx (redirects refused above) or other unexpected statuses are
-                # unusable responses.
                 return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
 
-            # Read the body: transport faults on this leg (read timeout,
-            # dropped connection, payload error) classify as transport — a
-            # malformed_response requires a fully received payload to judge.
             try:
                 data = await response.json()
             except (ValueError, aiohttp.ContentTypeError):
@@ -545,8 +476,6 @@ class HttpBackend:
             if not isinstance(data, dict):
                 return self._fail(Outcome.INVALID_JSON, permit, cell)
 
-            # All-or-nothing validation: every declared kind's
-            # field must carry a usable score, or the whole response is rejected.
             scores: dict[str, float] = {}
             for kind_name, field in self.kinds_map.items():
                 value = _validate_score_field(data.get(field))
@@ -554,11 +483,6 @@ class HttpBackend:
                     return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
                 scores[kind_name] = value
 
-            # Success — recorded only after every score is fully validated. The
-            # request duration is written to this invocation's cell (the owner
-            # of the actual request); memo hits and sibling joins carry no
-            # duration, so the caller's latency histogram observes real requests
-            # only.
             self._breaker.record_success(permit)
 
             if start is not None:
@@ -570,11 +494,4 @@ class HttpBackend:
                     pass
             return _FetchResult(scores=scores)
         finally:
-            # Every path past the POST — status failures, parse and validation
-            # failures, unexpected internal faults, and caller cancellation
-            # mid-body — hands the connector slot back before returning.
-            # Without this, an unread streaming error body pins its connection
-            # in the connector's acquired set until teardown and starves a
-            # bounded pool. The helper is no-throw and runs after the outcome
-            # is classified, so release health cannot alter the result.
             _release_response(response)

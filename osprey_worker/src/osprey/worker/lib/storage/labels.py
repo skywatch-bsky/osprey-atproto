@@ -111,15 +111,11 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
 
         by the end of this method, the returned mutations will all be of the same label status for a given label.
         """
-        # first, we collect all of the highest status mutations per label name. we collect a list because
-        # same status mutations will need to be merged into a single label state later to represent all
-        # applicable mutation reasons
         mutations_by_label_name: dict[str, list[EntityLabelMutation]] = defaultdict(list)
         dropped_mutations: list[DroppedEntityLabelMutation] = []
         for mutation in mutations:
             label_name = mutation.label_name
             if label_name == '':
-                # guard against empty label names
                 dropped_mutations.append(
                     DroppedEntityLabelMutation(mutation=mutation, reason=MutationDropReason.INVALID_LABEL_NAME)
                 )
@@ -128,7 +124,6 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
                 other_mutation = mutations_by_label_name[label_name][0]
                 if mutation.status.value > other_mutation.status.value:
                     for mut in mutations_by_label_name[label_name]:
-                        # we may have a list of more than one mutation if the statuses are all the same
                         dropped_mutations.append(
                             DroppedEntityLabelMutation(mutation=mut, reason=MutationDropReason.CONFLICTING_MUTATION)
                         )
@@ -139,7 +134,6 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
                         DroppedEntityLabelMutation(mutation=mutation, reason=MutationDropReason.CONFLICTING_MUTATION)
                     )
                     continue
-            # if the status weights are equal or if there is no previous statuses, append
             mutations_by_label_name[label_name].append(mutation)
 
         return (mutations_by_label_name, dropped_mutations)
@@ -180,8 +174,6 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             mutations_by_label_name
         )
 
-        # lets take desired states and try to apply them to the entity labels.
-        # for end-user convenience, we also track if labels are added, removed, updated, or if mutations are dropped entirely
         added: list[str] = []
         removed: list[str] = []
         updated: list[str] = []
@@ -204,18 +196,15 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             prev_status = current_state.status
             drop_reason = current_state.try_apply_desired_state(desired_state)
             if drop_reason:
-                # if the current state rejected the desired state, we will drop the mutation(s) with the provided drop reason
                 for mutation in mutations_by_label_name[label_name]:
                     dropped_mutations.append(DroppedEntityLabelMutation(mutation=mutation, reason=drop_reason))
                 continue
-            # otherwise, let's compare the new status so we can add data to the EntityLabelMutationsResult c:
             new_status = current_state.status
             if prev_status == new_status:
                 updated.append(label_name)
                 continue
             _append_result(new_status)
 
-        # finally, return the result! duhh :D
         return EntityLabelMutationsResult(
             new_entity_labels=labels,
             old_entity_labels=old_labels,

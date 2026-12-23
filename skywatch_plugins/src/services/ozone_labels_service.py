@@ -29,7 +29,6 @@ class OzoneLabelsService(LabelsServiceBase):
         entity_key = str(entity.id)
         entity_key = unquote(entity_key)
 
-        # TODO: support other stuff
         if not entity_key.startswith('did:'):
             return create_empty_entity_labels()
 
@@ -42,7 +41,6 @@ class OzoneLabelsService(LabelsServiceBase):
         entity_key = str(entity.id)
         entity_key = unquote(entity_key)
 
-        # TODO: support other stuff
         if not entity_key.startswith('did:'):
             labels = create_empty_entity_labels()
             yield labels
@@ -50,7 +48,6 @@ class OzoneLabelsService(LabelsServiceBase):
 
         labels = self._client.get_did_labels(did=entity_key)
 
-        # Compare with the original labels to send only the required Ozone updates.
         old_labels = copy.deepcopy(labels)
 
         try:

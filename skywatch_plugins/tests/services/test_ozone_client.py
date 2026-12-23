@@ -47,7 +47,6 @@ def test_ac5_2_retry_after_failed_init(mock_config):
         call_count += 1
         if call_count == 1:
             raise RuntimeError('Session init failed')
-        # Return a mock session on the second call
         mock_session = MagicMock()
         mock_session.get_did.return_value = 'did:plc:test'
         return mock_session
@@ -55,12 +54,9 @@ def test_ac5_2_retry_after_failed_init(mock_config):
     with patch('services.ozone_client.OzoneSession') as mock_session_class:
         mock_session_class.get_instance.side_effect = mock_get_instance
 
-        # First call should fail
         with pytest.raises(RuntimeError, match='Session init failed'):
             OzoneClient.get_instance(mock_config)
 
-        # _instance is already None here (AC5.1 guarantees this)
-        # Second call should succeed
         client = OzoneClient.get_instance(mock_config)
         assert client is not None
         assert client._session is not None
@@ -78,26 +74,19 @@ def test_ac5_3_singleton_caching_after_success(mock_config):
         client2 = OzoneClient.get_instance(mock_config)
 
         assert client1 is client2
-        # Verify get_instance was called exactly once (singleton caching)
         assert mock_session_class.get_instance.call_count == 1
 
 
 def test_ac6_1_add_did_to_list_handles_missing_session(mock_config):
     """AC6.1: add_did_to_list() logs error and returns gracefully when _session is None."""
-    # Manually create a client with None session (to simulate initialization failure)
     client = OzoneClient.__new__(OzoneClient)
     client._session = None
     client._pds_url = 'https://bsky.social'
 
-    # Should not raise AssertionError, should return gracefully
     with patch('services.ozone_client.logger') as mock_logger:
         client.add_did_to_list('did:plc:test', 'at://list_uri')
         mock_logger.error.assert_called_once_with('Bluesky session not initialized, cannot add DID to list')
 
-
-# ---------------------------------------------------------------------------
-# Pure payload builders (shared by sync + async clients)
-# ---------------------------------------------------------------------------
 
 from services.ozone_payloads import (  # noqa: E402
     label_event_payload,
@@ -118,8 +107,6 @@ def test_ozone_subject_did_vs_at_uri():
         'uri': 'at://did:plc:abc/app.bsky.feed.post/1',
     }
 
-    # Unknown scheme: empty subject (both clients then post a payload without
-    # subject identity — preserved sync behavior).
     assert ozone_subject('https://example.com', None) == {}
 
 
@@ -177,10 +164,6 @@ def test_listitem_record_payload_shape():
         'createdAt': payload['record']['createdAt'],
     }
 
-
-# ---------------------------------------------------------------------------
-# AsyncOzoneClient (issue #45)
-# ---------------------------------------------------------------------------
 
 import asyncio  # noqa: E402
 
@@ -298,8 +281,8 @@ async def test_async_client_retries_transient_then_succeeds(mock_config, monkeyp
 
     await client.add_or_remove_label(action_id=1, entity_id='did:plc:t', label='x', neg=False)
 
-    assert len(posted) == 3  # initial + 2 retries
-    assert sleeps == [0.5, 1.0]  # backoff shape preserved
+    assert len(posted) == 3
+    assert sleeps == [0.5, 1.0]
 
 
 async def test_async_client_tag_record_subject_carries_cid(mock_config, monkeypatch):
@@ -349,11 +332,6 @@ async def test_async_client_add_did_to_list_uses_create_record(mock_config, monk
     assert url.endswith(_CREATE_RECORD_PATH)
     assert kwargs['json']['record']['subject'] == 'did:plc:new'
     assert kwargs['json']['repo'] == 'did:plc:me'
-
-
-# ---------------------------------------------------------------------------
-# Deferred first-auth ordering (regression for issue #67)
-# ---------------------------------------------------------------------------
 
 
 class _DeferredAuthSession:
@@ -561,10 +539,10 @@ async def test_async_client_emit_failure_raises(mock_config, monkeypatch, caplog
 
     if failure == '4xx':
         assert isinstance(excinfo.value, aiohttp.ClientResponseError)
-        assert len(posted) == 1  # non-retryable: single attempt, no client-side log
+        assert len(posted) == 1
     else:
         assert isinstance(excinfo.value, aiohttp.ClientConnectionError)
-        assert len(posted) == 3  # initial + 2 retries, then exhaustion raises
+        assert len(posted) == 3
         exhaustion_logs = [r for r in caplog.records if 'after 3 attempts' in r.getMessage()]
         assert len(exhaustion_logs) == 1
 
@@ -602,9 +580,9 @@ def test_sync_client_emit_failure_raises(monkeypatch, caplog, emit_kind, failure
 
     if failure == '4xx':
         assert isinstance(excinfo.value, requests.exceptions.HTTPError)
-        assert len(posted) == 1  # HTTPError is not retried
+        assert len(posted) == 1
     else:
         assert isinstance(excinfo.value, requests.exceptions.ConnectionError)
-        assert len(posted) == 3  # initial + 2 retries, then exhaustion raises
+        assert len(posted) == 3
         exhaustion_logs = [r for r in caplog.records if 'after 3 attempts' in r.getMessage()]
         assert len(exhaustion_logs) == 1

@@ -51,13 +51,10 @@ def test_to_thread_sink_will_do_work_gates_push() -> None:
     sink = register_async_plugins.ToThreadOutputSink(inner)
 
     assert sink.will_do_work(_fake_result(action_id=2)) is True
-    # action_id 2 was never pushed, but odd ids fail the fake gate
     assert sink.will_do_work(_fake_result(action_id=3)) is False
 
 
 def test_wrapper_subclasses_pin_explicit_timeouts() -> None:
-    # Native sinks pin 30s budgets (sync parity); the async runtime default is
-    # 2s and must never silently tighten them. Kafka keeps the to_thread bridge.
     from output_sinks.async_clickhouse_execution_results_sink import AsyncClickhouseExecutionResultsSink
     from output_sinks.async_ozone_label_sink import AsyncOzoneLabelSink
 
@@ -97,7 +94,6 @@ def test_labels_helper_binding_uses_native_async_service() -> None:
     bound_cls, helper = bindings[0]
     assert bound_cls is AsyncHasLabel
     assert isinstance(helper, AsyncLocalDbLabelsService)
-    # The engine is built from POSTGRES_HOSTS (lazy — no connection yet).
     assert helper._engine is not None
 
 
@@ -109,8 +105,6 @@ def test_async_plugin_entry_point_declared() -> None:
 
 
 def test_all_skywatch_udfs_present_in_module_namespace() -> None:
-    # Guards against the async module silently dropping a UDF class import
-    # (the parity test compares against sync, which could drift too).
     for udf in register_async_plugins.register_udfs():
         assert issubclass(udf, UDFBase)
 
@@ -133,6 +127,6 @@ def test_registered_udf_surface() -> None:
     registered = {udf.__name__ for udf in register_async_plugins.register_udfs()}
 
     assert 'ClassifierScore' in registered
-    assert 'SkywatchDetectLanguage' in registered  # deliberately stays bespoke
+    assert 'SkywatchDetectLanguage' in registered
     leftovers = set(_LEGACY_SCORER_UDFS) & registered
     assert not leftovers, f'legacy scorer UDFs must not be registered: {sorted(leftovers)}'

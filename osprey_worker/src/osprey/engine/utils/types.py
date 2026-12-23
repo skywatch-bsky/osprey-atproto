@@ -9,9 +9,6 @@ TypeT = TypeVar('TypeT', bound=type)
 
 
 def _weakref_inherited(cls: type) -> bool:
-    # Taken from:
-    # https://github.com/python-attrs/attrs/blob/33b61316f8fd97d78374818e5ecc21068cf69ae3/src/attr/_make.py#L632-L647
-
     for base_cls in cls.__mro__[1:-1]:
         if '__weakref__' in getattr(base_cls, '__dict__', ()):
             return True
@@ -20,9 +17,6 @@ def _weakref_inherited(cls: type) -> bool:
 
 
 def _add_state_functions(cls_dict: Dict[str, object], field_names: Sequence[str]) -> None:
-    # Adapted from https://github.com/python-attrs/attrs/blob/33b61316f8fd97d78374818e5ecc21068cf69ae3/src/attr/_make.py#L660-L689.
-
-    # __weakref__ is not writable.
     state_attr_names = tuple(name for name in field_names if name != '__weakref__')
 
     def slots_getstate(self: object) -> Sequence[object]:
@@ -46,8 +40,6 @@ def add_slots(cls: TypeT) -> TypeT:
 
     Taken from https://github.com/ericvsmith/dataclasses/blob/master/dataclass_tools.py
     """
-    # Create a new class because Python does not allow __slots__ to be set later.
-
     if '__slots__' in cls.__dict__:
         raise TypeError(f'{cls.__name__} already specifies __slots__')
 
@@ -73,15 +65,12 @@ SelfT = TypeVar('SelfT', contravariant=True)
 ReturnT = TypeVar('ReturnT', covariant=True)
 
 
-# An estimation of what a readonly `@property` looks like. Can be extended to support the rest of the methods that
-# descriptors/properties have as necessary.
 class Property(Protocol[SelfT, ReturnT]):
     def __get__(self, obj: SelfT, type: Optional[Type[SelfT]] = None) -> ReturnT: ...
 
 
 def cached_property(func: Callable[[SelfT], ReturnT]) -> Property[SelfT, ReturnT]:
     """Caches a property's value based on the instance."""
-    # Key by object ID because instances may be unhashable.
     value_cache: Dict[int, ReturnT] = {}
 
     @wraps(func)

@@ -28,7 +28,6 @@ class Config:
 
         self._underlying_config_dict = underlying_config_dict
 
-        # Flush pending initializations once the configuration has been applied.
         pending_configuration_callbacks = self._pending_configuration_callbacks
         self._pending_configuration_callbacks = []
         for configuration_callback in pending_configuration_callbacks:

@@ -39,8 +39,6 @@ _LABELER_DID = 'did:plc:e4elbtctnfqocyfcml6h2lf7'
 @pytest.fixture
 def sqlite_engine():
     engine = create_engine('sqlite://')
-    # LabelsModel shares the worker-wide Model metadata (which carries SQLite-
-    # incompatible columns elsewhere); create only the labels table.
     LabelsModel.__table__.create(engine)
     yield engine
     engine.dispose()
@@ -66,10 +64,6 @@ def patch_scoped_session(sqlite_session: Session, monkeypatch) -> None:
             sqlite_session.commit()
 
     monkeypatch.setattr(ldb, 'scoped_session', _fake_scoped_session)
-    # Stub the Ozone client: constructing the real one would require Bluesky
-    # credentials and (with them) network I/O at __init__ time. The service
-    # only uses it for Ozone side effects inside the atomic RMW, which a
-    # MagicMock records fine.
     monkeypatch.setattr(ldb, 'OzoneClient', MagicMock())
 
 
@@ -89,8 +83,6 @@ def mock_config() -> Config:
 
 @pytest.fixture
 def labels_service(mock_config: Config) -> LocalDbLabelsService:
-    # initialize() is skipped: it registers a CONFIG callback that binds a
-    # live engine; the SQLite session is injected by patch_scoped_session.
     return LocalDbLabelsService(config=mock_config)
 
 
@@ -273,11 +265,6 @@ def test_read_modify_write_labels_atomically_mutation_persists(
     assert _query(sqlite_session, uri, 'add-this') is not None
 
 
-# ---------------------------------------------------------------------------
-# Async service (SQLite engine injected; mirrors the sync read semantics)
-# ---------------------------------------------------------------------------
-
-
 @pytest.fixture
 async def async_engine():
     engine = create_async_engine('sqlite+aiosqlite://')
@@ -294,8 +281,6 @@ async def async_service(mock_config: Config, async_engine) -> AsyncLocalDbLabels
 
 async def _async_seed(engine, uri: str, val: str, *, src: str = _LABELER_DID, exp: Any = None) -> None:
     async with engine.begin() as conn:
-        # AsyncLabelsModel shares the labels table schema with the sync model;
-        # seed through the async model's table.
         await conn.execute(
             AsyncLabelsModel.__table__.insert().values(
                 src=src, uri=uri, val=val, cts=datetime.now(timezone.utc), exp=exp
@@ -441,8 +426,6 @@ async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fa
 
     assert not (await service.get_from_service((_entity(uri), _LABELER_DID))).labels
 
-    # Cache miss now: the same empty trust reads the populated database and
-    # still returns nothing, in single and batch reads.
     await fake_async_cache.delete(rows_key)
     db_service = AsyncLocalDbLabelsService(_empty_trust_config(), async_engine, cache)
     assert not (await db_service.get_from_service((_entity(uri), None))).labels

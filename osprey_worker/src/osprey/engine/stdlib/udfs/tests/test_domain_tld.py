@@ -15,7 +15,6 @@ pytestmark: List[Callable[[Any], Any]] = [
 @pytest.mark.parametrize(
     'domain,expected_result',
     [
-        # Valid domain
         ('example.com', 'com'),
         ('http://www.google.co.uk', 'co.uk'),
         ('http://some.subdomain.google.co.uk', 'co.uk'),
@@ -24,7 +23,6 @@ pytestmark: List[Callable[[Any], Any]] = [
         ('http://some.subdomain.google.com', 'com'),
         ('http://some.subdomain.google.tk', 'tk'),
         ('some.subdomain.notreal.co.uk', 'co.uk'),
-        # Invalid domain
         ('www.google.com.fake123741', None),
         ('www.google.notreal.com.commmmmm', None),
     ],

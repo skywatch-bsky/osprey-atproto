@@ -24,14 +24,13 @@ from udfs.resolve_host_ips import ResolveHostIps
 from udfs.resolve_urls import ResolveShortenedUrls
 from udfs.standard.verify import VerifyDocumentPublication, VerifyStandardPublication
 
-# Documented budgets (see udfs/AGENTS.md and each module's docstring).
 _BUDGETS = {
-    ResolveShortenedUrls: 30.0,  # >= 3 s x longest URL list
-    ResolveHostIps: 15.0,  # DNS lifetime x retries
-    VerifyDocumentPublication: 25.0,  # 20 s whole-fetch + margin
-    VerifyStandardPublication: 25.0,  # 20 s whole-fetch + margin
-    ClassifierScore: 60.0,  # max budget across backends; every backend-internal budget stays strictly below
-    SkywatchDetectLanguage: 60.0,  # class backstop; the measured one-time lazy build is 0.10 s and steady state is sub-ms
+    ResolveShortenedUrls: 30.0,
+    ResolveHostIps: 15.0,
+    VerifyDocumentPublication: 25.0,
+    VerifyStandardPublication: 25.0,
+    ClassifierScore: 60.0,
+    SkywatchDetectLanguage: 60.0,
     CacheGetStr: 5.0,
     CacheGetInt: 5.0,
     CacheGetFloat: 5.0,
@@ -42,7 +41,7 @@ _BUDGETS = {
     GetWindowCount: 5.0,
 }
 
-EXECUTOR_DEFAULT_TIMEOUT = 2.0  # AsyncUDFBase.timeout default
+EXECUTOR_DEFAULT_TIMEOUT = 2.0
 
 
 async def test_every_ported_udf_overrides_the_executor_default():

@@ -96,7 +96,7 @@ async def test_get_async_client_is_awaited_once(fake_client):
     sink = _make_sink()
     await sink.push(_result(1, event_id='e1'))
     await sink.stop()
-    assert len(fake_client.factory_calls) == 1  # constructed exactly once
+    assert len(fake_client.factory_calls) == 1
     assert len(fake_client.inserts) == 1
 
 
@@ -118,12 +118,10 @@ async def test_push_batches_until_batch_size(fake_client):
 
 async def test_schema_fetched_lazily_on_first_flush(fake_client):
     sink = _make_sink()
-    # Construction must not touch ClickHouse (the hookimpl runs pre-loop).
     assert sink._known_columns is None
     assert fake_client.inserts == []
 
     await sink.push(_result(1, event_id='e1', score=0.5, labels=['spam']))
-    # Batch size not reached; flush happens at stop.
     await sink.stop()
     assert fake_client.inserts, 'stop() must flush the remainder'
     _, data, columns = fake_client.inserts[0]
@@ -143,16 +141,14 @@ async def test_flush_failure_requeues_without_raising(fake_client):
     fake_client._insert_failures_left = 1
     sink = _make_sink()
 
-    # Must not raise: AsyncMultiOutputSink retrying would duplicate the
-    # re-queued rows (documented divergence from the sync sink).
     await sink.push(_result(1, event_id='a'))
     await sink.push(_result(2, event_id='b'))
-    await sink.push(_result(3, event_id='c'))  # triggers the failing flush
+    await sink.push(_result(3, event_id='c'))
 
     assert len(fake_client.inserts) == 0
-    assert len(sink._batch) == 3  # rows preserved for the next flush
+    assert len(sink._batch) == 3
 
-    await sink.stop()  # retry succeeds now
+    await sink.stop()
     assert len(fake_client.inserts) == 1
     assert len(fake_client.inserts[0][1]) == 3
 
@@ -181,7 +177,7 @@ async def test_concurrent_pushes_batch_under_lock(fake_client):
 async def test_array_columns_fill_missing_values(fake_client):
     sink = _make_sink()
     await sink.push(_result(1, event_id='e1', labels=['spam']))
-    await sink.push(_result(2, event_id='e2'))  # labels missing → []
+    await sink.push(_result(2, event_id='e2'))
     await sink.stop()
 
     _, data, columns = fake_client.inserts[0]
@@ -201,7 +197,7 @@ async def test_never_released_insert_stays_owned_after_stop(fake_client, monkeyp
 
     class _SuspendedClient(FakeAsyncClickhouseClient):
         async def insert(self, table, data, column_names):
-            await asyncio.Event().wait()  # never released
+            await asyncio.Event().wait()
 
     suspended = _SuspendedClient()
     suspended.describe_rows = fake_client.describe_rows
@@ -218,17 +214,12 @@ async def test_never_released_insert_stays_owned_after_stop(fake_client, monkeyp
     with caplog.at_level(logging.WARNING, logger='async_clickhouse_execution_results_sink'):
         await sink.stop()
 
-    # Rows were handed to the task and are NOT back in the buffer.
     assert len(sink._batch) == 0
-    # The task retains ownership: still tracked, still running.
     assert len(sink._inflight) == 1
     assert next(iter(sink._inflight)) not in (None,)
-    # The warning stated the real in-flight count and the no-requeue trade.
     warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
     assert any('1 deferred insert(s) still running' in w and 'NOT be re-queued' in w for w in warnings)
-    # Client closure is consistent with retained tasks: NOT closed.
     assert sink._ch_client is not None
-    # Cancel the suspended task at test end so the loop drains cleanly.
     task = next(iter(sink._inflight))
     task.cancel()
 
@@ -265,7 +256,7 @@ async def test_multi_sink_timeout_deferred_insert_delivers_exactly_once(fake_cli
 
     sink = _make_sink()
     sink._ch_client = backend
-    sink._ch_batch_size = 1  # flush on every push
+    sink._ch_batch_size = 1
     sink.timeout = 0.03
     monkeypatch.setattr('output_sinks.async_clickhouse_execution_results_sink._DRAIN_WAIT_SECONDS', 0.2)
 
@@ -273,36 +264,30 @@ async def test_multi_sink_timeout_deferred_insert_delivers_exactly_once(fake_cli
     try:
         for i in range(3):
             await multi.push(_result(i, event_id=f'e{i}'))
-        # Caller timeouts fired; rows owned by deferred in-flight inserts.
         assert len(submitted) == 0
 
-        # Finding A1 regression: stop() drains PAST the budget WITHOUT
-        # cancelling — the Event is still held here, so the tasks are still
-        # pending and retain their rows when stop() returns.
         await multi.stop()
-        assert len(sink._inflight) == 3  # tasks retained, never cancelled
-        assert len(sink._batch) == 0  # nothing re-queued (no-duplication)
-        assert sink._ch_client is not None  # client left open for the tasks
+        assert len(sink._inflight) == 3
+        assert len(sink._batch) == 0
+        assert sink._ch_client is not None
 
-        # Release: the deferred inserts deliver through the still-open client.
         release.set()
         for _ in range(200):
             if len(submitted) == 3:
                 break
             await asyncio.sleep(0.01)
-        assert len(submitted) == 3  # EXACTLY once — no second submission
+        assert len(submitted) == 3
         total_ids = [eid for batch_rows in submitted for eid in batch_rows]
         assert sorted(total_ids) == ['e0', 'e1', 'e2']
-        assert len(sink._batch) == 0  # buffer drained
+        assert len(sink._batch) == 0
 
-        # A subsequent working-client flush must NOT re-submit the old rows.
         working = FakeAsyncClickhouseClient(describe_rows=fake_client.describe_rows)
         sink._ch_client = working
         sink._ch_batch_size = 1
         await sink.push(_result(9, event_id='e9'))
         await sink.stop()
         assert [r[0] for _, data, _ in working.inserts for r in data] == ['e9']
-        assert sorted(total_ids) == ['e0', 'e1', 'e2']  # old rows never re-sent
+        assert sorted(total_ids) == ['e0', 'e1', 'e2']
     finally:
         release.set()
         for task in list(sink._inflight):
@@ -332,7 +317,7 @@ async def test_sink_never_cancels_inflight_inserts(fake_client, monkeypatch):
 
     class _SuspendedClient(FakeAsyncClickhouseClient):
         async def insert(self, table, data, column_names):
-            await asyncio.Event().wait()  # held for the whole test
+            await asyncio.Event().wait()
 
     suspended = _SuspendedClient(describe_rows=fake_client.describe_rows)
     sink._ch_client = suspended
@@ -342,13 +327,13 @@ async def test_sink_never_cancels_inflight_inserts(fake_client, monkeypatch):
 
     try:
         for i in range(2):
-            await sink.push(_result(i, event_id=f'e{i}'))  # budget expires → deferred
-        await sink.stop()  # full drain path — still no cancellation
+            await sink.push(_result(i, event_id=f'e{i}'))
+        await sink.stop()
 
-        assert _CountingTask.cancel_calls == 0  # the policy under pin
-        assert len(sink._inflight) == 2  # deferred tasks retained, running
-        assert len(sink._batch) == 0  # rows NOT re-queued (no-duplication)
-        assert sink._ch_client is not None  # client left open for the tasks
+        assert _CountingTask.cancel_calls == 0
+        assert len(sink._inflight) == 2
+        assert len(sink._batch) == 0
+        assert sink._ch_client is not None
     finally:
         loop.set_task_factory(None)
         for task in list(sink._inflight):

@@ -24,14 +24,9 @@ class RollingCounter:
         self.circle_buffer = [0] * self.buffer_capacity
 
     def _progress_buffer_index_if_time_elapsed(self):
-        # Check if the index timestamp has passed to progress the buffer
         if self.index_timestamp < datetime.now():
-            # If more time has elapsed than the interval, clear the respective cells
-            # & increment the index by the number of indicies that have elapsed
             num_indexes_elapsed = min(
                 self.buffer_capacity,
-                # Get the excess time passed since index_timestamp and divide it by milliseconds_per_index to get
-                # the number of indexes that have elapsed. We cap this at the size of the buffer since that would be a full clear ^^
                 int((datetime.now() - self.index_timestamp) / timedelta(milliseconds=self.milliseconds_per_index)) + 1,
             )
             for _ in range(num_indexes_elapsed):
@@ -68,13 +63,8 @@ class DynamicLogSampler(logging.Filter):
         self.target_max_errors_per_minute = target_max_errors_per_minute
         self.probability: float = 1.0
         self.error_probability: float = 1.0
-        # A 1 minute rolling counter for non-error logs
         self.rolling_log_counter = RollingCounter(buffer_capacity=60, milliseconds_per_index=1000)
-        # A 1 minute rolling counter for *errors* specifically.
-        # This is so info log spam doesn't prevent us from getting important errors,
-        # and vice versa ^^
         self.rolling_error_counter = RollingCounter(buffer_capacity=60, milliseconds_per_index=1000)
-        #
         self.num_increments_since_log_recalculation: int = 0
         self.num_increments_since_error_recalculation: int = 0
 
@@ -87,14 +77,12 @@ class DynamicLogSampler(logging.Filter):
     def _process_log_record(self, record: Optional[logging.LogRecord] = None):
         self.rolling_log_counter.increment()
         self.num_increments_since_log_recalculation += 1
-        # Only recalculate once per num_increments_per_recalculation log msgs to prevent excessive recalculation
         if self.num_increments_since_log_recalculation >= self.num_increments_per_recalculation:
             self._recalculate_probability()
 
     def _process_error_record(self, record: Optional[logging.LogRecord] = None):
         self.rolling_error_counter.increment()
         self.num_increments_since_error_recalculation += 1
-        # Only recalculate once per num_increments_since_error_recalculation errors to prevent excessive recalculation
         if self.num_increments_since_error_recalculation >= self.num_increments_per_recalculation:
             self._recalculate_error_probability()
 
@@ -131,9 +119,6 @@ class DynamicLogSampler(logging.Filter):
         return self._should_log(record)
 
 
-# We recycle the logger instance across all loggers so this is a per service limit.
-# This limit is agnostic of the log level at the moment.
-# TODO: this probably should live in the singleton file
 DEFAULT_DYNAMIC_LOG_SAMPLER = DynamicLogSampler(target_max_logs_per_minute=30, target_max_errors_per_minute=120)
 
 
@@ -159,12 +144,4 @@ def info_log_osprey_action(action_id: int, action_name: str, message: str):
     This method should be synced with the one in Osprey Coordinator.
 
     """
-    # TODO: this method is called in multiple places and just swallows logging
     pass
-
-    # # Edit this if you want to log different actions end-to-end in Osprey
-    # if action_name != 'guild_member_updated':
-    #     return
-
-    # if action_id % 100000 == 0:
-    #     logger.info(f'{{action_id={action_id}}} {{action_name={action_name}}} {message}')

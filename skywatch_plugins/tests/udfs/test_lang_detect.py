@@ -43,19 +43,10 @@ from udfs.lang_detect import (
     _parse_min_confidence,
 )
 
-# ---------------------------------------------------------------------------
-# Shared fixtures / helpers
-# ---------------------------------------------------------------------------
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SRC_ROOT = Path(__file__).resolve().parents[2] / 'src'
 PLUGINS_ROOT = REPO_ROOT / 'skywatch_plugins'
 
-# The embed-card title of the motivating post (French COP31 news, labeled
-# contains-slur because "retard" is French for "delay"). Recorded against
-# lingua 2.2.0 on 2026-11-25: top confidence 0.899, reproduced in every run
-# (deterministic FST models). Regenerate together with the heartbeat script's
-# recorded anchors when upgrading lingua.
 COP31_TITLE = 'La « pire de toutes les COP » touche à sa fin sans accord et avec un retard historique'
 RECORDED_COP_CONFIDENCE = 0.899
 ENGLISH_CONTROL = 'This is a plain English sentence about ordinary daily life and current events.'
@@ -66,8 +57,6 @@ MIXED_URL_FRENCH = (
     'https://example.com/cop31'
 )
 
-# ~640 chars: the longest realistic post-length input (Bluesky posts cap
-# well below this, but embed-card titles/descriptions can run long).
 LONG_TEXT_640 = ('SkyWatch processes every post on the public firehose and classifies language in place. ' * 8)[:640]
 
 
@@ -183,11 +172,6 @@ async def _wait_until(predicate, timeout=5.0, interval=0.01):
     return False
 
 
-# ---------------------------------------------------------------------------
-# Fake lingua objects (the loader factory seam)
-# ---------------------------------------------------------------------------
-
-
 class _FakeIso:
     def __init__(self, name):
         self.name = name
@@ -263,11 +247,6 @@ async def _through_runtime(udf, args):
         return await udf.async_execute(MagicMock(), args)
 
 
-# ---------------------------------------------------------------------------
-# Pure helpers: iso code, content guard, config parsing
-# ---------------------------------------------------------------------------
-
-
 class TestIsoCode:
     def test_iso1_name_lowercased(self):
         assert lang_detect._iso_code(_FakeLang('FR')) == 'fr'
@@ -298,12 +277,8 @@ class TestContentGuardUnit:
             'example.com.',
             'example.com./hello',
             'example.com./x/y?z=1',
-            # Unicode-glued domains: the lookbehind is ASCII-only, so a
-            # domain appended directly after a non-ASCII letter still strips.
             'àexample.com',
             '中文example.com',
-            # Any RFC 3986 scheme with an authority strips, not just http(s)
-            # — at:// URIs are idiomatic on this firehose.
             'ftp://example.com/file',
             'at://did:plc:abc123/app.bsky.feed.post/3kxyz',
             'sub.domain.example.co.uk/path?q=1',
@@ -328,9 +303,6 @@ class TestContentGuardUnit:
             COP31_TITLE,
             ENGLISH_CONTROL,
             '中国科学',
-            # Prose with question marks, dotted abbreviations, and a domain
-            # followed by sentence punctuation must not be over-stripped by
-            # the query/fragment-aware URL pattern.
             'Who did it? U.S. policies matter',
             'really? yes',
             'see example.com. next sentence',
@@ -342,7 +314,6 @@ class TestContentGuardUnit:
 
     def test_min_alpha_threshold_is_three(self):
         assert _MIN_ALPHA_CHARS == 3
-        # "ab" (2 letters) rejected, "abc" (3) accepted.
         assert lang_detect._has_language_content('ab') is False
         assert lang_detect._has_language_content('abc') is True
 
@@ -447,9 +418,6 @@ class TestConfigIndependence:
 
             def get_float(key, default=None):
                 if key == 'OSPREY_LANG_MIN_CONFIDENCE':
-                    # Matches the real Config accessor's conversion failure
-                    # for a non-numeric string (raised BEFORE the parse
-                    # helpers can apply their fallbacks).
                     raise TypeError('could not convert value')
                 if key == 'OSPREY_LANG_DETECT_TIMEOUT':
                     return 45
@@ -470,11 +438,6 @@ class TestConfigIndependence:
         assert udf.enabled is True
         assert udf.min_confidence == _DEFAULT_MIN_CONFIDENCE
         assert udf.lang_timeout == _DEFAULT_LANG_TIMEOUT
-
-
-# ---------------------------------------------------------------------------
-# Guard behavior — short-circuit before admission/executor
-# ---------------------------------------------------------------------------
 
 
 class TestGuards:
@@ -537,11 +500,6 @@ class TestContentGuard:
             'www.example.com/x',
             '@alice.bsky.social',
             EMOJI_ONLY,
-            # Reviewer regression cases: URL-only variants that must ALSO be
-            # rejected deterministically — case-flipped schemes/www,
-            # query/fragment-only suffixes on schemeless domains, and
-            # trailing-dot hosts (a link before sentence punctuation: the
-            # possessive label run must not swallow the terminal TLD).
             'HTTPS://example.com/whatever',
             'WWW.EXAMPLE.COM/path',
             'example.com?message=hello',
@@ -573,11 +531,6 @@ class TestContentGuard:
         result = await udf.async_execute(MagicMock(), _mock_args(text='LOL ok'))
         assert result == 'fr'
         assert detector.calls == ['ca va', 'LOL ok']
-
-
-# ---------------------------------------------------------------------------
-# Real detection (integration: lingua installed, real bridge, real loader)
-# ---------------------------------------------------------------------------
 
 
 class TestRealDetection:
@@ -619,11 +572,6 @@ class TestRealDetection:
         assert _results('fr') >= 1.0
 
 
-# ---------------------------------------------------------------------------
-# Threshold semantics (AC.5)
-# ---------------------------------------------------------------------------
-
-
 class TestThreshold:
     async def test_threshold_above_confidence_returns_none_low_confidence(self, monkeypatch):
         detector = _FakeDetector(code='FR', confidence=0.7)
@@ -662,11 +610,6 @@ class TestThreshold:
         result = await udf.async_execute(MagicMock(), _mock_args(text=COP31_TITLE))
         assert result is None
         assert _evaluations('low_confidence') - before == 1
-
-
-# ---------------------------------------------------------------------------
-# Failure paths (AC.3)
-# ---------------------------------------------------------------------------
 
 
 class _RaisingDetector:
@@ -794,7 +737,6 @@ class TestFailurePaths:
         assert _evaluations('inference_error') - before == 1
         assert lang_detect._IN_FLIGHT == 0, 'submission failure must release the slot inline'
 
-        # A subsequent call re-admits and succeeds through the real executor.
         result = await udf.async_execute(MagicMock(), _mock_args(text='hello world'))
         assert result == 'fr'
         assert lang_detect._IN_FLIGHT == 0
@@ -824,11 +766,6 @@ class TestFailurePaths:
         udf = _make_udf()
         result = await udf.async_execute(MagicMock(), _mock_args(text='hello world'))
         assert result == 'fr', 'a broken logging handler must never change the outcome'
-
-
-# ---------------------------------------------------------------------------
-# Memoization (AC.6)
-# ---------------------------------------------------------------------------
 
 
 class TestMemo:
@@ -902,18 +839,12 @@ class TestMemo:
         cap = _MEMO_MAX_ENTRIES
         for i in range(cap):
             lang_detect._memo_put(f'key-{i}', 'fr', 0.9)
-        # A hit refreshes key-0's recency; the next insert evicts key-1.
         assert lang_detect._memo_get('key-0') == ('fr', 0.9)
         lang_detect._memo_put('key-new', 'fr', 0.9)
         assert lang_detect._memo_get('key-0') == ('fr', 0.9), 'a hit must protect the entry from eviction'
         assert lang_detect._memo_get('key-1') is None, 'the front (LRU) entry must be evicted instead'
         assert lang_detect._memo_get('key-new') == ('fr', 0.9)
         assert len(lang_detect._MEMO) == cap
-
-
-# ---------------------------------------------------------------------------
-# Loader contract (AC.3)
-# ---------------------------------------------------------------------------
 
 
 class TestLoader:
@@ -945,12 +876,10 @@ class TestLoader:
         assert first == (None, 'model_load_failed')
         assert _gauge() == 0.0
 
-        # Within the suppression window: cached failure, no retry.
         second = lang_detect._get_loaded_detector()
         assert second == (None, 'model_load_failed')
         assert len(calls) == 1
 
-        # After the window: retried exactly once.
         clock.advance(_LOCAL_MODEL_RETRY_SECONDS + 1)
         third = lang_detect._get_loaded_detector()
         assert third == (None, 'model_load_failed')
@@ -988,7 +917,6 @@ class TestLoader:
             assert sum('lingua unavailable' in m for m in messages) == 1, 'dependency warning must fire exactly once'
             assert all('blocked for test' not in m for m in messages), 'log must not quote exception text'
 
-            # Second failing call: suppressed retry AND no new warning.
             caplog.clear()
             assert lang_detect._get_loaded_detector() == (None, 'dependency_missing')
             messages = [r.message for r in caplog.records]
@@ -1018,11 +946,6 @@ class TestLoader:
         assert _evaluations('dependency_missing') - before == 1
 
 
-# ---------------------------------------------------------------------------
-# Admission control: worker-owned slot lifecycle (AC.3)
-# ---------------------------------------------------------------------------
-
-
 class TestAdmission:
     async def test_overload_sequence_admits_eight_and_fails_open_beyond(self, monkeypatch):
         """Explicit capacity-8 sequence: A runs, B..H queue, the 9th call
@@ -1045,21 +968,18 @@ class TestAdmission:
                     'never reached full admission'
                 )
 
-                # The 9th call overloads immediately — no ninth executor work.
                 before_overload = _evaluations('skipped_overloaded')
                 assert await call('overflow') is None
                 assert _evaluations('skipped_overloaded') - before_overload == 1
                 assert lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT
                 assert len(gate.calls) == 1, 'only A has actually run'
 
-                # Drain: every queued wrapper runs through the shared gate.
                 gate.release.set()
                 results = await asyncio.wait_for(asyncio.gather(*tasks), timeout=15)
                 assert results == ['fr'] * _MAX_IN_FLIGHT
                 assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), 'capacity never recovered'
                 assert len(gate.calls) == _MAX_IN_FLIGHT
 
-                # Recovery: a further submission detects normally.
                 fast = _FakeDetector(code='FR', confidence=0.9)
                 monkeypatch.setattr(lang_detect, '_get_loaded_detector', lambda: (fast, None))
                 assert await asyncio.wait_for(call('recovered'), timeout=10) == 'fr'
@@ -1110,13 +1030,11 @@ class TestAdmissionLifecycle:
                 assert results == [None] * _MAX_IN_FLIGHT
                 assert _evaluations('inference_timeout') - timeout_before == _MAX_IN_FLIGHT
 
-                # Slots still held (threads not done).
                 before = _evaluations('skipped_overloaded')
                 assert await call('probe') is None
                 assert _evaluations('skipped_overloaded') - before == 1
                 assert lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT
 
-                # Drain everything: late results are discarded, not published.
                 gate.release.set()
                 assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), 'slots never drained'
                 assert _evaluations('detected') - detected_before == 0
@@ -1161,22 +1079,16 @@ class TestAdmissionLifecycle:
                 with contextlib.suppress(asyncio.CancelledError):
                     await tasks[0]
                 assert tasks[0].cancelled()
-
-                # Slot still held: probe overloads.
                 before = _evaluations('skipped_overloaded')
                 assert await call('probe') is None
                 assert _evaluations('skipped_overloaded') - before == 1
                 assert lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT
 
-                # Drain: cancelled A's slot frees only when its thread
-                # finishes; the 7 live callers each get their result.
                 gate.release.set()
                 results = await asyncio.wait_for(asyncio.gather(*tasks[1:]), timeout=15)
                 assert results == ['fr'] * (_MAX_IN_FLIGHT - 1)
                 assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), 'slots never drained'
 
-                # The cancelled call published nothing: 7 live scores + 1
-                # overload probe + 0 for the cancelled caller.
                 total_after = sum(_evaluations(o) for o in outcomes)
                 assert total_after - total_before == _MAX_IN_FLIGHT
             finally:
@@ -1200,14 +1112,11 @@ class TestAdmissionLifecycle:
                     await tasks[3]
                 assert tasks[3].cancelled()
 
-                # All slots still held (A running, B..H queued incl. D).
                 before = _evaluations('skipped_overloaded')
                 assert await call('probe') is None
                 assert _evaluations('skipped_overloaded') - before == 1
                 assert lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT
 
-                # Drain: D's queued wrapper still RUNS to completion and only
-                # then frees its slot (a cancelled caller's wrapper runs).
                 gate.release.set()
                 live = [t for i, t in enumerate(tasks) if i != 3]
                 results = await asyncio.wait_for(asyncio.gather(*live), timeout=15)
@@ -1215,7 +1124,6 @@ class TestAdmissionLifecycle:
                 assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), 'queued work never drained'
                 assert len(gate.calls) == _MAX_IN_FLIGHT, 'the cancelled wrapper must still have run'
 
-                # The cancelled caller's late wrapper result was discarded.
                 assert _evaluations('detected') - detected_before == _MAX_IN_FLIGHT - 1
             finally:
                 gate.release.set()
@@ -1263,11 +1171,6 @@ async def test_inference_timeout_fails_open(monkeypatch):
         finally:
             gate.release.set()
             executor.shutdown(wait=True)
-
-
-# ---------------------------------------------------------------------------
-# Module import invariant + registration + contract (AC.1, AC.4)
-# ---------------------------------------------------------------------------
 
 
 class TestImportInvariants:
@@ -1370,8 +1273,6 @@ class TestImportInvariants:
         documented = set()
         body = class_node.body
         for index, stmt in enumerate(body):
-            # Attribute declaration (`text: str`); the NEXT statement may be
-            # its docstring — a plain string literal directly underneath.
             if isinstance(stmt, ast.AnnAssign) and stmt.value is None:
                 if index + 1 < len(body):
                     nxt = body[index + 1]
@@ -1392,10 +1293,6 @@ class TestImportInvariants:
         assert SkywatchDetectLanguage.timeout == _CLASS_TIMEOUT == 60.0
         assert _DEFAULT_LANG_TIMEOUT < SkywatchDetectLanguage.timeout
 
-
-# ---------------------------------------------------------------------------
-# Event-loop responsiveness: fresh-interpreter heartbeat (AC.10)
-# ---------------------------------------------------------------------------
 
 _HEARTBEAT_CHILD_TEMPLATE = """
 import asyncio, sys, time
@@ -1418,7 +1315,6 @@ class _ConfigSingleton:
         return _Cfg()
 
 
-# Default config seam (mirrors the test _make_udf builder).
 lang_detect.CONFIG = _ConfigSingleton()
 
 
@@ -1438,8 +1334,6 @@ LONG_TEXT = __LONG__
 async def main():
     udf = lang_detect.SkywatchDetectLanguage(_Anything(), _Anything())
 
-    # Heartbeat armed BEFORE the first dispatch; monotonic timestamps; the
-    # trailing 0.25s after the last call is the post-completion sample.
     samples = []
     stop = asyncio.Event()
 
@@ -1451,20 +1345,12 @@ async def main():
     hb = asyncio.create_task(heartbeat())
     await asyncio.sleep(0.25)
 
-    # ~50 DISTINCT texts so memo hits do not mask inference, including a
-    # 640-char text. The first call pays the cold lazy build.
     texts = [
         'Distinct English sentence number {} about ordinary topics and current events for language detection.'.format(i)
         for i in range(49)
     ]
     texts.append(LONG_TEXT)
     texts.append('Le gouvernement francais a annonce une nouvelle politique climatique pour les prochaines annees.')
-    # Adversarial input: a hostile dotted-run embed
-    # description exercises the synchronous pre-dispatch guard phase — the
-    # gate must cover the guard, not only the thread bridge. Dotted runs
-    # are alphabetic content (no TLD), so this passes the guard and reaches
-    # the classifier: its guard cost must stay linear and its inference
-    # bounded. Whether lingua assigns it a confident code is incidental.
     texts.append('a.' * 1500)
 
     detected = 0

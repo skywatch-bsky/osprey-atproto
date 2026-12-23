@@ -19,9 +19,6 @@ class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):
     category = UdfCategories.STRING
 
     def execute(self, execution_context: ExecutionContext, arguments: DidFromUriArguments) -> Optional[str]:
-        # SML models resolve absent optional URIs to empty strings
-        # (`ResolveOptional(..., default_value='')`), so an empty value means
-        # "absent" here, not "malformed".
         if not arguments.uri:
             return None
 

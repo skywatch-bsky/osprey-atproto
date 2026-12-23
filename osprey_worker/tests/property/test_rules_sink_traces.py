@@ -155,7 +155,6 @@ async def test_output_completion_gates_verdict_and_ack(stage: str, cancel: bool)
                 release.set()
             await bounded(task)
             prefix = [(0, 'execute')] + ([(0, 'output')] if stage == 'output' or not cancel else [])
-            # Current context semantics ACK cancellation; the sink catches it without a verdict.
             suffix = [(0, 'ack')] if cancel else [(0, 'verdict'), (0, 'ack')]
             assert trace == prefix + suffix
         finally:

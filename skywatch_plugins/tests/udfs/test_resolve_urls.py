@@ -63,7 +63,7 @@ def cache(monkeypatch):
 
     fake = _Fake()
     monkeypatch.setattr(cache_mod, 'async_cache_client', fake)
-    monkeypatch.setattr(ru, 'async_cache_client', fake)  # resolve_urls binds its own name
+    monkeypatch.setattr(ru, 'async_cache_client', fake)
     return fake
 
 
@@ -111,7 +111,7 @@ async def test_head_failure_falls_back_to_get(cache, http, shortener_list):
 
     assert http.head_calls == 1
     assert http.get_calls == 1
-    assert resolved == ['https://bit.ly/x']  # GET also failed → fail-open to original
+    assert resolved == ['https://bit.ly/x']
 
 
 async def test_successful_resolution_is_cached(cache, http, shortener_list):
@@ -124,7 +124,6 @@ async def test_successful_resolution_is_cached(cache, http, shortener_list):
     cache_key = ru._CACHE_PREFIX + ru._normalize_url_for_cache('https://t.co/1')
     assert cache.values[cache_key] == 'https://final.example/1'
 
-    # Second evaluation serves from cache: no HTTP.
     http._head_url = 'https://final.example/SHOULD-NOT-BE-USED'
     second = await udf.async_execute(MagicMock(), args)
     assert second == ['https://final.example/1']
@@ -132,8 +131,6 @@ async def test_successful_resolution_is_cached(cache, http, shortener_list):
 
 
 async def test_unchanged_resolution_is_not_cached(cache, http, shortener_list):
-    # The endpoint returns the input unchanged (404-ish behavior): no cache
-    # write, per the documented only-changed-successful-resolutions contract.
     args = _args(['https://t.co/dead'])
     udf = ru.ResolveShortenedUrls(MagicMock(), args)
     await udf.async_execute(MagicMock(), args)
@@ -152,7 +149,6 @@ async def test_transport_errors_fail_open(cache, http, shortener_list):
 
 
 async def test_schemeless_input_gets_https(cache, http, shortener_list):
-    # 't.co/x' is not a shortener match until the scheme is ensured.
     args = _args(['t.co/no-scheme'])
     udf = ru.ResolveShortenedUrls(MagicMock(), args)
     resolved = await udf.async_execute(MagicMock(), args)

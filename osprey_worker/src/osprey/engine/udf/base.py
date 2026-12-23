@@ -126,7 +126,6 @@ class UDFBase(Generic[Arguments, RValue], ABC):
     @classmethod
     def get_arguments_type(cls) -> Type[Arguments]:
         arguments_type = cls._get_udf_base_args()[0]
-        # It's hard to have the typing_inspection stubs be good enough here.
         return cast(Type[Arguments], arguments_type)
 
     @classmethod
@@ -135,7 +134,6 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         if rvalue_type is type(None):  # noqa E721
             rvalue_type = None  # type: ignore
 
-        # It's hard to have the typing_inspection stubs be good enough here.
         return cast(Type[RValue], rvalue_type)
 
     @classmethod
@@ -163,12 +161,9 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         assert cls.is_generic()
         assert resolved_typevar_type is not None
 
-        # If we're generic, substitute this into our return type
         if is_typevar(cls.get_rvalue_type()):
-            # The return type is just the bare typevar, so return the resolved typevar
             return resolved_typevar_type
         else:
-            # If the type var is nested within another type (e.g. List[T]), then we perform typevar substitution
             return cls.get_rvalue_type()[resolved_typevar_type]  # type: ignore # Runtime typing
 
     def get_resolved_rvalue_type(self, resolved_typevar_type: Optional[type]) -> type:
@@ -220,7 +215,6 @@ class BatchableUDFBase(Generic[Arguments, RValue, BatchableArguments], UDFBase[A
     @classmethod
     def get_batchable_arguments_type(cls) -> Type[BatchableArguments]:
         arguments_type = cls._get_udf_base_args()[2]
-        # It's hard to have the typing_inspection stubs be good enough here.
         return cast(Type[BatchableArguments], arguments_type)
 
     @abstractmethod

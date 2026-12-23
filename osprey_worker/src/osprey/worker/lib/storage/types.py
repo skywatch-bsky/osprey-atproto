@@ -1,6 +1,5 @@
 from typing import TYPE_CHECKING, Type, TypeVar
 
-# Workaround taken from https://github.com/dropbox/sqlalchemy-stubs/issues/114
 if TYPE_CHECKING:
     from sqlalchemy.sql.type_api import TypeEngine
 

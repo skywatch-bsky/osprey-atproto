@@ -22,7 +22,7 @@ import aiodns.error
 import pycares
 import pytest
 import udfs.resolve_host_ips as rhi
-from register_async_plugins import register_udfs as _async_register_udfs  # noqa: F401  (parity reference)
+from register_async_plugins import register_udfs as _async_register_udfs  # noqa: F401
 from udfs.resolve_host_ips import ResolveHostIps, ResolveHostIpsArguments
 
 
@@ -39,8 +39,6 @@ def _exec(udf, args):
 HOST = 'shimeji.us-east.host.bsky.network'
 CACHE_KEY = f'host-ip:{HOST}'
 
-# Default mocked answer for HOST: one v4 + one v6 address (sorted order puts the
-# v6 string first since '2' < '6').
 A_ADDRESS = '62.169.31.85'
 AAAA_ADDRESS = '2a02:4780:1:6::1343'
 SORTED_IPS = [AAAA_ADDRESS, A_ADDRESS]
@@ -130,7 +128,6 @@ def mock_resolver():
 
 class TestRegistration:
     def test_registered_in_register_udfs(self):
-        # I/O UDFs are async-native as of #45 and register under the async group.
         import register_async_plugins
 
         assert ResolveHostIps in register_async_plugins.register_udfs()
@@ -156,8 +153,6 @@ class TestRegistration:
 
 class TestResolution:
     def test_resolves_a_and_aaaa_sorted_deduped(self, mock_cache, mock_resolver):
-        # Duplicated within one answer and across families: set semantics
-        # collapse both, then the result is sorted.
         _set_dns_answers(
             mock_resolver,
             a=_answer('9.9.9.9', '1.1.1.1', '9.9.9.9'),
@@ -165,7 +160,7 @@ class TestResolution:
         )
         result = _exec(_make_udf(), _mock_args())
         assert result == ['1.1.1.1', '9.9.9.9']
-        assert mock_resolver.query.call_count == 2  # A + AAAA
+        assert mock_resolver.query.call_count == 2
 
     def test_aaaa_no_answer_returns_a_only(self, mock_cache, mock_resolver):
         _set_dns_answers(mock_resolver, aaaa=_ares(pycares.errno.ARES_ENODATA))
@@ -195,7 +190,7 @@ class TestResolution:
 
         async def _query(host, rdtype):
             if rdtype == 'A':
-                clock.advance(1.5)  # the A lookup burns 1.5s of the shared budget
+                clock.advance(1.5)
                 return _answer(A_ADDRESS)
             return _answer(AAAA_ADDRESS)
 
@@ -217,8 +212,6 @@ class TestRedisCache:
         mock_cache.get_str.return_value = JOINED_IPS
         udf = _make_udf()
         assert _exec(udf, _mock_args()) == SORTED_IPS
-        # Serve the second call from Redis again: the memo is cleared between
-        # calls so this genuinely exercises the Redis read path, not the memo.
         rhi._memo.clear()
         assert _exec(udf, _mock_args()) == SORTED_IPS
         mock_resolver.query.assert_not_called()
@@ -239,8 +232,6 @@ class TestRedisCache:
         mock_cache.get_str.return_value = '-'
         udf = _make_udf()
         assert _exec(udf, _mock_args()) == []
-        # The memo is cleared between calls so the second call exercises the
-        # Redis negative-hit path specifically.
         rhi._memo.clear()
         assert _exec(udf, _mock_args()) == []
         mock_resolver.query.assert_not_called()
@@ -287,7 +278,6 @@ class TestMemo:
         first = _exec(udf, _mock_args())
         second = _exec(udf, _mock_args())
         assert first == second
-        # In-process memo serves the second call: exactly one Redis GET.
         assert mock_cache.get_str.call_count == 1
         assert mock_resolver.query.call_count == 2
 
@@ -300,8 +290,6 @@ class TestMemo:
         assert _exec(udf, _mock_args()) == SORTED_IPS
         clock.advance(rhi._MEMO_TTL + 1)
         assert _exec(udf, _mock_args()) == SORTED_IPS
-        # The second call expired out of the memo and read Redis again; the
-        # resolver was not invoked a second time.
         assert mock_cache.get_str.call_count == 2
         assert mock_resolver.query.call_count == 2
 
@@ -350,7 +338,7 @@ class TestMemo:
             barrier.wait()
             try:
                 for j in range(500):
-                    clock.advance(rhi._MEMO_TTL)  # make entries look expired
+                    clock.advance(rhi._MEMO_TTL)
                     rhi._memo_get(f'host0-{j}.example')
             except Exception as e:
                 errors.append(e)
@@ -374,19 +362,16 @@ class TestMemo:
         clock = FakeClock(now=1000.0)
         monkeypatch.setattr(rhi, '_now', clock)
         monkeypatch.setattr(rhi, '_MEMO_MAX_ENTRIES', 3)
-        rhi._memo_put('a.example', ['1.1.1.1'])  # expiry 1000 + _MEMO_TTL
+        rhi._memo_put('a.example', ['1.1.1.1'])
         clock.advance(1)
-        rhi._memo_put('b.example', ['2.2.2.2'])  # expiry 1001 + _MEMO_TTL
-        clock.advance(1)  # the refresh must happen on a later tick than b's insert,
-        # or both entries share the same expiry and "live" is not distinguishable
-        rhi._memo_put('a.example', ['9.9.9.9'])  # expiry 1002 + _MEMO_TTL, moved to end
+        rhi._memo_put('b.example', ['2.2.2.2'])
+        clock.advance(1)
+        rhi._memo_put('a.example', ['9.9.9.9'])
         assert list(rhi._memo) == ['b.example', 'a.example']
         assert rhi._memo['a.example'][1] == ['9.9.9.9']
-        # Advance exactly to b's expiry: b is expired, the refreshed a is not.
         clock.advance(rhi._MEMO_TTL - 1)
-        rhi._memo_put('c.example', ['3.3.3.3'])  # below the cap, no eviction yet
-        rhi._memo_put('d.example', ['4.4.4.4'])  # cap reached: eviction runs
-        # The refreshed live entry survives the expired entry ahead of it.
+        rhi._memo_put('c.example', ['3.3.3.3'])
+        rhi._memo_put('d.example', ['4.4.4.4'])
         assert 'b.example' not in rhi._memo
         assert 'a.example' in rhi._memo
         assert rhi._memo['a.example'][1] == ['9.9.9.9']
@@ -405,7 +390,6 @@ class TestMemo:
         monkeypatch.setattr(rhi, '_MEMO_MAX_ENTRIES', 3)
         for i in range(5):
             rhi._memo_put(f'host{i}.example', ['1.2.3.4'])
-        # The memo stays at the cap and the oldest insertions were evicted.
         assert len(rhi._memo) == 3
         assert set(rhi._memo) == {'host2.example', 'host3.example', 'host4.example'}
 
@@ -417,7 +401,7 @@ class TestMemo:
         clock.advance(rhi._MEMO_TTL + 1)
         rhi._memo_put('b.example', ['2.2.2.2'])
         rhi._memo_put('c.example', ['3.3.3.3'])
-        rhi._memo_put('d.example', ['4.4.4.4'])  # triggers eviction: 'a' is expired
+        rhi._memo_put('d.example', ['4.4.4.4'])
         assert 'a.example' not in rhi._memo
         assert set(rhi._memo) == {'b.example', 'c.example', 'd.example'}
 
@@ -455,8 +439,6 @@ class TestNormalization:
         for host in ('https://foo.example.com/', 'foo.example.com.', 'FOO.Example.COM'):
             result = _exec(udf, _mock_args(host=host))
             assert result == SORTED_IPS
-        # All input variants share one normalized cache entry: one Redis GET,
-        # one resolution, one cache write keyed on the bare hostname.
         assert mock_cache.get_str.call_count == 1
         assert mock_resolver.query.call_count == 2
         assert mock_cache.set.call_args[0][0] == 'host-ip:foo.example.com'
@@ -466,7 +448,6 @@ class TestNormalization:
         udf = _make_udf()
         for host in ('example.com:8080', 'user@example.com', 'https://example.com:8080/'):
             assert _exec(udf, _mock_args(host=host)) == SORTED_IPS
-        # All variants share the bare-hostname cache entry.
         assert mock_cache.get_str.call_count == 1
         assert mock_resolver.query.call_count == 2
         assert mock_cache.set.call_args[0][0] == 'host-ip:example.com'
@@ -476,7 +457,6 @@ class TestNormalization:
         udf = _make_udf()
         for host in ('example.com/path', 'example.com/'):
             assert _exec(udf, _mock_args(host=host)) == SORTED_IPS
-        # Both variants share the bare-hostname cache entry.
         assert mock_cache.get_str.call_count == 1
         assert mock_resolver.query.call_count == 2
         assert mock_cache.set.call_args[0][0] == 'host-ip:example.com'

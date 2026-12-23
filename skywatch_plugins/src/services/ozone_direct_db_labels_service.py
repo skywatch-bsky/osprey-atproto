@@ -56,7 +56,6 @@ class OzoneDirectDbLabelsService(LabelsServiceBase):
             if row.neg:
                 continue
 
-            # Expired labels are skipped on read, not deleted from the database.
             if row.exp is not None:
                 try:
                     exp_dt = datetime.fromisoformat(row.exp)

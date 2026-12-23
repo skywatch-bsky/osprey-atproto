@@ -19,7 +19,6 @@ pytestmark: List[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [
             ValidateStaticTypes,
-            # Dependencies of ValidateStaticTypes
             ImportsMustNotHaveCycles,
             UniqueStoredNames,
             ValidateCallKwargs,
@@ -51,7 +50,6 @@ def test_resolve_optional_errors_on_none(execute: ExecuteFunction) -> None:
             """
         )
 
-    # should_report_error=False by default so execution should not raise an exception
     execute(
         """
         Foo: Optional[str] = None

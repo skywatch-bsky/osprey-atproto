@@ -52,7 +52,6 @@ def synthesize_effect(status: LabelStatus, arguments: LabelArguments) -> LabelEf
         expires_after=TimeDeltaT.inner_from_optional(arguments.expires_after),
         delay_action_by=TimeDeltaT.inner_from_optional(arguments.delay_action_by),
         dependent_rule=arguments.apply_if,
-        # Suppress the effect when an explicit apply_if rule failed to resolve.
         suppressed=arguments.has_argument_ast('apply_if') and arguments.apply_if is None,
     )
 
@@ -304,4 +303,3 @@ class HasLabel(
             return output
 
         raise NotImplementedError
-        #         output.append(Ok(self._execute(execution_context, args, entity_to_labels[args.entity].value)))  # type: ignore

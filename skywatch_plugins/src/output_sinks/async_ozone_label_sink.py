@@ -29,7 +29,6 @@ logger = get_logger('async_ozone_label_sink')
 
 
 class AsyncOzoneLabelSink(AsyncBaseOutputSink):
-    # The async runtime defaults to 2s; the sync sink's budget is preserved.
     timeout = 30.0
 
     def __init__(self, config: Config):
@@ -40,9 +39,6 @@ class AsyncOzoneLabelSink(AsyncBaseOutputSink):
             logger.error(f'Failed to create async Ozone client: {e}')
 
         self._labeler_did = config.get_str('OSPREY_BLUESKY_LABELER_DID', '')
-        # Reuse the registered process-wide instance (shares the engine with
-        # HasLabel reads); fall back to a private engine when registration
-        # hasn't run (unit tests, sink-only construction).
         self._labels_service = AsyncLocalDbLabelsService.get_async_instance()
         if self._labels_service is None and self._labeler_did:
             self._labels_service = AsyncLocalDbLabelsService(config=config)

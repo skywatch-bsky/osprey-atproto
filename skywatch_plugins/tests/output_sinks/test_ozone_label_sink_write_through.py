@@ -42,8 +42,6 @@ def patch_scoped_session(sqlite_session: Session, monkeypatch) -> None:
             sqlite_session.commit()
 
     monkeypatch.setattr(ozone_sink_mod, 'scoped_session', _fake_scoped_session)
-    # The async labels service must not hold a stale registered instance
-    # across tests.
     monkeypatch.setattr(AsyncLocalDbLabelsService, '_async_instance', None)
 
 
@@ -86,7 +84,6 @@ def test_ac5_1_labels_immediately_visible_after_write_through(
     Verify that after calling _apply_label() with a successful Ozone write,
     the label appears in the local labels table immediately.
     """
-    # Create a test label effect
     test_entity = 'did:plc:test_write_through_ac5_1'
     test_label = 'spam'
     test_cid = 'bafy123test'
@@ -100,10 +97,8 @@ def test_ac5_1_labels_immediately_visible_after_write_through(
         expiration_in_hours=None,
     )
 
-    # Call _apply_label
     ozone_sink._apply_label(action_id=1, effect=effect)
 
-    # Verify the Ozone write succeeded
     ozone_sink._client.add_or_remove_label.assert_called_once_with(
         action_id=1,
         entity_id=test_entity,
@@ -114,7 +109,6 @@ def test_ac5_1_labels_immediately_visible_after_write_through(
         cid=test_cid,
     )
 
-    # Query the labels table to verify the write-through
     rows = (
         sqlite_session.query(LabelsModel)
         .filter(
@@ -124,7 +118,6 @@ def test_ac5_1_labels_immediately_visible_after_write_through(
         .all()
     )
 
-    # Assert the label exists
     assert len(rows) == 1, f'Expected 1 label row, got {len(rows)}'
     row = rows[0]
     assert row.uri == test_entity
@@ -141,7 +134,6 @@ def test_ac5_2_correct_labeler_did_as_src(sqlite_session: Session, ozone_sink: O
     Verify that the label row inserted by write-through has the correct
     src value matching OSPREY_BLUESKY_LABELER_DID.
     """
-    # Create a test label effect
     test_entity = 'did:plc:test_write_through_ac5_2'
     test_label = 'nsfw'
     test_cid = 'bafy456test'
@@ -156,10 +148,8 @@ def test_ac5_2_correct_labeler_did_as_src(sqlite_session: Session, ozone_sink: O
         expiration_in_hours=None,
     )
 
-    # Call _apply_label
     ozone_sink._apply_label(action_id=2, effect=effect)
 
-    # Query the labels table
     rows = (
         sqlite_session.query(LabelsModel)
         .filter(
@@ -169,7 +159,6 @@ def test_ac5_2_correct_labeler_did_as_src(sqlite_session: Session, ozone_sink: O
         .all()
     )
 
-    # Assert the label exists with correct src
     assert len(rows) == 1
     row = rows[0]
     assert row.src == expected_labeler_did, f'Expected src={expected_labeler_did}, got src={row.src}'
@@ -182,7 +171,6 @@ def test_ac5_3_write_through_failure_does_not_block_ozone_write(ozone_sink: Ozon
     Verify that when the local database write fails, _apply_label() still
     completes successfully and the Ozone write is recorded.
     """
-    # Create a test label effect
     test_entity = 'did:plc:test_write_through_ac5_3'
     test_label = 'spam'
     test_cid = 'bafy789test'
@@ -196,17 +184,14 @@ def test_ac5_3_write_through_failure_does_not_block_ozone_write(ozone_sink: Ozon
         expiration_in_hours=None,
     )
 
-    # Mock scoped_session to raise an exception
     with patch('output_sinks.ozone_label_sink.scoped_session') as mock_session:
         mock_session.side_effect = Exception('Database connection failed')
 
-        # Call _apply_label - should NOT raise
         try:
             ozone_sink._apply_label(action_id=3, effect=effect)
         except Exception as e:
             pytest.fail(f'_apply_label should not raise, but raised {e}')
 
-    # Verify the Ozone write still succeeded
     ozone_sink._client.add_or_remove_label.assert_called_once_with(
         action_id=3,
         entity_id=test_entity,
@@ -238,7 +223,6 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
     ozone_sink._apply_label(action_id=4, effect=effect)
     after_call = datetime.now(timezone.utc)
 
-    # Query the labels table
     rows = (
         sqlite_session.query(LabelsModel)
         .filter(
@@ -251,11 +235,8 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
     assert len(rows) == 1
     row = rows[0]
     assert row.exp is not None
-    # SQLite returns naive datetimes; interpret as UTC for the comparison
-    # (same normalization the production activity filter uses).
     row_exp = row.exp if row.exp.tzinfo else row.exp.replace(tzinfo=timezone.utc)
 
-    # Verify expiration is approximately 24 hours from now
     expected_min = before_call + timedelta(hours=expiration_hours)
     expected_max = after_call + timedelta(hours=expiration_hours)
     assert expected_min <= row_exp <= expected_max, f'Expiration {row.exp} should be within 24 hours from now'
@@ -263,7 +244,6 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
 
 def test_write_through_without_labeler_did(mock_config: Config, mock_ozone_client: MagicMock) -> None:
     """Verify that write-through is skipped when labeler DID is not configured."""
-    # Create config without labeler DID
     config = MagicMock(spec=Config)
     config.get_str = MagicMock(return_value='')
 
@@ -280,10 +260,8 @@ def test_write_through_without_labeler_did(mock_config: Config, mock_ozone_clien
         expiration_in_hours=None,
     )
 
-    # Call _apply_label - should complete without attempting write-through
     sink._apply_label(action_id=5, effect=effect)
 
-    # Verify the Ozone write still succeeded
     sink._client.add_or_remove_label.assert_called_once()
 
 
@@ -298,7 +276,6 @@ def test_write_through_upsert_idempotency(sqlite_session: Session, ozone_sink: O
     test_cid_v2 = 'bafyv2_456'
     test_comment = 'Test idempotent upsert'
 
-    # First call with v1 CID
     effect_v1 = AtprotoLabelEffect(
         entity=test_entity,
         label=test_label,
@@ -319,7 +296,6 @@ def test_write_through_upsert_idempotency(sqlite_session: Session, ozone_sink: O
     assert len(rows) == 1
     assert rows[0].cid == test_cid_v1
 
-    # Second call with v2 CID
     effect_v2 = AtprotoLabelEffect(
         entity=test_entity,
         label=test_label,
@@ -338,7 +314,6 @@ def test_write_through_upsert_idempotency(sqlite_session: Session, ozone_sink: O
         .all()
     )
 
-    # Should still be 1 row, with updated CID
     assert len(rows) == 1, f'Expected 1 row (upserted), got {len(rows)}'
     assert rows[0].cid == test_cid_v2
 
@@ -424,11 +399,6 @@ async def test_async_sink_routes_successful_emission_to_local_mutation(
         service.delete_label.assert_not_awaited()
 
 
-# ---------------------------------------------------------------------------
-# Async sink write-through (issue #45): routes through AsyncLocalDbLabelsService
-# ---------------------------------------------------------------------------
-
-
 async def test_async_sink_write_through_upserts_via_async_service(monkeypatch) -> None:
     import output_sinks.async_ozone_label_sink as mod
     from output_sinks.async_ozone_label_sink import AsyncOzoneLabelSink
@@ -480,5 +450,4 @@ async def test_async_sink_write_through_failure_is_swallowed(monkeypatch) -> Non
     sink = AsyncOzoneLabelSink(config=config)
 
     effect = AtprotoLabelEffect(entity='did:plc:boom', label='x', comment='', cid=None, expiration_in_hours=None)
-    # Best-effort: must not raise (the Ozone write already succeeded).
     await sink._write_through_label(effect)

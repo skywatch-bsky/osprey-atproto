@@ -46,11 +46,6 @@ def _write_classifiers_yaml(tmp_path, document) -> None:
     (config_dir / 'classifiers.yaml').write_text(yaml.safe_dump(document))
 
 
-# ---------------------------------------------------------------------------
-# Inert-by-default posture
-# ---------------------------------------------------------------------------
-
-
 async def test_absent_file_yields_empty_registry_and_one_log(caplog):
     with caplog.at_level(logging.INFO, logger='udfs.classifiers.registry'):
         assert registry.get_spec('anything') is None
@@ -75,11 +70,6 @@ def test_empty_yaml_file_yields_empty_registry(tmp_path, monkeypatch):
     config_dir.mkdir()
     (config_dir / 'classifiers.yaml').write_text('')
     assert registry.get_spec('anything') is None
-
-
-# ---------------------------------------------------------------------------
-# Loading and lookup
-# ---------------------------------------------------------------------------
 
 
 def test_rules_path_concatenation_with_trailing_slash(tmp_path, monkeypatch):
@@ -117,11 +107,6 @@ def test_valid_and_rejected_entries_coexist(tmp_path, monkeypatch, caplog):
     assert len(rejection_logs) == 1
     assert rejection_logs[0].levelno == logging.ERROR
     assert 'carrier-pigeon' in rejection_logs[0].message
-
-
-# ---------------------------------------------------------------------------
-# Parse-once-per-process caching
-# ---------------------------------------------------------------------------
 
 
 def test_parse_happens_once_per_process(tmp_path, monkeypatch):

@@ -31,11 +31,8 @@ class MockLabelsService(LabelsServiceBase):
 
         @contextmanager
         def _context():
-            # Read current labels
             labels = self.read_labels(entity)
-            # Yield for modification
             yield labels
-            # Write modified labels back
             key = (entity.type, entity.id)
             self.storage[key] = labels
 
@@ -179,10 +176,8 @@ def test_compute_new_labels_from_mutations_drops_conflicting_mutations(labels_pr
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # One mutation should be dropped due to conflict
     assert len(result.dropped_mutations) == 1
     assert result.dropped_mutations[0].reason == MutationDropReason.CONFLICTING_MUTATION
-    # The higher priority status (ADDED > REMOVED) should win
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.ADDED
 
 
@@ -210,10 +205,8 @@ def test_compute_new_labels_from_mutations_manual_blocks_automatic(labels_provid
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # The automatic mutation should be dropped
     assert len(result.dropped_mutations) == 1
     assert result.dropped_mutations[0].reason == MutationDropReason.CANNOT_OVERRIDE_MANUAL
-    # The label should still be manually removed
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.MANUALLY_REMOVED
 
 
@@ -241,7 +234,6 @@ def test_compute_new_labels_from_mutations_manual_overrides_automatic(labels_pro
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # Manual should override automatic
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.MANUALLY_REMOVED
     assert 'test_label' in result.labels_removed
     assert len(result.dropped_mutations) == 0
@@ -287,7 +279,6 @@ def test_compute_new_labels_from_mutations_multiple_labels(labels_provider: Labe
 
 def test_compute_new_labels_from_mutations_expired_label_can_be_changed(labels_provider: LabelsProvider, now: datetime):
     """Test that an expired label state can be changed"""
-    # Create an expired label (expires_at in the past)
     old_labels = EntityLabels(
         labels={
             'test_label': LabelState(
@@ -318,7 +309,6 @@ def test_compute_new_labels_from_mutations_expired_label_can_be_changed(labels_p
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # Should be able to change expired manual status
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.ADDED
     assert 'test_label' in result.labels_added
     assert len(result.dropped_mutations) == 0
@@ -352,7 +342,6 @@ def test_compute_new_labels_from_mutations_merge_multiple_mutations_same_label(
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # Both reasons should be present
     assert 'reason1' in result.new_entity_labels.labels['test_label'].reasons
     assert 'reason2' in result.new_entity_labels.labels['test_label'].reasons
     assert len(result.dropped_mutations) == 0
@@ -383,12 +372,9 @@ def test_compute_new_labels_from_mutations_preserves_old_labels(labels_provider:
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # result.old_entity_labels should be a snapshot before modifications
     assert 'new_label' not in result.old_entity_labels.labels
     assert 'existing_label' in result.old_entity_labels.labels
-    # The input labels parameter IS modified in place
     assert 'new_label' in old_labels.labels
-    # result.new_entity_labels should reference the same modified object
     assert result.new_entity_labels is old_labels
 
 
@@ -406,7 +392,6 @@ def test_compute_new_labels_from_mutations_empty_mutations(labels_provider: Labe
 
     result = labels_provider._compute_new_labels_from_mutations(old_labels, mutations)
 
-    # Nothing should change
     assert len(result.labels_added) == 0
     assert len(result.labels_removed) == 0
     assert len(result.labels_updated) == 0
@@ -433,6 +418,5 @@ def test_compute_new_labels_from_mutations_with_pending_status(labels_provider: 
 
     assert 'pending_label' in result.new_entity_labels.labels
     assert 'pending_label' in result.labels_added
-    # Verify the reason is marked as pending
     reasons = result.new_entity_labels.labels['pending_label'].reasons
     assert reasons['pending_reason'].pending is True

@@ -198,19 +198,14 @@ def test_when_rules(execute_with_result: ExecuteWithResultFunction) -> None:
                     rules_any=[RSimple3],
                     then=[
                         LabelAdd(entity=E1, label='garply', expires_after=TimeDelta(seconds=30)),
-                        # Failed LabelAdd (because it depends on E3 which fails) -- should not stop
-                        # the previous line from executing
                         LabelAdd(entity=E3, label='qux', expires_after=TimeDelta(seconds=30)),
                     ],
                 )
                 WhenRules(
                     rules_any=[
-                        # A rule that fails shouldn't break this.
                         RFailed1,
-                        # Multiple types of rules
                         RSimple1,
                         RWithFString,
-                        # Should not show up in output
                         RFalse,
                     ],
                     then=[
@@ -227,15 +222,12 @@ def test_when_rules(execute_with_result: ExecuteWithResultFunction) -> None:
                 WhenRules(
                     rules_any=[RSimple2],
                     then=[
-                        # Merge outputs for same entity from multiple different WhenRules
                         LabelAdd(entity=E1, label='baz', expires_after=TimeDelta(minutes=5)),
-                        # Merge outputs for same entity *and* label from multiple different WhenRules
                         LabelAdd(
                             entity=E1,
                             label='foo',
                             expires_after=TimeDelta(minutes=3),
                         ),
-                        # Split outputs for different entities from same WhenRules
                         LabelRemove(entity=E2, label='garply'),
                         LabelRemove(entity=E2, label='qux'),
                     ],
@@ -249,7 +241,6 @@ def test_when_rules(execute_with_result: ExecuteWithResultFunction) -> None:
                 WhenRules(
                     rules_any=[RFalse],
                     then=[
-                        # Should not show up
                         LabelAdd(entity=E1, label='bad label', expires_after=TimeDelta(days=1)),
                     ],
                 )
@@ -578,8 +569,6 @@ def _sort_entity_mutations(
     """Sorts entity mutations so that two sets of effects can be compared easily."""
 
     def sort_key(mutation: EntityLabelMutation) -> tuple:
-        # Create a sorting key from the EntityLabelMutation fields
-        # Extract comparable values
         expires_at_key = (mutation.expires_at.timestamp() if mutation.expires_at is not None else 0,)
         features_key = tuple(sorted(mutation.features.items()))
 
@@ -600,7 +589,6 @@ def _to_simple_dict(label_effects: Mapping[EntityT[Any], Sequence[EntityLabelMut
     """Converts effects to bare dicts, so py.test can display them better in failure output!"""
 
     def entity_mutation_to_dict(mutation: EntityLabelMutation) -> Dict[str, Any]:
-        # Convert EntityLabelMutation to a comparable dict
         expires_at_timestamp = mutation.expires_at.timestamp() if mutation.expires_at is not None else None
 
         return {
@@ -627,25 +615,10 @@ def _compare_effects(
     actual = _sort_entity_mutations(actual)
     expected = _sort_entity_mutations(expected)
 
-    # Simple assertion with nice error messages.
     assert _to_simple_dict(actual) == _to_simple_dict(expected)
-    # In case the above somehow didn't fail, make sure we still fail if actually different
     assert actual == expected
 
     return True
-
-
-# ---------------------------------------------------------------------------
-# bulk-following dedup guard regression (private-ruleset commit 8625614)
-#
-# Mirrors the combined gate + apply_if pattern of the production fix
-# (EstablishedFollowEffectGate in the private rules repository's
-# follow_velocity.sml): established-effect AtprotoLabel emissions must not
-# re-apply the 24h bulk-following label while the subject already carries it
-# (incident did:plc:wceu42no3rogognhbm2yxdql, labeled 7x in 15s). The
-# fixtures below re-express that pattern inline so the regression stays
-# covered without reading the private repository.
-# ---------------------------------------------------------------------------
 
 
 class _StaticLabelProvider(LabelsProvider):

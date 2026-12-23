@@ -15,7 +15,6 @@ def tracing_callback(config: 'Config') -> None:
         service_name = config.get_str('DD_SERVICE', 'unknown')
         metrics.constant_tags.append(f'service:{service_name}')
 
-        # namespace and prefix are the same thing, using namespace as its the library supported option
         metrics.namespace = config.get_str('DATADOG_PREFIX', 'osprey')
 
     if config.get_bool('TRACING_COLLECT_DETAILED_GC', False):

@@ -352,8 +352,6 @@ def execute(execute_with_result: ExecuteWithResultFunction) -> ExecuteFunction:
         if not allow_errors and len(result.error_infos) > 0:
             raise result.error_infos[0].error
         extracted_features = result.extracted_features
-        # Runtime metadata and effect outputs share this map with extracted features.
-        # Engine tests compare rule-extracted features, so remove these runtime-only fields.
         del extracted_features['__timestamp']
         del extracted_features['__action_id']
         del extracted_features['__error_count']

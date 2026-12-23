@@ -157,10 +157,10 @@ _SPACE_PATTERN: re.Pattern[str] = re.compile(r'\s+')
 
 _EMOJI_PATTERN: re.Pattern[str] = re.compile(
     r'['
-    r'\U0001F600-\U0001F64F'  # emoticons
-    r'\U0001F300-\U0001F5FF'  # symbols & pictographs
-    r'\U0001F680-\U0001F6FF'  # transport & map symbols
-    r'\U0001F1E0-\U0001F1FF'  # flags (iOS)
+    r'\U0001F600-\U0001F64F'
+    r'\U0001F300-\U0001F5FF'
+    r'\U0001F680-\U0001F6FF'
+    r'\U0001F1E0-\U0001F1FF'
     r']+',
     flags=re.UNICODE,
 )

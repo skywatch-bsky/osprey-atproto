@@ -31,11 +31,6 @@ def test_worker_read_trust_matches_ingestion_without_changing_emission_identity(
     environment = dict(entry.split('=', 1) for entry in compose['services']['osprey-worker']['environment'])
     labelers = yaml.safe_load((_REPO_ROOT / 'labelers.yaml').read_text())
 
-    # The worker's read-trust list and emission identity are env-driven
-    # (interpolated from .env / .env.example); the compose file carries the
-    # variable references, and the shipped default values live in
-    # .env.example, where LABEL_VALUE_SOURCE_DIDS must stay in sync with
-    # labelers.yaml (the ingestion list).
     assert environment['LABEL_VALUE_SOURCE_DIDS'] == '${LABEL_VALUE_SOURCE_DIDS}'
     assert environment['OSPREY_BLUESKY_LABELER_DID'] == '${OSPREY_BLUESKY_LABELER_DID}'
     assert 'OSPREY_LABELER_DIDS' not in environment
@@ -51,17 +46,6 @@ def test_worker_read_trust_matches_ingestion_without_changing_emission_identity(
     assert env_example['OSPREY_BLUESKY_LABELER_DID'] == 'did:plc:e4elbtctnfqocyfcml6h2lf7'
 
 
-# ---------------------------------------------------------------------------
-# Legacy scorer env surface (ticket #10 AC.2 regression test)
-# ---------------------------------------------------------------------------
-
-# The six legacy purpose/model/tuning env families of the removed
-# purpose-built scorer UDFs. Classifier configuration moved to the ruleset's
-# config/classifiers.yaml; api_key_env values there are operator-chosen
-# credential variable names in RULESET config, not legacy env surface, and
-# are deliberately NOT covered here (the shipped examples use non-legacy
-# names: OSPREY_CLASSIFIER_PII_API_KEY, OSPREY_LLM_API_KEY,
-# OSPREY_TYPESAFE_API_KEY).
 _LEGACY_SCORER_ENV_PREFIXES = (
     'OSPREY_SHIELD_',
     'OSPREY_PII_',
@@ -71,9 +55,6 @@ _LEGACY_SCORER_ENV_PREFIXES = (
     'OSPREY_SPAM_',
 )
 
-# Migration-mapping docs may name the legacy variables for old→new mapping
-# tables; they are never part of the scanned surface below (kept explicit so
-# widening the scan later cannot silently start failing on docs).
 _MIGRATION_DOC_ALLOWLIST = (
     'skywatch_plugins/docs/classifiers.md',
     'models/README.md',

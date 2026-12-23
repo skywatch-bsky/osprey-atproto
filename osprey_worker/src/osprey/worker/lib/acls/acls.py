@@ -20,7 +20,6 @@ class ACL(BaseModel):
 
     @classmethod
     def _load(cls) -> None:
-        # first load and validate ability groups
         for path in ACL_ABILITY_GROUPS_DIR.iterdir():
             if path.is_file() and path.suffix == '.json':
                 group_name = path.stem.upper()
@@ -30,7 +29,6 @@ class ACL(BaseModel):
                     group_abilities = ability_group.get('acl')
                     cls._ability_groups[group_name] = [Ability.validate(ability) for ability in group_abilities]
 
-        # next load acl definition files
         for path in ACL_DEFINITIONS_DIR.iterdir():
             if path.is_file() and path.suffix == '.json':
                 acl_name = path.stem.upper()

@@ -89,11 +89,6 @@ def test_query_filter_ability() -> None:
     assert ability._get_query_filter() == {'allow_specific': {'hello'}}
 
 
-"""
-The following tests are a simple test suite to ensure that the DataCensorAbility is functioning appropriately!
-"""
-
-
 def test_json_data_censor_ability_validations() -> None:
     ability = TestJsonDataCensorAbility(
         name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['a', 'test.path', 'another.test.path']
@@ -112,10 +107,6 @@ def test_json_data_censor_ability_validations() -> None:
     assert ability2.allow_specific == {'somefeaturename', 'anotherfeature'}
 
 
-# This data should test:
-# - Accessing single-layered lists (IPs)
-# - Accessing single-layered dics (user)
-# - Accessing single-layered fields (User-Agent)
 test_data_1 = {
     'user': {'name': 'A', 'discriminator': '0001', 'id': 192048286331437056, 'email': 'a@example.com'},
     'premium-type': None,
@@ -124,8 +115,6 @@ test_data_1 = {
     'guild': {'id': 21154681615024128, 'name': 'Example HQ'},
 }
 
-# This data should test:
-# - Accessing multi-layered dicts/lists (users, users.guilds)
 test_data_2 = {
     'users': [
         {

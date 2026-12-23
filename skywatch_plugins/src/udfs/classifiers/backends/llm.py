@@ -133,8 +133,6 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
         pass
 
 
-# Module-level indirection so tests can inject a latency clock; never patch
-# time.monotonic itself (shared stdlib state under ddtrace).
 _now = time.monotonic
 
 
@@ -157,82 +155,35 @@ def _release_response(response: Any) -> None:
         pass
 
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
 _SYSTEM_PROMPT = (
     'Judge whether the Document meets the requirements based on the Query '
     'and the Instruction provided. Note that the answer can only be "yes" or "no".'
 )
 
-# Variant families used ONLY by the generic top-k compatibility mode
-# (_compute_score_topk). Exact mode matches the two canonical label token ids
-# instead and deliberately ignores variants.
 _YES_TOKENS = ('yes', 'yes.', '"yes"', "'yes'")
 _NO_TOKENS = ('no', 'no.', '"no"', "'no'")
 
 _SCORING_EXACT = 'exact'
 _SCORING_TOPK = 'topk'
 
-# How long resolved canonical yes/no token ids stay cached before the next
-# evaluation re-resolves them. Bounds the scoring drift if the endpoint is
-# redeployed with a different tokenizer under the same model name.
 _TOKEN_ID_TTL_SECONDS = 60 * 60
 
-# Hard upper bound on serving a cached pair whose re-validation keeps
-# failing. Within this grace window a failed re-validation falls back to the
-# cached ids; beyond it the backend fails open rather than risk scoring
-# against vocabulary positions that may no longer decode to 'yes'/'no'.
 _TOKEN_ID_MAX_STALE_SECONDS = 24 * 60 * 60
 
 _DEFAULT_READ_TIMEOUT = 10.0
 _DEFAULT_CONNECT_TIMEOUT = 2.0
-# Per-request budgets must stay strictly below the ClassifierScore UDF's
-# 60 s class budget (the executor's backstop that steady state must never
-# reach); a >= 60 value would let the caller's outer timeout override the
-# backend's own fail-open classification, so it degrades to the default.
 _MAX_TIMEOUT = 60.0
-# aiohttp rounds every total above its whole-second ceiling threshold UP to
-# the next full second (deadline = ceil(loop_time + total), threshold 5 s),
-# adding up to — but strictly less than — one extra second. A fractional
-# operator budget just under _MAX_TIMEOUT (e.g. read_timeout: 59.9) could
-# therefore wire a deadline past 60 s even though the value itself passed
-# the "< 60" validation. Every wire total is clamped to this bound: with
-# total <= 59.0 the ceiling-rounded deadline always finishes strictly
-# before the 60 s class backstop.
 _MAX_WIRE_SECONDS = _MAX_TIMEOUT - 1.0
-# Aggregate wall-clock budget for ONE evaluation's internal calls. Exact mode
-# stacks up to three POSTs (two tokenize + one inference); without a shared
-# bound their full budgets could sum to ~3x read_timeout and let the UDF's
-# 60 s backstop cancel the evaluation before this backend classified its own
-# fail-open outcome. The 58 s cap leaves headroom for aiohttp's whole-second
-# timer ceiling (a total >= ceil_threshold rounds its deadline up by up to
-# one second), so even a fully-consumed budget stays strictly below 60 s.
 _MAX_TOTAL_BUDGET = 58.0
-# Call count the aggregate budget covers: exact mode (two tokenize POSTs +
-# one inference POST). topk mode makes a single call already bounded by
-# read_timeout < 60 and tracks no aggregate deadline.
 _EXACT_MODE_CALLS = 3
-# Below this much remaining aggregate budget a further POST is never issued
-# (it could not complete meaningfully before the deadline); the evaluation
-# classifies its own read_timeout outcome instead. A 0-total aiohttp timer
-# would DISABLE the timeout, so expiry must gate the call itself.
 _MIN_CALL_SECONDS = 0.5
 
-# Result-outcome values for skips and non-request failures (the failure
-# outcomes are the ``breaker.Outcome`` enum values themselves).
 OUTCOME_SCORE = 'score'
 OUTCOME_SCORE_UNAVAILABLE = 'score_unavailable'
 OUTCOME_SKIPPED_UNCONFIGURED = 'skipped_unconfigured'
 OUTCOME_SKIPPED_EMPTY_TEXT = 'skipped_empty_text'
 OUTCOME_SKIPPED_INVALID_KIND = 'skipped_invalid_kind'
 OUTCOME_SKIPPED_BREAKER_OPEN = 'skipped_breaker_open'
-
-
-# ---------------------------------------------------------------------------
-# Structured result (caller-owned metric publication contract)
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -253,11 +204,6 @@ class LlmScoreResult:
     outcome: str
     score: Optional[float] = None
     duration: Optional[float] = None
-
-
-# ---------------------------------------------------------------------------
-# Pure helper functions (module-level for testability)
-# ---------------------------------------------------------------------------
 
 
 def _build_user_message(instruct: str, query: str, document: str) -> str:
@@ -296,9 +242,6 @@ def _contains_connect_timeout(exc: BaseException) -> bool:
     """
     root_is_transport = isinstance(exc, (aiohttp.ClientConnectorError, aiohttp.ClientConnectionError))
     seen: set[int] = set()
-    # Two priority queues share one hard node budget. Every discovered
-    # exception contributes explicit cause/context edges before arbitrary args,
-    # including exceptions that were themselves found through args.
     explicit: list[object] = [exc]
     arbitrary: list[object] = []
     explicit_enqueued = 1
@@ -380,7 +323,6 @@ def _compute_score_topk(top_logprobs: list[dict]) -> Optional[float]:
         lp = tok.get('logprob')
         if isinstance(lp, bool) or not isinstance(lp, (int, float)):
             continue
-        # Overflow-safe: math.isfinite raises OverflowError on huge JSON ints.
         if not _is_finite_number(lp):
             continue
         t = str(tok.get('token', '')).strip().lower()
@@ -418,11 +360,6 @@ def _derive_tokenize_url(endpoint: str) -> str:
             path = path[: -len(suffix)]
     path = path.rstrip('/')
     return urlunsplit((parts.scheme, parts.netloc, path + '/tokenize', '', ''))
-
-
-# ---------------------------------------------------------------------------
-# Canonical label-token resolution (exact mode)
-# ---------------------------------------------------------------------------
 
 
 class _TokenizeTransportError(Exception):
@@ -493,27 +430,10 @@ class _LabelTokens:
     """
 
     def __init__(self, clock: Callable[[], float] = time.monotonic, log_name: str = 'ClassifierScore'):
-        # Per-(tokenize_url, model) asyncio locks. Resolution awaits network
-        # I/O INSIDE its critical section, so the coordination primitive must
-        # be async: a threading.Lock held across an await blocks the event
-        # loop thread itself — the second contender's synchronous acquire
-        # would wedge the whole worker while the holder waits on network I/O
-        # that can now never run. asyncio.Lock is cancellation-safe: a waiter
-        # cancelled while queued never wedges the lock, and a holder
-        # cancelled mid-resolution releases it through the async-with exit.
-        # The guard below only ever protects synchronous dict operations
-        # (get-or-create has no await inside), the same single-loop-thread
-        # rationale shared_fetch.py records for its threading.Lock.
-        # Resolutions for DIFFERENT endpoint+model pairs proceed in parallel;
-        # the (loop, lock) pair lets a fresh loop in tests re-bind without
-        # reusing a lock bound to a closed loop.
         self._key_locks: dict = {}
         self._key_locks_guard = threading.Lock()
         self._clock = clock
         self._log_name = log_name
-        # (tokenize_url, model) -> (yes_id, no_id, resolved_at, last_attempt_at);
-        # timestamps are None only for a commit that happened during a clock
-        # fault (re-anchored on the next reliable read).
         self._cache: dict = {}
 
     def _key_lock(self, key: tuple) -> asyncio.Lock:
@@ -564,9 +484,6 @@ class _LabelTokens:
         if cached is None:
             return 'revalidate'
         if cached[2] is None or cached[3] is None:
-            # Unknown timestamps (clock fault at commit): resolve() re-anchors
-            # under the lock; never serve straight from the lock-free path or
-            # the re-anchor would be starved.
             return 'reanchor'
         now = self._now_or_none()
         if now is None:
@@ -620,13 +537,8 @@ class _LabelTokens:
         cached = self._cache.get(key)
         if cached is not None and self._plan(cached) == 'serve':
             return cached[0], cached[1]
-        # ONE budget read gates both the early expiry check and the bounded
-        # lock wait below, so callers never observe an extra consumption.
         wait_budget = call_budget() if call_budget is not None else None
         if wait_budget is not None and wait_budget <= 0:
-            # The aggregate budget expired before this caller even queued on
-            # the resolution lock: fail open without I/O and without waiting
-            # behind a holder that cannot improve the situation.
             raise _TokenizeBudgetExpired
         lock = self._key_lock(key)
         lock_held = False
@@ -635,15 +547,6 @@ class _LabelTokens:
                 await lock.acquire()
                 lock_held = True
             else:
-                # The QUEUE WAIT is part of the caller's aggregate budget: a
-                # caller whose deadline expires behind a slow holder fails
-                # open at its own deadline instead of whenever the holder
-                # happens to finish. asyncio.timeout converts ONLY its own
-                # expiry into TimeoutError — an externally cancelled waiter
-                # propagates CancelledError unchanged (asyncio.Lock unlinks
-                # the queued waiter itself) — and ``lock_held`` covers the
-                # race where the acquire completed as the deadline fired, so
-                # the lock is released either way and can never leak.
                 try:
                     async with asyncio.timeout(wait_budget):
                         lock_held = await lock.acquire()
@@ -651,27 +554,16 @@ class _LabelTokens:
                     raise _TokenizeBudgetExpired from None
             cached = self._cache.get(key)
             if cached is not None and cached[2] is None:
-                # The pair resolved successfully moments ago but its commit
-                # clock read faulted, so its age is unknown. The first
-                # reliable read re-anchors a fresh TTL window — a zero
-                # placeholder would misjudge the age as >= MAX_STALE on any
-                # worker with long uptime.
                 now = self._now_or_none()
                 if now is not None:
                     cached = (cached[0], cached[1], now, now)
                     self._cache[key] = cached
                 else:
-                    # Time still unknowable: serve the recently-resolved pair
-                    # (availability posture); the next reliable read re-anchors.
                     return cached[0], cached[1]
             plan = self._plan(cached)
             if plan == 'serve' and cached is not None:
                 return cached[0], cached[1]
             if plan == 'expired_wait':
-                # Hard-expired and the last attempt failed less than one TTL
-                # window ago: fail open without I/O rather than hammering a
-                # /tokenize route that just failed (capability failures never
-                # trip the breaker, so nothing else would bound the retries).
                 raise _LabelCapabilityError('cached label tokens hard-expired; re-validation retry not yet due')
             try:
                 if not begin_io():
@@ -686,17 +578,9 @@ class _LabelTokens:
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
                 no_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'no')
-                # The pair must be valid ATOMICALLY: equal ids would collapse
-                # the two token_id keys and (with the decoded-text fallback)
-                # could fabricate a score from a broken tokenizer. Handled
-                # below as a capability failure so the grace-window fallback
-                # applies uniformly.
                 if yes_id == no_id:
                     raise _LabelCapabilityError("'yes' and 'no' resolved to the same token id")
             except _TokenizeTransportError as exc:
-                # Commit the breaker failure before releasing the per-key
-                # resolution lock, so the next waiter cannot race ahead of
-                # OPEN.
                 record_transport_failure(exc.outcome)
                 exc.breaker_recorded = True
                 if cached is not None and plan == 'revalidate':
@@ -706,13 +590,6 @@ class _LabelTokens:
                     self._record_failed_attempt(key, cached)
                 raise
             except _TokenizeBudgetExpired:
-                # Budget expiry is not endpoint evidence: no POST was issued
-                # by THIS caller, so no failed attempt is recorded (the next
-                # evaluation must still retry) and the breaker stays
-                # untouched — the backend classifies the read_timeout
-                # outcome. A cached pair inside the revalidate grace window
-                # still falls back: the expiry says nothing about the cached
-                # ids' validity.
                 if cached is not None and plan == 'revalidate':
                     return cached[0], cached[1]
                 raise
@@ -723,28 +600,13 @@ class _LabelTokens:
                 if cached is not None and plan == 'expired':
                     self._record_failed_attempt(key, cached)
                 raise
-            # Both labels resolved — cache for a fresh TTL window; only a
-            # successful resolution moves the successful-resolution
-            # timestamp. The tokenize URL is deliberately NOT logged (it may
-            # carry userinfo or other secret-bearing components). Logging is
-            # DEFERRED until the per-key resolution lock is released: a
-            # synchronous/re-entrant logging handler that re-enters the
-            # backend must hit the lock-free serve path (the entry is already
-            # committed), never block on the resolver lock — the lock is not
-            # re-entrant, so logging before the commit can deadlock the worker.
             tokens_changed = cached is not None and (cached[0], cached[1]) != (yes_id, no_id)
             now = self._now_or_none()
             if now is None:
-                # Clock fault at commit: cache with unknown timestamps; the
-                # next reliable read re-anchors a fresh window. The pair is
-                # still returned for THIS evaluation.
                 self._cache[key] = (yes_id, no_id, None, None)
             else:
                 self._cache[key] = (yes_id, no_id, now, now)
         finally:
-            # Every exit from the critical section — success, early serve,
-            # classified failure, budget expiry, or cancellation mid-POST —
-            # releases the per-key lock for the next waiter.
             if lock_held:
                 lock.release()
         if tokens_changed:
@@ -768,7 +630,7 @@ class _LabelTokens:
         at most one attempt happens per TTL window."""
         now = self._now_or_none()
         if now is None:
-            return  # clock fault: leave the entry untouched
+            return
         self._cache[key] = (cached[0], cached[1], cached[2], now)
 
     @staticmethod
@@ -813,21 +675,15 @@ class _LabelTokens:
             outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
             raise _TokenizeTransportError(outcome) from None
         except aiohttp.ClientError as exc:
-            # Other aiohttp-level failures must not escape evaluate() —
-            # map them to a transport outcome like the inference POST does.
             raise _TokenizeTransportError(Outcome.CONNECTION_ERROR) from exc
 
         try:
             status = resp.status
             if status == 429:
-                # Rate limiting is transient service pressure, not a missing
-                # capability — it must stay breaker-worthy.
                 raise _TokenizeTransportError(Outcome.HTTP_429)
             if status >= 500:
                 raise _TokenizeTransportError(Outcome.HTTP_5XX)
             if status >= 300:
-                # Redirects are disabled above; a 3xx here means a misconfigured
-                # endpoint URL — deterministic, not a health signal.
                 raise _LabelCapabilityError(f'/tokenize returned HTTP {status} (redirect)')
             if status >= 400:
                 raise _LabelCapabilityError(f'/tokenize returned HTTP {status}')
@@ -835,15 +691,10 @@ class _LabelTokens:
             try:
                 data = await resp.json()
             except asyncio.TimeoutError:
-                # The aiohttp total covers the body read too: a timeout while
-                # reading is transport evidence (read_timeout), not a missing
-                # capability — the POST phase above classifies it identically.
                 raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
             except (ValueError, aiohttp.ContentTypeError):
                 raise _LabelCapabilityError('/tokenize returned non-JSON') from None
             except aiohttp.ClientError:
-                # Connection dropped or payload corrupted mid-body (truncated
-                # chunked body, ServerDisconnectedError): transport evidence.
                 # This clause must stay AFTER the ContentTypeError clause —
                 # ContentTypeError is itself a ClientError subclass.
                 raise _TokenizeTransportError(Outcome.CONNECTION_ERROR) from None
@@ -858,9 +709,6 @@ class _LabelTokens:
                         raise _LabelCapabilityError('/tokenize returned conflicting token id fields')
                     ids = id_values[0]
                 elif isinstance(data.get('tokens'), list):
-                    # Some vLLM versions use ``tokens`` for integer IDs. It is a
-                    # fallback only: decoded token strings must never shadow an
-                    # explicit prompt_token_ids/token_ids list.
                     ids = data['tokens']
             if ids is None:
                 raise _LabelCapabilityError('/tokenize response missing a token id list')
@@ -878,15 +726,7 @@ class _LabelTokens:
             _release_response(resp)
 
 
-# One process-wide cache: keyed by (tokenize_url, model), so classifiers that
-# share an endpoint+model resolve the label tokens once (shield's per-process
-# cache semantics, generalized).
 _LABEL_TOKENS = _LabelTokens()
-
-
-# ---------------------------------------------------------------------------
-# Response parsing
-# ---------------------------------------------------------------------------
 
 
 class _ParseError(Exception):
@@ -944,11 +784,6 @@ def _parse_exact_response(data: object, yes_id: int, no_id: int) -> float:
         elif token == no_key or token == 'no':
             no_matches.append(tok.get('logprob') if 'logprob' in tok else None)
 
-    # Exactly one usable occurrence of each canonical label is required.
-    # A missing label is a missing-logprob failure; duplicate entries
-    # (whether or not their values agree) make the response order-dependent —
-    # a malformed/hostile server must not be able to pick the score by
-    # ordering duplicates — so fail open as malformed.
     if len(yes_matches) == 0 or len(no_matches) == 0:
         raise _ParseError(Outcome.MISSING_LABEL_LOGPROB)
     if len(yes_matches) > 1 or len(no_matches) > 1:
@@ -957,8 +792,6 @@ def _parse_exact_response(data: object, yes_id: int, no_id: int) -> float:
     yes_raw = yes_matches[0]
     no_raw = no_matches[0]
 
-    # A present-but-unusable value (NaN/±inf/non-numeric/huge int) is a
-    # distinct failure category from a malformed structure.
     if not _is_finite_number(yes_raw) or not _is_finite_number(no_raw):
         raise _ParseError(Outcome.NONFINITE_LOGPROB)
 
@@ -968,9 +801,6 @@ def _parse_exact_response(data: object, yes_id: int, no_id: int) -> float:
 
     sampled = entry.get('token')
     if sampled not in (yes_key, no_key, 'yes', 'no'):
-        # Static text only: the sampled token is endpoint-controlled model
-        # output and must not be echoed into logs. _safe_log so a broken
-        # logging handler can never discard a valid score.
         _safe_log(
             logging.DEBUG,
             'sampled token is not a canonical label; scoring from the label logprobs',
@@ -988,11 +818,6 @@ def _parse_topk_response(data: object) -> float:
     if score is None:
         raise _ParseError(Outcome.MISSING_LABEL_LOGPROB)
     return score
-
-
-# ---------------------------------------------------------------------------
-# In-flight accounting (shield's gauges, instance-scoped)
-# ---------------------------------------------------------------------------
 
 
 class _InFlightToken:
@@ -1059,8 +884,6 @@ class _InFlightTracker:
         try:
             current, _ = self._commit_entry(token)
             self._publish_safe(current, self.snapshot()[1])
-            # Re-read after publication so stale writers never lower the
-            # reported high water.
             _, high_water = self.snapshot()
             self._publish_safe(current, high_water)
         except BaseException:
@@ -1072,11 +895,6 @@ class _InFlightTracker:
         """Consume this request's accounting ownership exactly once."""
         current, _ = self._consume_token(token)
         self._publish_safe(current, self.snapshot()[1])
-
-
-# ---------------------------------------------------------------------------
-# Tuning-value degradation (per field)
-# ---------------------------------------------------------------------------
 
 
 def _coerce_positive_float(value: Any, default: float, field: str, log_name: str) -> float:
@@ -1107,11 +925,6 @@ def _coerce_positive_float(value: Any, default: float, field: str, log_name: str
         )
         return default
     return parsed
-
-
-# ---------------------------------------------------------------------------
-# Backend
-# ---------------------------------------------------------------------------
 
 
 async def _get_session() -> aiohttp.ClientSession:
@@ -1147,24 +960,13 @@ class LlmBackend:
         self._primary = spec.primary
         self._queries: dict[str, str] = dict(spec.kinds)
         self._api_key_env = spec.api_key_env
-        # Explicit None seams (e.g. a factory forwarding unset kwargs) fall
-        # back to the same defaults as omitted arguments.
         self._clock = clock if clock is not None else time.monotonic
         self._log_name = f'classifier {spec.classifier_id}'
 
         base_url = spec.base_url.strip().rstrip('/') if isinstance(spec.base_url, str) else ''
-        # The chat-completions URL is base_url + '/chat/completions'; the
-        # tokenize URL is derived by stripping '/chat/completions' and/or
-        # '/v1' path suffixes (vLLM mounts /tokenize at the server root).
         self._chat_url = f'{base_url}/chat/completions' if base_url else ''
         self._tokenize_url = _derive_tokenize_url(self._chat_url) if self._chat_url else None
 
-        # Two-tier validation, runtime tier: tuning values degrade
-        # independently with warnings (one malformed value never skips the
-        # others). read_timeout is each POST's aiohttp total; connect_timeout
-        # is applied as the aiohttp ``connect`` budget on every POST (the
-        # connection-establishment phase fails fast into the connect_timeout
-        # outcome), clamped to read_timeout so it can never exceed the total.
         self.read_timeout = _coerce_positive_float(
             spec.read_timeout, _DEFAULT_READ_TIMEOUT, 'read_timeout', self._log_name
         )
@@ -1187,30 +989,17 @@ class LlmBackend:
             )
             self.scoring = _SCORING_EXACT
 
-        # Aggregate wall-clock budget for one evaluation's internal calls,
-        # tracked as a deadline stamped at evaluate() entry. Exact mode
-        # stacks up to three POSTs (two tokenize + one inference) plus any
-        # per-key tokenize-lock wait; bounding their SUM keeps every
-        # evaluation's own fail-open classification strictly below the UDF's
-        # 60 s class backstop even when every call consumes its full budget.
-        # The 58 s cap absorbs aiohttp's whole-second timer ceiling. topk
-        # mode makes a single call already bounded by read_timeout < 60
-        # (wire-clamped to _MAX_WIRE_SECONDS) and tracks no deadline.
         if self.scoring == _SCORING_EXACT:
             self._request_budget = min(self.read_timeout * _EXACT_MODE_CALLS, _MAX_TOTAL_BUDGET)
         else:
             self._request_budget = None
 
-        # Credential resolution happens at CONSTRUCTION through CONFIG (never
-        # at parse time; the ruleset only ever names the env var). Failure to
-        # resolve degrades to "no Authorization header" — never a raise.
         self.api_key: Optional[str] = None
         try:
             config = (config_provider or CONFIG.instance)()
             if self._api_key_env:
                 self.api_key = config.get_optional_str(self._api_key_env)
         except Exception as exc:
-            # Exception type only — the message could carry endpoint/auth detail.
             _safe_log(
                 logging.WARNING,
                 '%s: failed to resolve api_key_env %r, Authorization header omitted (exception=%s)',
@@ -1228,8 +1017,6 @@ class LlmBackend:
         self._label_tokens = label_tokens if label_tokens is not None else _LABEL_TOKENS
         self._session_getter = session_getter if session_getter is not None else _get_session
         self._in_flight = _InFlightTracker(publish=publish_in_flight)
-        # Exact-mode capability failures are deterministic config problems:
-        # warn once per classifier, not per evaluation.
         self._capability_warned = False
 
     @property
@@ -1237,8 +1024,6 @@ class LlmBackend:
         """Kind names the config declares (for diagnostics; the UDF validates
         ``score_kind`` against the registry spec before dispatching)."""
         return tuple(self._queries)
-
-    # -- failure bookkeeping -------------------------------------------------
 
     def _fail(self, outcome: Outcome, permit: Optional[int], cell: dict, *, record_breaker: bool = True) -> None:
         """Record a failed-open inference: breaker + outcome classification.
@@ -1288,8 +1073,6 @@ class LlmBackend:
             _safe_log(logging.DEBUG, '%s: exact scoring capability failure', self._log_name)
         return None
 
-    # -- aggregate request budget ---------------------------------------------
-
     def _call_budget(self, deadline: Optional[float]) -> float:
         """Per-call aiohttp total for the next POST, capped by the remaining
         aggregate evaluation budget.
@@ -1316,8 +1099,6 @@ class LlmBackend:
             return 0.0
         return min(self.read_timeout, remaining, _MAX_WIRE_SECONDS)
 
-    # -- async entry point ---------------------------------------------------
-
     async def evaluate(self, text: str, kind: Optional[str] = None) -> LlmScoreResult:
         """Score ``text`` for ``kind`` (``None`` = the primary kind), fail-open.
 
@@ -1341,10 +1122,6 @@ class LlmBackend:
 
             key = kind_specific_key(self.classifier_id, kind_name, text_sha256(text))
             cell: dict = {}
-            # Aggregate deadline for this evaluation's internal calls (exact
-            # mode): every POST and every tokenize-resolution wait counts
-            # against it. A clock fault degrades to per-call budgets only —
-            # it must not prevent the request.
             deadline: Optional[float] = None
             try:
                 deadline_start = float(self._clock())
@@ -1359,9 +1136,6 @@ class LlmBackend:
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            # Belt-and-braces over the guard/memo plumbing: the structured
-            # paths classify every anticipated failure; nothing unexpected
-            # may escape. Exception type only.
             _safe_log(
                 logging.WARNING,
                 '%s: unexpected internal failure; failing open (exception=%s)',
@@ -1382,19 +1156,12 @@ class LlmBackend:
             cell['outcome'] = OUTCOME_SKIPPED_BREAKER_OPEN
             return None
 
-        # Flips True the moment a terminal outcome (success or classified
-        # failure) is committed for this permit; the boundaries below must
-        # never double-resolve or resolve a probe that already reported.
         resolved = {'value': False}
         try:
             score = await self._execute_request(text, query, permit, resolved, cell, deadline)
             resolved['value'] = True
             return score
         except Exception as exc:
-            # Universal fail-open boundary: an unexpected internal failure
-            # while holding a permit counts as a breaker-worthy malformed
-            # response (an endpoint that crashes the caller is not healthy),
-            # then fails open. Exception type only.
             if not resolved['value']:
                 _safe_log(
                     logging.WARNING,
@@ -1405,9 +1172,6 @@ class LlmBackend:
                 return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
             return None
         except BaseException:
-            # Cancellation (asyncio.CancelledError, KeyboardInterrupt):
-            # resolve any granted probe so HALF_OPEN cannot be stranded, then
-            # propagate — cancellation must not be swallowed.
             if not resolved['value']:
                 try:
                     self._breaker.abandon_probe(permit)
@@ -1438,19 +1202,10 @@ class LlmBackend:
 
         messages = _build_messages(self.instruct, query, text)
 
-        # Exact mode: resolve the canonical label tokens (cached per
-        # tokenize_url+model with a TTL re-validation bound on tokenizer
-        # drift), then build the mode-specific payload. The tokenizer uses
-        # the same auth headers as inference; each tokenize POST's wire
-        # total is capped by the remaining aggregate budget.
         yes_id = no_id = None
         if self.scoring == _SCORING_EXACT:
             tokenize_url = self._tokenize_url
             if tokenize_url is None:
-                # Unreachable: evaluate() skips unconfigured endpoints (empty
-                # chat URL) before the owner path, and a non-empty chat URL
-                # always derives a tokenize URL. Exact mode still refuses to
-                # pass a missing URL into tokenize I/O.
                 self._unsupported(permit, cell)
                 resolved['value'] = True
                 return None
@@ -1475,17 +1230,10 @@ class LlmBackend:
                 resolved['value'] = True
                 return None
             except _TokenizeTransportError as exc:
-                # Transport failures are breaker-worthy: a fully-down host
-                # trips the breaker even in exact mode.
                 self._fail(exc.outcome, permit, cell, record_breaker=not exc.breaker_recorded)
                 resolved['value'] = True
                 return None
             except _TokenizeBudgetExpired:
-                # The aggregate budget expired around the tokenize phase:
-                # fail open as read_timeout WITHOUT breaker evidence — this
-                # caller observed no failed transport (whoever actually
-                # POSTed already recorded theirs), and the budget is this
-                # backend's own scheduling constraint.
                 self._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
                 resolved['value'] = True
                 return None
@@ -1495,15 +1243,9 @@ class LlmBackend:
                 return None
 
             if yes_id is None or no_id is None:
-                # Unreachable: resolve() returns (int, int) or raises, and
-                # every failure path above returns. Kept explicit so exact
-                # mode cannot forward unset token ids into the payload or
-                # the parser.
                 self._unsupported(permit, cell)
                 resolved['value'] = True
                 return None
-            # Validated token ids, bound as plain ints for the payload and
-            # exact-mode parser below.
             yes_token_id, no_token_id = yes_id, no_id
 
             payload = {
@@ -1514,8 +1256,6 @@ class LlmBackend:
                 'logprobs': True,
                 'logprob_token_ids': [yes_token_id, no_token_id],
                 'return_tokens_as_token_ids': True,
-                # vLLM only surfaces logprob_token_ids entries when top_logprobs
-                # is also set (verified against the deployed endpoint).
                 'top_logprobs': 2,
             }
         else:
@@ -1528,22 +1268,12 @@ class LlmBackend:
                 'top_logprobs': 20,
             }
 
-        # Aggregate budget gate: a further POST could not complete before
-        # this evaluation's deadline (e.g. the tokenize lock wait consumed
-        # it). Classify read_timeout fail-open WITHOUT breaker evidence —
-        # no transport failure was observed by this caller; the caller whose
-        # POSTs actually timed out already recorded theirs. No admission is
-        # consumed for a call that is never issued.
         per_call_budget = self._call_budget(deadline)
         if per_call_budget <= 0:
             self._fail(Outcome.READ_TIMEOUT, permit, cell, record_breaker=False)
             resolved['value'] = True
             return None
 
-        # Atomically commit the request-start lease before issuing the POST.
-        # A later OPEN transition does not retroactively cancel this started
-        # call; its generation-scoped result remains stale and cannot mutate
-        # the newer breaker state.
         if not self._breaker.begin_request(permit):
             cell['outcome'] = OUTCOME_SKIPPED_BREAKER_OPEN
             resolved['value'] = True
@@ -1552,8 +1282,6 @@ class LlmBackend:
         in_flight_token = _InFlightToken()
         self._in_flight.enter(in_flight_token)
         try:
-            # Best-effort latency anchor: a clock fault must not prevent the
-            # request itself — duration is simply not reported.
             try:
                 start_value = _now()
                 start = float(start_value) if _is_finite_number(start_value) else None
@@ -1566,14 +1294,6 @@ class LlmBackend:
             transport_outcome: Optional[Outcome] = None
             response = None
             try:
-                # Redirects are refused: a 307/308 would replay this POST
-                # (including any auth header and the document) to another
-                # origin, breaking the one-POST-per-evaluation contract.
-                # The total is capped by the remaining aggregate budget so
-                # this POST can never push the evaluation past the UDF's
-                # class backstop; the connect budget applies only to the
-                # connection-establishment phase and can never exceed the
-                # total.
                 response = await session.post(
                     self._chat_url,
                     json=payload,
@@ -1598,15 +1318,10 @@ class LlmBackend:
                 transport_outcome = Outcome.CONNECTION_ERROR
 
             if transport_outcome is not None:
-                # The POST itself failed; no response object was produced, so
-                # there is nothing to release.
                 self._fail(transport_outcome, permit, cell)
                 resolved['value'] = True
                 return None
             if response is None:
-                # Defensive: the POST completed without producing a response
-                # object — classify as an unexplained transport fault and
-                # fail closed rather than dereference an absent response.
                 self._fail(Outcome.CONNECTION_ERROR, permit, cell)
                 resolved['value'] = True
                 return None
@@ -1626,8 +1341,6 @@ class LlmBackend:
                     resolved['value'] = True
                     return None
                 if status >= 300:
-                    # 3xx (redirects refused above) or other unexpected statuses
-                    # are unusable responses.
                     self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
                     resolved['value'] = True
                     return None
@@ -1635,9 +1348,6 @@ class LlmBackend:
                 try:
                     data = await response.json()
                 except asyncio.TimeoutError:
-                    # The aiohttp total covers the body read: a timeout while
-                    # reading is the same read_timeout transport evidence as
-                    # the POST phase — not a malformed payload.
                     self._fail(Outcome.READ_TIMEOUT, permit, cell)
                     resolved['value'] = True
                     return None
@@ -1646,12 +1356,8 @@ class LlmBackend:
                     resolved['value'] = True
                     return None
                 except aiohttp.ClientError:
-                    # Connection dropped or payload corrupted mid-body
-                    # (truncated chunked body, ServerDisconnectedError,
-                    # ClientPayloadError): transport evidence, classified
-                    # like the POST phase. This clause must stay AFTER the
-                    # ContentTypeError clause — ContentTypeError is itself a
-                    # ClientError subclass.
+                    # This clause must stay AFTER the ContentTypeError clause —
+                    # ContentTypeError is itself a ClientError subclass.
                     self._fail(Outcome.CONNECTION_ERROR, permit, cell)
                     resolved['value'] = True
                     return None
@@ -1670,10 +1376,6 @@ class LlmBackend:
                     resolved['value'] = True
                     return None
 
-                # Success — recorded only after the score is fully validated.
-                # Duration (the caller-owned inference-latency signal) is set
-                # only alongside a fresh, fully-validated score; a clock fault
-                # leaves it unset rather than fabricating a value.
                 self._breaker.record_success(permit)
                 resolved['value'] = True
                 try:
@@ -1687,9 +1389,6 @@ class LlmBackend:
                     pass
                 return score
             finally:
-                # Every exit from a produced response — HTTP error status,
-                # non-JSON body, malformed payload, success, or cancellation
-                # mid-body — releases the connection back to the pool.
                 _release_response(response)
         finally:
             self._in_flight.exit(in_flight_token)
