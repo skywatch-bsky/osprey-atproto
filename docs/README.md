@@ -22,3 +22,5 @@ For the complete list of pages, including user research personas, verification r
 - **Verify changes in Docker isolation:** Run `./scripts/smoke_public_boot.sh` when another deployment already uses the default container names and host ports.
 
 You can read the Markdown files in the repository or browse the mdBook site on GitHub Pages. To preview the site locally, run `mdbook serve --open` from the repository root. See [Edit the documentation](docs.md) for setup and build instructions.
+
+For bugs, feature ideas, documentation problems, and security reports, see [Getting help](support.md).

@@ -43,3 +43,17 @@ jobs:
         run: |
           uv run pre-commit install --install-hooks
           uv run pre-commit run --show-diff-on-failure --color=always --all-files
+
+      - name: Run feedback mirror script tests
+        run: uv run pytest tests/test_feedback_to_jira.py
+
+      - name: Lint workflows with pinned actionlint
+        run: |
+          set -eu
+          archive="$RUNNER_TEMP/actionlint-v1.7.7-linux-amd64.tar.gz"
+          curl --fail --location --silent --show-error \
+            --output "$archive" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  '"$archive" | sha256sum --check --status
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/actionlint" -color .github/workflows/feedback-to-jira.yml

@@ -1,0 +1,122 @@
+name: Bug report
+description: Report a problem with the stack, rules, plugins, or tooling
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Fill out the fields below so the report can be triaged quickly.
+
+        Statistical sidecars under `sidecars/` are a separate repository. Report their issues in that repository.
+
+        **Do not report security vulnerabilities with this form.** See [SECURITY.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/SECURITY.md) for the private reporting path.
+
+  - type: textarea
+    id: problem-description
+    attributes:
+      label: Problem description
+      description: A clear and concise description of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: To reproduce
+      description: Steps to reproduce the behavior, including the commands you ran.
+      placeholder: |
+        1. Started the stack with `docker compose ...` (or ran the command that failed)
+        2. Rule, UDF, or service involved
+        3. What you observed
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected behavior
+      description: A clear and concise description of what you expected to happen.
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Attach the relevant service logs (for example `docker compose logs osprey-worker`) or console output.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of the project does this affect?
+      options:
+        - worker
+        - ruleset
+        - plugins/UDFs
+        - compose setup
+        - tooling
+        - documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      description: How was the stack deployed when the problem occurred?
+      options:
+        - public default stack
+        - operator override
+        - isolated smoke script
+        - local commands only
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: For example, Ubuntu 24.04.
+    validations:
+      required: false
+
+  - type: input
+    id: docker-compose-versions
+    attributes:
+      label: Docker and Docker Compose version
+    validations:
+      required: false
+
+  - type: input
+    id: python-uv-versions
+    attributes:
+      label: Python and uv version
+      description: Only if the problem involves local commands.
+    validations:
+      required: false
+
+  - type: input
+    id: commit-or-release
+    attributes:
+      label: Commit or release version
+    validations:
+      required: false
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser
+      description: Only for documentation site issues.
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional context
+      description: Add any other context about the problem here.
+    validations:
+      required: false

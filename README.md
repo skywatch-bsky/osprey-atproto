@@ -99,4 +99,10 @@ The [classifier registry](example_rules/config/classifiers.yaml) lists the examp
 
 Start with the [documentation guide](docs/README.md), browse the [topic list](docs/SUMMARY.md), or read [how to update the docs](docs/docs.md). Read the Markdown files directly in the repository.
 
+## Getting help
+
+Bugs, feature ideas, and documentation problems go to the [issue tracker](https://github.com/skywatch-bsky/osprey-atproto/issues). Use the [Bug report form](https://github.com/skywatch-bsky/osprey-atproto/issues/new?template=bug_report.yml) or the [Feature request form](https://github.com/skywatch-bsky/osprey-atproto/issues/new?template=feature_request.md) so reports carry the details maintainers need. The full list of channels, including documentation fixes and the sidecar boundary, is in [Getting help](docs/support.md).
+
+Security vulnerabilities are never reported in a public issue. Follow [SECURITY.md](SECURITY.md) and use GitHub's private vulnerability reporting.
+
 See [LICENSE.md](LICENSE.md) for the Apache-2.0 license terms.

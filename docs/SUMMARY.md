@@ -30,4 +30,8 @@
 
 ---
 
+- [Getting help](support.md)
+
+---
+
 [Contribute to these docs](docs.md)

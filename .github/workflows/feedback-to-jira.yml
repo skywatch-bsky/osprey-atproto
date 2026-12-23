@@ -1,0 +1,49 @@
+name: Feedback to Jira
+
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: GitHub issue to mirror
+        required: true
+        type: string
+      dry_run:
+        description: Build payload only, no writes
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: feedback-to-jira-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mirror issue to Jira OSPFB
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+          ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+          ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
+          # Public site URL, not a secret; credentials come from the two secrets.
+          ATLASSIAN_BASE_URL: https://skywatch-blockparty.atlassian.net
+          ATLASSIAN_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+          ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(--issue-number "$ISSUE_NUMBER" --actor "$ACTOR")
+          if [ "$EVENT_NAME" = "issues" ]; then dry=false; else dry="${DRY_RUN_INPUT:-true}"; fi
+          if [ "$dry" = "true" ]; then args+=(--dry-run); fi
+          python3 scripts/feedback_to_jira.py "${args[@]}"
