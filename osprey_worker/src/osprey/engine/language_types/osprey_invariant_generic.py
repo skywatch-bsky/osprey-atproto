@@ -12,7 +12,7 @@ class OspreyInvariantGeneric(Generic[_T]):
     """
 
     def __class_getitem__(cls, args: Union[type, Tuple[type, ...]]) -> type:
-        generic_alias: Any = super().__class_getitem__(args)  # type: ignore
+        generic_alias: Any = super().__class_getitem__(args)
         params: Tuple[Any, ...] = generic_alias.__parameters__
         if len(params) > 0:
             if len(params) != 1:

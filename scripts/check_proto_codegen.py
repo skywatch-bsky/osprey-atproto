@@ -2,9 +2,10 @@
 
 Drives the documented generation path itself — ``gen-protos.sh`` with
 ``OSPREY_PROTO_OUT`` pointed at a temporary directory — then byte-compares
-every generated ``*_pb2*.py`` file against the committed tree under
-``osprey_rpc/src``. Exits 1 with a drift report (modified / missing /
-unexpected) so a stale ``*_pb2*.py`` can never merge unnoticed.
+every generated ``*_pb2*.py`` / ``*_pb2*.pyi`` file against the committed tree
+under ``osprey_rpc/src``. Exits 1 with a drift report (modified / missing /
+unexpected) so a stale ``*_pb2*.py`` or ``*_pb2*.pyi`` can never merge
+unnoticed.
 
 Run from the repo root with the workspace environment:
     uv run python scripts/check_proto_codegen.py
@@ -31,14 +32,20 @@ GEN_SCRIPT = REPO_ROOT / 'gen-protos.sh'
 COMMITTED_SRC = REPO_ROOT / 'osprey_rpc' / 'src'
 
 GENERATED_PATTERN = '*_pb2*.py'
+GENERATED_PYI_PATTERN = '*_pb2*.pyi'
+
+
+def _is_generated(rel: str) -> bool:
+    name = Path(rel).name
+    return fnmatch.fnmatch(name, GENERATED_PATTERN) or fnmatch.fnmatch(name, GENERATED_PYI_PATTERN)
 
 
 def collect_generated(root: Path) -> dict[str, bytes]:
-    return collect_files(root)
+    return collect_files(root, _is_generated)
 
 
 def collect_committed(root: Path) -> dict[str, bytes]:
-    return collect_files(root, lambda rel: fnmatch.fnmatch(Path(rel).name, GENERATED_PATTERN))
+    return collect_files(root, _is_generated)
 
 
 def collect_files(root: Path, predicate: Callable[[str], bool] | None = None) -> dict[str, bytes]:
@@ -90,7 +97,7 @@ def main() -> None:
     labels = (
         ('modified', 'differs from a clean regeneration'),
         ('missing', 'generated but absent from osprey_rpc/src'),
-        ('unexpected', 'committed *_pb2*.py that regeneration does not produce'),
+        ('unexpected', 'committed *_pb2*.py(i) file that regeneration does not produce'),
     )
     for key, label in labels:
         entries = drift[key]

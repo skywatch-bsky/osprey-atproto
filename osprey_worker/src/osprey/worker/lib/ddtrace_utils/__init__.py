@@ -7,7 +7,6 @@ from typing import Any, Callable, Dict, Optional, TypeVar, Union
 import ddtrace
 from ddtrace.trace import Span
 from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage
-
 from osprey.worker.lib.ddtrace_utils.internal.globals import baggage_manager, baggage_propagator  # noqa: F401
 
 F = TypeVar('F', bound=Callable[..., Any])

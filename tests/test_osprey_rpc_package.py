@@ -15,7 +15,7 @@ on release publishes):
   ``*_grpc`` modules exercises the ``grpcio`` dependency; ``*_pb2`` alone
   would need only ``protobuf``.
 - The wheel METADATA declares the pinned dependency ranges and the
-  package ships ``py.typed``.
+  package ships ``py.typed`` plus the generated ``*_pb2*.pyi`` stubs.
 """
 
 from __future__ import annotations
@@ -76,6 +76,10 @@ def test_wheel_installs_and_imports(tmp_path: Path) -> None:
         expected = {Requirement(req) for req in EXPECTED_REQUIRES}
         assert requires == expected, f'wheel METADATA requirements drifted: {requires}'
         assert 'osprey/rpc/py.typed' in names, 'wheel does not ship py.typed'
+        assert 'osprey/rpc/common/v1/verdicts_pb2.pyi' in names, 'wheel does not ship verdicts pyi stub'
+        assert 'osprey/rpc/common/v1/execution_result_pb2.pyi' in names, (
+            'wheel does not ship execution_result pyi stub'
+        )
 
     venv_dir = tmp_path / 'venv'
     subprocess.run(['uv', 'venv', str(venv_dir)], check=True, capture_output=True)

@@ -18,6 +18,7 @@ from typing import (
     Type,
     TypeAlias,
     TypeVar,
+    cast,
 )
 
 from google.protobuf.timestamp_pb2 import Timestamp
@@ -306,7 +307,7 @@ class ExecutionContext:
                     )
                     continue
                 custom_extracted_feature = effect_type.build_custom_extracted_feature_from_list(
-                    type_checked_list
+                    cast('list[Any]', type_checked_list)
                 )
                 self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_key=False)
 

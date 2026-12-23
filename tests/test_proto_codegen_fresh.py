@@ -41,8 +41,10 @@ KEPT_PROTOS = (
 
 KEPT_GENERATED = (
     'osprey/rpc/common/v1/execution_result_pb2.py',
+    'osprey/rpc/common/v1/execution_result_pb2.pyi',
     'osprey/rpc/common/v1/execution_result_pb2_grpc.py',
     'osprey/rpc/common/v1/verdicts_pb2.py',
+    'osprey/rpc/common/v1/verdicts_pb2.pyi',
     'osprey/rpc/common/v1/verdicts_pb2_grpc.py',
 )
 

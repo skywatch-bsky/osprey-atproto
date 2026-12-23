@@ -1,50 +1,6 @@
 {
   "version": 0,
   "files": {
-    "osprey_worker/src/osprey/async_worker/executor.py": [
-      {
-        "rule": "invalid-type-form",
-        "startColumn": 19,
-        "endColumn": 31,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-attribute",
-        "startColumn": 31,
-        "endColumn": 45,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-type-form",
-        "startColumn": 23,
-        "endColumn": 35,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-attribute",
-        "startColumn": 26,
-        "endColumn": 44,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-attribute",
-        "startColumn": 14,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-attribute",
-        "startColumn": 75,
-        "endColumn": 94,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-attribute",
-        "startColumn": 24,
-        "endColumn": 49,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/async_worker/stdlib_udfs/async_mx_lookup.py": [
       {
         "rule": "missing-union-attribute",
@@ -133,20 +89,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/engine/executor/execution_context.py": [
-      {
-        "rule": "import-not-found",
-        "startColumn": 46,
-        "endColumn": 54,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 96,
-        "endColumn": 113,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/engine/executor/execution_plan.py": [
       {
         "rule": "no-matching-overload",
@@ -207,14 +149,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/engine/language_types/osprey_invariant_generic.py": [
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 62,
-        "endColumn": 77,
-        "lineCount": 1
-      }
-    ],
     "osprey_worker/src/osprey/engine/language_types/post_execution_convertible.py": [
       {
         "rule": "invalid-argument-type",
@@ -228,22 +162,6 @@
         "rule": "missing-attribute",
         "startColumn": 32,
         "endColumn": 39,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/engine/stdlib/udfs/labels.py": [
-      {
-        "rule": "unused-type-ignore-comment",
-        "startColumn": 114,
-        "endColumn": 128,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/engine/stdlib/udfs/rules.py": [
-      {
-        "rule": "invalid-type-form",
-        "startColumn": 84,
-        "endColumn": 96,
         "lineCount": 1
       }
     ],
@@ -262,12 +180,6 @@
       }
     ],
     "osprey_worker/src/osprey/engine/udf/base.py": [
-      {
-        "rule": "invalid-type-form",
-        "startColumn": 85,
-        "endColumn": 97,
-        "lineCount": 1
-      },
       {
         "rule": "unused-type-ignore-comment",
         "startColumn": 32,
@@ -335,12 +247,6 @@
     ],
     "osprey_worker/src/osprey/worker/lib/abilities.py": [
       {
-        "rule": "incompatible-method-override",
-        "startColumn": 8,
-        "endColumn": 79,
-        "lineCount": 1
-      },
-      {
         "rule": "lost-keyword-for-regular-parameter",
         "startColumn": 8,
         "endColumn": 38,
@@ -375,21 +281,7 @@
       {
         "rule": "invalid-argument-type",
         "startColumn": 16,
-        "endColumn": 31,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 16,
         "endColumn": 39,
-        "lineCount": 1
-      }
-    ],
-    "osprey_worker/src/osprey/worker/lib/ddtrace_utils/__init__.py": [
-      {
-        "rule": "missing-attribute",
-        "startColumn": 4,
-        "endColumn": 15,
         "lineCount": 1
       }
     ],
@@ -519,20 +411,6 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/worker/lib/storage/bulk_action_task.py": [
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 34,
-        "endColumn": 5,
-        "lineCount": 4
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 35,
-        "endColumn": 5,
-        "lineCount": 6
-      }
-    ],
     "osprey_worker/src/osprey/worker/lib/storage/postgres.py": [
       {
         "rule": "unused-type-ignore-comment",
@@ -605,87 +483,7 @@
         "lineCount": 1
       }
     ],
-    "osprey_worker/src/osprey/worker/sinks/utils/acking_contexts_base.py": [
-      {
-        "rule": "import-not-found",
-        "startColumn": 46,
-        "endColumn": 54,
-        "lineCount": 1
-      }
-    ],
     "skywatch_plugins/src/output_sinks/async_clickhouse_execution_results_sink.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 24,
-        "endColumn": 46,
-        "lineCount": 1
-      },
       {
         "rule": "missing-union-attribute",
         "startColumn": 16,
@@ -704,102 +502,6 @@
         "rule": "missing-union-attribute",
         "startColumn": 16,
         "endColumn": 48,
-        "lineCount": 1
-      }
-    ],
-    "skywatch_plugins/src/udfs/cache.py": [
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 16,
-        "endColumn": 27,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 20,
-        "endColumn": 47,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-assignment",
-        "startColumn": 25,
-        "endColumn": 70,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 20,
-        "endColumn": 47,
-        "lineCount": 1
-      }
-    ],
-    "skywatch_plugins/src/udfs/shield.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 38,
-        "endColumn": 40,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 37,
-        "endColumn": 39,
-        "lineCount": 1
-      },
-      {
-        "rule": "not-subscriptable",
-        "startColumn": 23,
-        "endColumn": 32,
-        "lineCount": 1
-      },
-      {
-        "rule": "not-subscriptable",
-        "startColumn": 34,
-        "endColumn": 43,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 41,
-        "endColumn": 54,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 20,
-        "endColumn": 33,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 21,
-        "endColumn": 36,
-        "lineCount": 1
-      },
-      {
-        "rule": "missing-union-attribute",
-        "startColumn": 29,
-        "endColumn": 42,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 56,
-        "endColumn": 62,
-        "lineCount": 1
-      },
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 64,
-        "endColumn": 69,
-        "lineCount": 1
-      }
-    ],
-    "skywatch_plugins/src/udfs/spam_title.py": [
-      {
-        "rule": "invalid-argument-type",
-        "startColumn": 13,
-        "endColumn": 33,
         "lineCount": 1
       }
     ],

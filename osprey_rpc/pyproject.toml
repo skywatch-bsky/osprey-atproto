@@ -16,4 +16,4 @@ include = ["osprey.rpc", "osprey.rpc.*"]
 namespaces = true
 
 [tool.setuptools.package-data]
-"*" = ["py.typed"]
+"*" = ["py.typed", "*.pyi"]

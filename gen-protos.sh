@@ -10,4 +10,4 @@ cd "$(dirname "$0")"
 
 glob=(./proto/osprey/**/*.proto)
 out_dir="${OSPREY_PROTO_OUT:-osprey_rpc/src}"
-uv run -m grpc_tools.protoc --proto_path=proto --python_out="$out_dir" --grpc_python_out="$out_dir" "${glob[@]}"
+uv run -m grpc_tools.protoc --proto_path=proto --python_out="$out_dir" --pyi_out="$out_dir" --grpc_python_out="$out_dir" "${glob[@]}"

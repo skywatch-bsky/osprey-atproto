@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Type
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Type, TypeVar
 
 from osprey.engine.ast.grammar import ASTNode
 
@@ -6,6 +6,8 @@ if TYPE_CHECKING:
     from osprey.engine.ast_validator.validation_context import ValidatedSources
 
     from .node_executor._base_node_executor import BaseNodeExecutor
+
+BaseNodeExecutorT = TypeVar('BaseNodeExecutorT', bound='BaseNodeExecutor[Any, Any]')
 
 
 class NodeExecutorRegistry:
@@ -23,18 +25,14 @@ class NodeExecutorRegistry:
         return cls._instance
 
     @classmethod
-    def register_globally(
-        cls, node_executor: Type['BaseNodeExecutor[Any, Any]']
-    ) -> Type['BaseNodeExecutor[Any, Any]']:
+    def register_globally(cls, node_executor: Type[BaseNodeExecutorT]) -> Type[BaseNodeExecutorT]:
         """Registers a node executor with the global node executor registry."""
         return cls.get_instance().register(node_executor)
 
     def __init__(self) -> None:
         self._registered_executors: Dict[Type[ASTNode], Type['BaseNodeExecutor[Any, Any]']] = {}
 
-    def register(
-        self, node_executor: Type['BaseNodeExecutor[Any, Any]']
-    ) -> Type['BaseNodeExecutor[Any, Any]']:
+    def register(self, node_executor: Type[BaseNodeExecutorT]) -> Type[BaseNodeExecutorT]:
         """Registers a node executor with this node executor registry, throwing an error if an executor has already
         been registered for a given node-type."""
         node_type = node_executor.node_type

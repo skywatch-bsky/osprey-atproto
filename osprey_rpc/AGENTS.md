@@ -3,7 +3,7 @@
 Last verified: 2026-12-20
 
 ## Source-of-truth contract
-Every file matching `*_pb2*.py` is GENERATED from repository-root `proto/` sources. Never hand-edit generated files: fixes there disappear on regeneration and desynchronize the committed tree from `./gen-protos.sh`.
+Every file matching `*_pb2*.py` or `*_pb2*.pyi` is GENERATED from repository-root `proto/` sources. Never hand-edit generated files: fixes there disappear on regeneration and desynchronize the committed tree from `./gen-protos.sh`.
 
 Edit the relevant `.proto` source, then run `./gen-protos.sh` from the repository root and commit the `.proto` change together with the regenerated bindings — the freshness guard fails on any tree where they disagree.
 

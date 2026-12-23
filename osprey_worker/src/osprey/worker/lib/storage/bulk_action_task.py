@@ -35,7 +35,7 @@ class BulkActionJob(Model):
 
     id: int = Column(BigInteger, primary_key=True)
     user_id: str = Column(Text, nullable=False)
-    status: BulkActionJobStatus = Column(
+    status: BulkActionJobStatus = Column(  # ty: ignore[invalid-assignment]
         Enum(
             BulkActionJobStatus,
             name='job_status',
@@ -180,7 +180,7 @@ class BulkActionTask(Model):
 
     id: int = Column(BigInteger, primary_key=True)
     job_id: int = Column(BigInteger, nullable=False)
-    status: BulkActionTaskStatus = Column(
+    status: BulkActionTaskStatus = Column(  # ty: ignore[invalid-assignment]
         Enum(
             BulkActionTaskStatus,
             name='task_status',
