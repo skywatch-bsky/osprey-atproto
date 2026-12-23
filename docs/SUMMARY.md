@@ -25,13 +25,8 @@
   - [Workflow](development/workflow.md)
   - [Tools Overview](development/tools.md)
   - [Troubleshooting](development/troubleshooting.md)
-  - [IDE Setup](development/ide.md)
+  - [Polytoken Setup](development/polytoken-setup.md)
   - [Async Runtime](development/async-runtime.md)
-  - [Python 3.14 Verification](development/python-314-verification.md)
-
----
-
-- [User Research and Personas](user_personas.md)
 
 ---
 

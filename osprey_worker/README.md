@@ -44,7 +44,7 @@ This includes tests nested under the source tree. Some legacy storage tests requ
 
 The async-runtime and worker property suites use local fakes and do not require Kafka, Pub/Sub, Redis, or Postgres services. The rules-data requirement still applies to startup-audit tests.
 
-See the [Python verification notes](../docs/development/python-314-verification.md) for known suite limitations. A successful test run ends with a pytest summary and no failures or errors.
+A successful test run ends with a pytest summary and no failures or errors.
 
 Run the workspace tests and worker lint and format checks from the repository root:
 

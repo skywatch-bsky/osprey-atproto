@@ -10,4 +10,4 @@ Why does Osprey use SML ("Some Madeup Language") instead of plain Python? SML's 
 
 - **Types are checked before rules run.** `ValidateStaticTypes` (`osprey_worker/src/osprey/engine/ast_validator/validators/validate_static_types.py`) and `ValidateCallRValue` (`osprey_worker/src/osprey/engine/ast_validator/validators/validate_call_rvalue.py`) validate feature types, argument types, and call return values when the engine compiles a ruleset. Type mismatches and misused return values fail at validation or startup time rather than surfacing as runtime errors in production the first time a rare branch executes.
 
-Because SML is a strict subset of Python syntax, setting your editor to Python mode provides usable syntax highlighting for `.sml` files. See [IDE Setup](../development/ide.md) for editor configuration.
+Because SML uses a restricted subset of Python syntax, an editor's Python mode can provide basic highlighting for `.sml` files. Highlighting does not validate SML; use the repository's rule checks to validate syntax and types.

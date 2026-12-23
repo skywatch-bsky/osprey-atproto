@@ -126,9 +126,8 @@ uv run example_data/atproto_fixtures.py         # JSONL to stdout
 - [Development Workflow](development/workflow.md) — worktree and branch workflow, quality gates, and testing.
 - [Development Tools Overview](development/tools.md) — Ruff, ty, pre-commit, uv, and script conventions.
 - [Troubleshooting](development/troubleshooting.md) — common setup and runtime failures and fixes.
-- [IDE Setup](development/ide.md) — VS Code configuration aligned with the CLI gates.
+- [Polytoken Setup](development/polytoken-setup.md) — official setup links and optional agent-assisted coding guidance.
 - [Async Runtime](development/async-runtime.md) — startup, concurrency, Kafka acknowledgement, and sink execution.
-- [Python 3.14 Verification](development/python-314-verification.md) — dated verification record for the Python 3.14 migration.
 
 For engine and integration topics, see [Concepts](concepts.md), [Writing Rules](rules/index.md), and [Integration Guide](integration/index.md).
 
@@ -141,4 +140,4 @@ For engine and integration topics, see [Concepts](concepts.md), [Writing Rules](
 ## Next steps
 
 - Explore the workspace: `osprey_worker/` (rules engine and async runtime), `osprey_rpc/` (protobuf definitions), `skywatch_plugins/` (UDFs, services, sinks), and `example_rules/` (default ruleset).
-- Configure your editor with [IDE Setup](development/ide.md).
+- If you use Polytoken, follow the [Polytoken setup guide](development/polytoken-setup.md).
