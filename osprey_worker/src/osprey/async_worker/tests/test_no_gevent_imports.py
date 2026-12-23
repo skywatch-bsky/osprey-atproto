@@ -13,7 +13,6 @@ import sys
 
 import pytest
 
-# Modules that must not pull in gevent through osprey code.
 _ASYNC_WORKER_MODULES = [
     'osprey.async_worker.engine',
     'osprey.async_worker.executor',
@@ -21,8 +20,6 @@ _ASYNC_WORKER_MODULES = [
     'osprey.async_worker.sinks.sink.input_stream',
 ]
 
-# Third-party modules that legitimately import gevent (to detect monkey-patching).
-# These are not our code and we can't control them.
 _ALLOWED_GEVENT_IMPORTERS = frozenset(
     {
         'sentry_sdk',
@@ -38,7 +35,6 @@ def test_no_osprey_gevent_import(module: str) -> None:
     Third-party libraries (sentry_sdk, ddtrace) may import gevent for
     detection purposes — those are allowed.
     """
-    # Use a script that tracks WHO imports gevent first.
     script = (
         f'import sys\n'
         f'class _Tracker:\n'

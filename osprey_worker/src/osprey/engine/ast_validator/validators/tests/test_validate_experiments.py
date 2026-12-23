@@ -15,7 +15,6 @@ pytestmark = [
     pytest.mark.use_validators(
         [
             ValidateExperiments,
-            # Dependencies of ValidateExperiments
             ValidateCallKwargs,
             UniqueStoredNames,
         ]

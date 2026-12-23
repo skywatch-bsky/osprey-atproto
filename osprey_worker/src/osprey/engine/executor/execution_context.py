@@ -123,12 +123,10 @@ class ExecutionContext:
         self._pending_executions: Set[DependencyChain] = set()
         self._resolved_node_values: Dict[int, NodeResult] = {}
         self._visited_executions: Set[DependencyChain] = set()
-        # a k/v store of effects, by effect type
         self._effects: DefaultDict[Type[EffectBase], List[EffectBase]] = defaultdict(list)
         self._external_service_accessors_by_getter_id: Dict[int, PlainExternalServiceAccessor[Any, Any]] = {}
         self._dependency_dag = TopologicalSorter()
         self._chain_by_id: Dict[int, DependencyChain] = {}
-        # feature name -> serializable feature
         self._custom_extracted_features: Dict[str, Any] = {}
         self._rule_audit_entries: List[WhenRulesAuditEntry] = []
         self._async_external_service_accessors_by_getter_id: Dict[int, Any] = {}
@@ -151,7 +149,6 @@ class ExecutionContext:
         failed, will either raise a NodeFailurePropagationException (default) or return None (if
         return_none_for_failed_values is True).
         """
-        # We need to check this on the original node, not (say) the assignment node if this is a Name.
         should_unwrap = self._execution_graph.should_unwrap(node)
 
         if isinstance(node, Name):
@@ -293,28 +290,16 @@ class ExecutionContext:
         be excluded and an error will be logged.
         """
 
-        # first we collect all of the custom extracted features from the effects and adds them to the context.
-        # this is idempotent, because we override `error_on_duplicate_key` to False when adding the custom extracted features
         for effect_type, effect_list in self._effects.items():
-            # If the EffectToCustomExtractedFeatureBase matches, then we can collect these effect values
-            # into a custom extracted feature meant for lists and pack them into the extracted_features dict
             if issubclass(effect_type, EffectToCustomExtractedFeatureBase):
-                # extra type asserting
                 type_checked_list = [effect for effect in effect_list if isinstance(effect, effect_type)]
                 if type_checked_list != effect_list:
-                    # we don't want to raise an error because that would break the creation of the execution results.
-                    # instead we will log an error and just ignore this effect.
                     logger.error(
                         f'{effect_type.__name__} effect list contained an invalid type! this should not be possible'
                     )
                     continue
                 custom_extracted_feature = effect_type.build_custom_extracted_feature_from_list(type_checked_list)
                 self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_key=False)
-                # NOTE(ayubun): to add more types of effect-supported custom extracted features, we can add more `elif`s here
-
-        # NOTE(ayubun): we collect outputs as the base extracted features, and compare against all custom extracted features
-        # for any conflicting keys. we prepend a double underscore to the custom extracted feature keys to do our best to avoid conflicts.
-        # i'm *pretty sure* that it's not possible for double underscored features to be outputted by the executor, but might as well be safe!
 
         base_extracted_features = self.get_outputs()
         conflicting_keys = set(base_extracted_features.keys()).intersection(set(self._custom_extracted_features.keys()))
@@ -325,8 +310,6 @@ class ExecutionContext:
                 f'{", ".join(conflicting_keys)}'
             )
 
-        # NOTE(ayubun): finally, we can return the base and custom combined. with python's union operator, dicts on the right side
-        # will override ones on the left side in the event of any key conflicts
         return self._custom_extracted_features | base_extracted_features
 
     def get_udf_helper(self, udf: HasHelperInternal[HelperT]) -> HelperT:
@@ -338,7 +321,6 @@ class ExecutionContext:
     ) -> PlainExternalServiceAccessor[KeyT, ValueT]:
         """Given an external service, wraps that service in an accessor that ensures that requests to the service are
         cached and debounced by key within this execution."""
-        # No need to lock since not doing any IO
         accessor = self._external_service_accessors_by_getter_id.get(id(external_service))
         if accessor is None:
             accessor = PlainExternalServiceAccessor(external_service)
@@ -350,8 +332,6 @@ class ExecutionContext:
         self, external_service: 'AsyncExternalService[KeyT, ValueT]'
     ) -> 'AsyncExternalServiceAccessor[KeyT, ValueT]':
         """Async version of get_external_service_accessor, using asyncio.Future for caching."""
-        # Imported lazily: the async accessor lives in the vendored async
-        # worker package, which only exists in workspaces that install it.
         from osprey.async_worker.lib.external_service import (
             ExternalServiceAccessor as AsyncExternalServiceAccessor,
         )
@@ -390,7 +370,6 @@ class Action:
         )
 
     def to_dict(self) -> Dict[str, Any]:
-        # secret data intentionally left out
         return {
             'action_id': self.action_id,
             'action_name': self.action_name,
@@ -421,11 +400,8 @@ class ExecutionResult:
 
     extracted_features: Dict[str, Any]
     action: Action
-    # A k/v store of effects, by effect class type
     effects: Mapping[Type[EffectBase], Sequence[EffectBase]]
     error_infos: Sequence[NodeErrorInfo]
-    # leaving it up to the users of `validator_results`, but maybe we want to enforce
-    # some kind of typing when outputting `validator_results`
     validator_results: Dict[Any, Any] = field(default_factory=dict)
     sample_rate: int = 100
     trace_id: Optional[str] = None

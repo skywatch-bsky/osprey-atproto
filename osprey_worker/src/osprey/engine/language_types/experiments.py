@@ -6,19 +6,8 @@ from osprey.engine.utils.types import add_slots
 from .entities import EntityT
 from .post_execution_convertible import PostExecutionConvertible
 
-# TODO allow use of tuples as post execution convertibles
-# Osprey UI doesn't recognize tuples. We will use a list for now.
-# The content of the list will be strs with the keys denoted below by the commented out named tuple.
-# ExperimentPostExecutionResultT = namedtuple(
-#     'ExperimentPostExecutionResultT', [
-#       'name', 'entity_id', 'entity_type',
-#       'resolved_bucket', 'resolved_bucket_index', 'version'
-# ]
-# )
-
-
-NOT_IN_EXPERIMENT_BUCKET = ''  # empty string bucket names means the entity is not in the experiment
-NOT_IN_EXPERIMENT_BUCKET_INDEX = -1  # bucket index value for entities not in the experiment
+NOT_IN_EXPERIMENT_BUCKET = ''
+NOT_IN_EXPERIMENT_BUCKET_INDEX = -1
 
 
 @add_slots

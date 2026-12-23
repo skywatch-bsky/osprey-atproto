@@ -43,9 +43,6 @@ class CustomExtractedFeature(ABC, Generic[SerializableT]):
         ...
 
 
-# !! default custom extracted features !!
-
-
 @dataclass
 class ActionIdExtractedFeature(CustomExtractedFeature[int]):
     action_id: int

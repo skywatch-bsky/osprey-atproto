@@ -50,7 +50,6 @@ class TestEffect(EffectToCustomExtractedFeatureBase[List[str]]):
 
     @classmethod
     def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
-        # isinstance check just helps with typing. it shouldn't be possible for it to fail because of the Self type
         return TestEffectsExtractedFeature(values=[value for value in values if isinstance(value, TestEffect)])
 
 
@@ -137,7 +136,6 @@ def test_execution_context_effect_processing_with_invalid_types():
                 invalid_effect = InvalidEffect(value='invalid')
 
                 effect_list = [valid_effect_1, invalid_effect, valid_effect_2]
-                # we mismatch the type here (this should never happen but just in case)
                 context._effects[TestEffect] = effect_list
 
                 with patch('osprey.engine.executor.execution_context.logger') as mock_logger:

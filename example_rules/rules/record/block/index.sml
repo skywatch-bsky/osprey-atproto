@@ -1,5 +1,3 @@
-# Example ruleset — block rules.
-
 Import(
   rules=[
     'models/base.sml',

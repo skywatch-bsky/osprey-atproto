@@ -11,7 +11,6 @@ from osprey.engine.udf.registry import UDFRegistry
 
 
 class Arguments(ArgumentsBase):
-    # this is checking that the arguments are hashable
     message: str = ''
     some_list: List[str] = []
 
@@ -63,7 +62,6 @@ def test_helper_reuses_service_with_complex_key(execute: ExecuteFunction) -> Non
         udf_helpers=helpers,
     )
 
-    # the service should only be called once even though two different udfs access it
     assert 1 == data['r1'] == data['r2']
 
 

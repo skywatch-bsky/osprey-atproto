@@ -1,6 +1,3 @@
-# Test-specific docker-compose that extends the main one
-# Usage: docker compose -f docker-compose.yaml -f docker-compose.test.yaml --profile test <command>
-
 services:
   test-db-creator:
     image: postgres:18

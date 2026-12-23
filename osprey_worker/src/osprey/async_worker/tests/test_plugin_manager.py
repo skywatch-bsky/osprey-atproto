@@ -171,8 +171,6 @@ def test_bootstrap_applies_register_udf_helpers_bindings() -> None:
         bound_config = Config({})
         _registry, helpers = pm.bootstrap_async_udfs(config=bound_config)
         assert captured == [bound_config], 'register_udf_helpers must receive the config'
-        # UDFHelpers.get_udf_helper expects an instance (it calls type()).
-        # Inspect the underlying dict directly since _StubUDF is not instantiable.
         assert helpers._helpers[_StubUDF] is helper
     finally:
         pm.plugin_manager.unregister(plugin)
@@ -206,7 +204,6 @@ def test_bootstrap_swallows_exceptions_from_register_udf_helpers() -> None:
     try:
         bound_config = Config({})
         registry, _helpers = pm.bootstrap_async_udfs(config=bound_config)
-        # Standard UDFs still resolved despite the broken hook.
         assert registry.get('JsonData') is JsonData
     finally:
         pm.plugin_manager.unregister(plugin)
@@ -221,21 +218,17 @@ def test_no_residual_register_labels_service_or_provider_hookspec() -> None:
     )
 
 
-# Absent configuration keeps both inherited native UDF defaults at 2.0
 def test_absent_config_keeps_native_udf_defaults_at_two() -> None:
     """bootstrap with config=None and Config({}) leaves both native base defaults at 2.0."""
-    # config=None case
     pm.bootstrap_async_udfs(config=None)
     assert AsyncUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
     assert AsyncBatchableUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
 
-    # Config({}) case (initialized config with no timeout key)
     pm.bootstrap_async_udfs(config=Config({}))
     assert AsyncUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
     assert AsyncBatchableUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
 
 
-# A positive finite configured timeout changes both inherited defaults
 def test_positive_finite_config_changes_native_udf_defaults() -> None:
     """a numeric string under OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT becomes the timeout on both native bases."""
     config = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': '3.5'})
@@ -244,7 +237,6 @@ def test_positive_finite_config_changes_native_udf_defaults() -> None:
     assert AsyncBatchableUDFBase.timeout == 3.5
 
 
-# Direct and inherited UDF timeout overrides win over the configured default
 def test_direct_and_inherited_udf_timeout_overrides_win() -> None:
     """define one direct override and one concrete udf inheriting an override from an
     intermediate plugin base; bootstrap with a different configured default and assert
@@ -257,16 +249,14 @@ def test_direct_and_inherited_udf_timeout_overrides_win() -> None:
         timeout = 2.5
 
     class InheritedOverrideUDF(PluginBaseUDF):
-        pass  # Inherits timeout = 2.5
+        pass
 
     config = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': '5.0'})
     pm.bootstrap_async_udfs(config=config)
 
-    # Native base defaults changed to 5.0
     assert AsyncUDFBase.timeout == 5.0
     assert AsyncBatchableUDFBase.timeout == 5.0
 
-    # But direct and inherited overrides remain unchanged
     assert DirectOverrideUDF.timeout == 1.5
     assert InheritedOverrideUDF.timeout == 2.5
 
@@ -307,7 +297,6 @@ def test_invalid_registered_udf_timeout_override_fails_bootstrap(
         pm.plugin_manager.unregister(plugin)
 
 
-# Malformed, non-positive, and non-finite timeout values fail before mutation
 @pytest.mark.parametrize(
     'config_value,expected_exception',
     [
@@ -324,29 +313,24 @@ def test_invalid_timeout_config_fails_before_mutation(config_value: str, expecte
     config = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': config_value})
     with pytest.raises(expected_exception, match='OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT'):
         pm.bootstrap_async_udfs(config=config)
-    # Verify state unchanged
     assert AsyncUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
     assert AsyncBatchableUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
 
 
-# Repeated bootstrap replaces prior timeout defaults without leaking state
 def test_repeated_bootstrap_replaces_prior_timeout_default() -> None:
     """bootstrap with one configured value, then another, then config=None;
     assert each call replaces only the inherited base defaults solely through bootstrap behavior."""
 
-    # First bootstrap with 3.0
     config1 = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': '3.0'})
     pm.bootstrap_async_udfs(config=config1)
     assert AsyncUDFBase.timeout == 3.0
     assert AsyncBatchableUDFBase.timeout == 3.0
 
-    # Second bootstrap with 4.5 (no manual reset; bootstrap must replace 3.0 with 4.5)
     config2 = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': '4.5'})
     pm.bootstrap_async_udfs(config=config2)
     assert AsyncUDFBase.timeout == 4.5
     assert AsyncBatchableUDFBase.timeout == 4.5
 
-    # Final bootstrap with config=None (no manual reset; bootstrap must restore 2.0)
     pm.bootstrap_async_udfs(config=None)
     assert AsyncUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT
     assert AsyncBatchableUDFBase.timeout == DEFAULT_ASYNC_UDF_TIMEOUT

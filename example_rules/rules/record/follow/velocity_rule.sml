@@ -1,16 +1,3 @@
-# Example ruleset — follow velocity rule.
-#
-# Demonstrates:
-#   - IncrementWindow over follow creations (Redis-backed; see the post
-#     velocity rule for the documented silent-zero failure mode)
-#   - AtprotoList, the second effect type: adds the user to a moderation
-#     list in addition to labeling
-#   - apply_if= deduplication guard on both effects
-#
-# The list URI below is a placeholder pointing at the emission identity's
-# (OSPREY_BLUESKY_LABELER_DID) list; operators must point it at a list the
-# emission account actually owns.
-
 Import(
   rules=[
     'models/base.sml',

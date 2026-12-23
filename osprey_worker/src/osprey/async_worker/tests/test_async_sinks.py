@@ -27,8 +27,6 @@ def _make_result(action_id: int = 1, action_name: str = 'test') -> ExecutionResu
     )
 
 
-# --- AsyncStaticInputStream ---
-
 
 @pytest.mark.asyncio
 async def test_static_input_stream_yields_all_items():
@@ -47,9 +45,6 @@ async def test_static_input_stream_empty():
     async for item in stream:
         collected.append(item)
     assert collected == []
-
-
-# --- AsyncMultiOutputSink ---
 
 
 class RecordingSink(AsyncBaseOutputSink):
@@ -112,7 +107,7 @@ class SlowSink(AsyncBaseOutputSink):
 
     async def push(self, result: ExecutionResult) -> None:
         self.attempted = True
-        await asyncio.sleep(1.0)  # way longer than timeout
+        await asyncio.sleep(1.0)
 
     async def stop(self) -> None:
         pass
@@ -154,7 +149,6 @@ async def test_multi_sink_continues_after_failure():
 
     await multi.push(_make_result())
 
-    # Recording sink still got the result despite failing sink
     assert len(recording.results) == 1
 
 

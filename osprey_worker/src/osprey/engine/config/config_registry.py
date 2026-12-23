@@ -100,7 +100,6 @@ class ConfigRegistry:
                     finally:
                         BaseConfig.extra = orig_base_config_extra
 
-                # Detect unknown top-level keys
                 for top_level_key in self.context.sources.config:
                     if top_level_key not in registered_subkey_names:
                         self.context.add_error(

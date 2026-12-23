@@ -31,8 +31,6 @@ class Require(UDFBase[Arguments, None]):
                     hint='require attempted here',
                 )
         elif isinstance(rule_ast_node, grammar.FormatString):
-            # Let's look at the format string, for example `f'foo/{Bar}.sml` and convert it to
-            # `foo/*.sml` and try to find sources.
             names_as_wildcards = {name.identifier: '*' for name in rule_ast_node.names}
             glob_path = rule_ast_node.format_string.format(**names_as_wildcards)
             matched_sources = validation_context.sources.glob(glob_path)

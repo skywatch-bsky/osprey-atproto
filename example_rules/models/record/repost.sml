@@ -1,5 +1,3 @@
-# Example ruleset — app.bsky.feed.repost model.
-
 Import(
   rules=['models/record/base.sml'],
 )

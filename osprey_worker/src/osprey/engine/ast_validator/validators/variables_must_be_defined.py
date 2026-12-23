@@ -18,9 +18,7 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
     """
 
     def run(self) -> None:
-        # We need to ensure that call kwargs are validated before we run this.
         self.context.validator_depends_on(validator_classes=[ValidateCallKwargs, ImportsMustNotHaveCycles])
-        # Allow the validator to insert a set of known-available names.
         global_names: Set[str] = self.context.get_validator_input(type(self), set())
         identifier_index = self.context.get_validator_result(UniqueStoredNames)
         identifiers_by_source: DefaultDict[Source, Set[str]] = defaultdict(set)
@@ -43,11 +41,7 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                         known_identifiers.add(node.identifier)
 
                     elif isinstance(node.context, Load) and not is_function_call(node):
-                        # The identifier isn't defined locally. Since identifiers are unique
-                        # across all rules, search the `UniqueStoredNames` index to suggest a
-                        # more specific error.
                         if node.identifier not in known_identifiers:
-                            # Identifier was found, but wasn't imported.
                             if node.identifier in identifier_index:
                                 found_span = identifier_index[node.identifier]
                                 self.context.add_error(
@@ -59,8 +53,6 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                                 )
                                 continue
 
-                            # Try to locate a similarly named string, looking first within the identifiers
-                            # that exist within the scope, and then within the global scope.
                             closest_name = get_closest_string_within_threshold(
                                 string=node.identifier, candidate_strings=known_identifiers
                             ) or get_closest_string_within_threshold(
@@ -69,7 +61,6 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                             if closest_name:
                                 maybe_found_span = identifier_index.get(closest_name)
                                 if maybe_found_span is None:
-                                    # This can happen when checking query sources
                                     self.context.add_error(
                                         message='unknown identifier',
                                         span=node.span,
@@ -106,7 +97,6 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                                 )
 
                 elif isinstance(node, Assign):
-                    # Detects self-referential assignments like `Foo = Foo`.
                     target_identifier = node.target.identifier
                     for name_node in filter_nodes(
                         node.value,

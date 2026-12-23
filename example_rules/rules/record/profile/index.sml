@@ -1,5 +1,3 @@
-# Example ruleset — profile rules.
-
 Import(
   rules=[
     'models/base.sml',

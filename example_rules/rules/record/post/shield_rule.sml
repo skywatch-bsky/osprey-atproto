@@ -1,14 +1,3 @@
-# Example ruleset — remote LLM safety classifier rule (INERT WITHOUT ENDPOINT).
-#
-# Demonstrates: ClassifierScore with the llm backend (OpenAI-compatible
-# chat completions, P(yes) from label-token logprobs). The instruct (the
-# evaluation context) and the kind's query (one yes/no policy question)
-# live in config/classifiers.yaml (entry example-shield-intolerance) — the
-# rule only names the classifier and the text. The empty base_url keeps
-# the UDF a no-op that returns None — the rule never fires. Activation:
-# set base_url (and point OSPREY_LLM_API_KEY at a real key via your
-# docker-compose.override.yaml) in the ruleset's config/classifiers.yaml.
-
 Import(
   rules=[
     'models/base.sml',

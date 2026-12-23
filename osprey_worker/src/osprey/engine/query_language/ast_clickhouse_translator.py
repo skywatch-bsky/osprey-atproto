@@ -56,10 +56,8 @@ class ClickhouseTranslator(BaseAstTranslator):
         except KeyError:
             self._name_types = {}
 
-        # we'll use this to keep track of what parameter we are currently working on
-        # and give it a unique name
         self._param_counter = 0
-        self._params: Dict[str, Any] = {}  # TODO: we might be able to type this better, idk yet
+        self._params: Dict[str, Any] = {}
 
     def transform(self) -> Dict[str, Any]:
         sql = self._transform(self._root)
@@ -87,7 +85,6 @@ class ClickhouseTranslator(BaseAstTranslator):
         name = self._get_next_param_name()
         self._params[name] = val
 
-        # bools need to get cast to int64 for clickhouse
         if isinstance(val, bool):
             self._params[name] = 1 if val else 0
             type_annotation = 'Int64'
@@ -136,11 +133,9 @@ class ClickhouseTranslator(BaseAstTranslator):
             else:
                 raise ClickhouseTransformException(node, 'NULL comparisons only support `==` and `!=` operators')
 
-        # Username == 'Kitten'
         if isinstance(node.comparator, grammar.Equals):
             param = self._add_param(val)
             return f'{dim} = {param}'
-        # Username != 'Bunny'
         elif isinstance(node.comparator, grammar.NotEquals):
             param = self._add_param(val)
             return f'{dim} != {param}'
@@ -149,19 +144,15 @@ class ClickhouseTranslator(BaseAstTranslator):
         elif isinstance(node.comparator, grammar.NotIn):
             in_clause = self._transform_in_comparison(node, dim, val)
             return f'NOT ({in_clause})'
-        # NumEars < 2
         elif isinstance(node.comparator, grammar.LessThan):
             param = self._add_param(val)
             return f'{dim} < {param}'
-        # NumEyes <= 2
         elif isinstance(node.comparator, grammar.LessThanEquals):
             param = self._add_param(val)
             return f'{dim} <= {param}'
-        # NumPaws > 4
         elif isinstance(node.comparator, grammar.GreaterThan):
             param = self._add_param(val)
             return f'{dim} > {param}'
-        # NumTails >= 1
         elif isinstance(node.comparator, grammar.GreaterThanEquals):
             param = self._add_param(val)
             return f'{dim} >= {param}'
@@ -185,10 +176,8 @@ class ClickhouseTranslator(BaseAstTranslator):
                 return f'has({dim}, {param})'
             else:
                 param = self._add_param(f'%{val}%')
-                # TODO: do we want this to be case-insensitive?
                 return f'LOWER({dim}) LIKE LOWER({param})'
         elif isinstance(val, list):
-            # if the list is empty, the comparison is false
             if not val:
                 return 'FALSE'
 

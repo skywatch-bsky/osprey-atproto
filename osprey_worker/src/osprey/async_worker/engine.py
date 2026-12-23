@@ -94,15 +94,12 @@ class AsyncOspreyEngine:
             config_registry.get_validator()
         )
         self._thread_pool = ThreadPoolExecutor(max_workers=1)
-        # Initial compile runs without periodic yields — there is no in-flight
-        # work yet to protect, and we want fast cold-start.
         self._execution_graph = self._compile_execution_graph_sync(yield_during_compile=False)
         # BaseSourcesProvider.set_sources_watcher is typed Callable[[], None], but the
         # async provider (AsyncEtcdSourcesProvider) awaits an awaitable result, so a
         # coroutine callback is valid at runtime. Cast to satisfy the narrower base type.
         self._sources_provider.set_sources_watcher(cast(Callable[[], None], self._handle_updated_sources))
         self._config_subkey_handler = ConfigSubkeyHandler(config_registry, self._execution_graph.validated_sources)
-        # Freeze the boot graph out of gen-2 GC (see _freeze_resident_graph).
         self._freeze_resident_graph()
 
     def _compile_execution_graph_sync(self, yield_during_compile: bool = True) -> ExecutionGraph:
@@ -172,35 +169,9 @@ class AsyncOspreyEngine:
             )
             return
 
-        # Atomic swap. In-flight actions captured the old graph by reference at
-        # rules_sink.classify_one start and continue to use it until they finish;
-        # only newly-arriving actions read the new graph. Safe regardless of
-        # whether the input stream is paused.
-        #
-        # After the swap we call _freeze_resident_graph(): gc.collect() then gc.freeze().
-        # The collect promotes survivors into gen 2, but the freeze immediately moves the
-        # resident graph into the permanent generation (excluded from automatic collection),
-        # so per-message gen-2 scans stay cheap as rules recompile.
-        #
-        # The old graph contains refcycles between AST roots and their children
-        # via ASTNode.parent back-pointers (see osprey/engine/ast/grammar.py),
-        # so plain refcount alone cannot reclaim it. Without intervention the
-        # old graph persists until gen-2 GC catches the cycle, and across many
-        # rule recompiles the resulting GC pressure raises per-message CPU.
-        #
-        # Fix: after the swap, walk the OLD graph's AST and null `parent`
-        # pointers — but ONLY on sources whose ast_root is not shared with the
-        # NEW graph. `parsed_ast_root_cache` in osprey/engine/ast/grammar.py
-        # memoizes ast_root by Source content, so unchanged source files share
-        # the same ast_root between graphs. Nulling parents on shared nodes
-        # would corrupt the new graph's AST.
         old_graph = self._execution_graph
         self._execution_graph = new_graph
 
-        # Confirm to the provider which sources are now actually live so it dedups
-        # future no-op re-deliveries against what we APPLIED (not just received).
-        # The compile-failure path above returns early without marking, so a
-        # transient failure self-heals on the next etcd re-delivery.
         self._sources_provider.mark_sources_applied(new_graph.validated_sources.sources.hash())
 
         log.info(f'Compiled new execution graph for sources={self._sources_provider.get_current_sources().hash()}')
@@ -228,13 +199,6 @@ class AsyncOspreyEngine:
                 root = source.ast_root
                 if id(root) in new_root_ids:
                     continue
-                # Evict this discarded content from parsed_ast_root_cache BEFORE nulling
-                # its parents. That cache memoizes ast_root by source content and is never
-                # evicted, so a later graph that re-uses this exact content (e.g. a rule
-                # revert) would otherwise be handed back this same parent-nulled Root and
-                # fail validation with "`Rule(...)` must be assigned to a variable",
-                # wedging the worker on stale rules. Eviction forces a fresh re-parse on
-                # any future recurrence.
                 parsed_ast_root_cache.pop(source, None)
                 for node in iter_nodes(root):
                     node.parent = None

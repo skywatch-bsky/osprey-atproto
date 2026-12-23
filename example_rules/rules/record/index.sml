@@ -1,7 +1,3 @@
-# Example ruleset — per-collection dispatch. Each Require loads that
-# collection's rule index only when the envelope's collection matches, so
-# post rules never evaluate against follow events.
-
 Import(
   rules=[
     'models/base.sml',

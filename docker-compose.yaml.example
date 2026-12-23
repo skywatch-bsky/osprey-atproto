@@ -84,10 +84,6 @@ services:
       - DD_TRACE_ENABLED=False
       - DD_DOGSTATSD_DISABLE=True
       - SNOWFLAKE_API_ENDPOINT=http://snowflake-id-worker:8088
-      # Public default ruleset: the full-capability exemplar shipped with the
-      # repo. Operators with their own ruleset (e.g. the private SkyWatch
-      # ruleset) override this and the matching volume via
-      # docker-compose.override.yaml.
       - OSPREY_RULES_PATH=./example_rules/
 
       - OSPREY_CLICKHOUSE_HOST=clickhouse
@@ -106,43 +102,11 @@ services:
       - OSPREY_BLUESKY_PASSWORD=${OSPREY_BLUESKY_PASSWORD}
       - OSPREY_BLUESKY_PDS_URL=${OSPREY_BLUESKY_PDS_URL}
       - OSPREY_BLUESKY_LABELER_DID=${OSPREY_BLUESKY_LABELER_DID}
-      # Read-source trust: labeler DIDs whose rows HasLabel may read (union).
-      # Distinct from the single emission identity OSPREY_BLUESKY_LABELER_DID.
-      # Replaces OSPREY_LABELER_DIDS, which services no longer read.
-      # Keep in sync with the LABEL_VALUE_SOURCE_DIDS value in .env.example
-      # and the labelers.yaml labeler list.
       - LABEL_VALUE_SOURCE_DIDS=${LABEL_VALUE_SOURCE_DIDS}
 
       - OSPREY_PROM_METRICS_PORT=8089
       - OSPREY_PROM_METRICS_ADDR=0.0.0.0
 
-      # Text classifiers (ClassifierScore UDF): backend selection, model
-      # paths and digests, endpoints, and credential env-var NAMES live in
-      # the ruleset's config/classifiers.yaml — not in the environment. The
-      # shipped examples are ALL inert by default (no staged models, empty
-      # url/base_url): a clean boot performs zero classifier network I/O and
-      # zero model-loader work. Local classifiers (example-hate,
-      # example-spam-title) activate by staging their checkpoints under
-      # models/<classifier-id>/ (bind-mounted read-only below; see
-      # models/README.md) — no compose or config edit. Remote classifiers
-      # (example-pii, example-shield-intolerance, example-jev-intolerance)
-      # activate by filling url/base_url in config/classifiers.yaml and
-      # passing their api_key_env variables to the workers via
-      # docker-compose.override.yaml (see docker-compose.override.yaml.example).
-      # Per-classifier outcomes and scores:
-      # osprey_classifier_evaluations{classifier,outcome},
-      # osprey_classifier_inference_outcomes{classifier,outcome},
-      # osprey_classifier_score{classifier,kind}.
-
-      # Language detection (SkywatchDetectLanguage UDF, docs in
-      # skywatch_plugins/docs/language-detection.md). Unlike the torch
-      # scorers there is nothing to stage: the lingua models ship inside the
-      # wheel pinned by uv.lock, so the UDF is ENABLED BY DEFAULT and inert
-      # until rules call it — these defaults stay commented unless tuning.
-      # OSPREY_LANG_MIN_CONFIDENCE is the code-return threshold (tune via
-      # lang_detect_confidence / lang_detect_results metrics; recorded
-      # anchors: clear French 0.899, emoji+URL noise 0.281). Values are read
-      # at worker start — changes take effect after a worker restart.
       - OSPREY_LANG_DETECT_ENABLED=true
       - OSPREY_LANG_MIN_CONFIDENCE=0.5
       - OSPREY_LANG_DETECT_TIMEOUT=5
@@ -168,8 +132,6 @@ services:
       - PORT=8088
     restart: unless-stopped
 
-  # Optional test data generator - run with:
-  # docker compose --profile test_data up kafka-test-data-producer -d
   kafka-test-data-producer:
     image: confluentinc/cp-kafka:7.4.0
     hostname: kafka-test-data-producer

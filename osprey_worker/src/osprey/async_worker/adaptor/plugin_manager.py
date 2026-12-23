@@ -102,7 +102,6 @@ def bootstrap_async_udfs(config: 'Config | None' = None) -> tuple[UDFRegistry, U
     """
     from osprey.worker._stdlibplugin.udf_register import register_udfs as stdlib_register_udfs
 
-    # Resolve and validate the configured timeout before any mutations
     resolved_timeout = (
         DEFAULT_ASYNC_UDF_TIMEOUT
         if config is None
@@ -124,18 +123,12 @@ def bootstrap_async_udfs(config: 'Config | None' = None) -> tuple[UDFRegistry, U
     AsyncUDFBase.timeout = resolved_timeout
     AsyncBatchableUDFBase.timeout = resolved_timeout
 
-    # Auto-register helpers for UDFs that extend HasHelper
     for udf in all_udfs:
         if issubclass(udf, HasHelper):
             udf_helpers.set_udf_helper(udf, udf.create_provider())
 
-    # Plugin-provided helper bindings for UDFs whose helper depends on `config`
-    # or wraps an external service. Each plugin returns `(udf_class, helper)`
-    # pairs; the framework binds them without needing to import the UDF class.
     if config is not None:
         for udf_class, helper in _iter_plugin_udf_helpers(config):
-            # Plugin-provided pairs are helper-bearing UDFs by contract, but the
-            # collection is typed as the looser UDFBase; narrow for set_udf_helper.
             udf_helpers.set_udf_helper(cast('Type[HasHelper[Any]]', udf_class), helper)
 
     udf_registry = UDFRegistry.with_udfs(*all_udfs)

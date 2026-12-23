@@ -12,10 +12,6 @@ from .validate_call_kwargs import UDFNodeMapping, ValidateCallKwargs
 
 
 class ValidateLabels(SourceValidator):
-    # This needs to be a separate validator, as opposed to in the constructor of the `Label*` UDFs, since it relies on
-    # the FeatureNameToEntityTypeMapping validator, which itself relies on ValidateCallKwargs, which is the validator
-    # that constructs the UDFs. Therefore it would create a circular dependency.
-
     exclude_from_query_validation = True
 
     def __init__(self, context: 'ValidationContext'):
@@ -33,7 +29,6 @@ class ValidateLabels(SourceValidator):
     def _validate_label(self, call_node: grammar.Call, arguments: LabelArguments) -> None:
         entity_arg_node = arguments.get_argument_ast('entity')
         if not isinstance(entity_arg_node, grammar.Name):
-            # If this isn't a name, other things will complain that we need to store entities into variables.
             return
 
         entity_type = self._feature_name_to_entity_type[entity_arg_node.identifier]

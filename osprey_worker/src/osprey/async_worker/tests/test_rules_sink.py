@@ -26,5 +26,4 @@ def test_stop_stops_output_sink_even_when_input_stop_raises() -> None:
     with pytest.raises(RuntimeError, match='kafka close failed'):
         asyncio.run(sink.stop())
 
-    # The buffered output must be flushed even when the input teardown fails.
     sink._output_sink.stop.assert_awaited_once()

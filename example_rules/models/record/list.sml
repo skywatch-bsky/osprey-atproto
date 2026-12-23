@@ -1,6 +1,3 @@
-# Example ruleset — app.bsky.graph.list model. List records carry a
-# human-facing name (title) and description.
-
 Import(
   rules=['models/record/base.sml'],
 )

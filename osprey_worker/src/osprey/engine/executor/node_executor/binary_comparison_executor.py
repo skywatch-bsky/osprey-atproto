@@ -41,10 +41,6 @@ class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
             _COMPARATORS[Equals],
             _COMPARATORS[NotEquals],
         )
-        # For numerical comparisons (<, <=, >, >=), we need to handle None at runtime
-        # because the executor resolves all boolean operation dependencies before
-        # short-circuiting. The static validator enforces null-check patterns, but
-        # at runtime the comparison may still be evaluated with None values.
         self.handles_none_comparison = self.comparator in (
             _COMPARATORS[LessThan],
             _COMPARATORS[LessThanEquals],
@@ -56,9 +52,6 @@ class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
         left = execution_context.resolved(self._node.left, return_none_for_failed_values=self.left_can_be_none)
         right = execution_context.resolved(self._node.right, return_none_for_failed_values=self.right_can_be_none)
 
-        # Handle None values for numerical comparisons at runtime.
-        # Even with null-check patterns like "X != None and X >= 90", the executor
-        # resolves all dependencies before the boolean operation short-circuits.
         if self.handles_none_comparison and (left is None or right is None):
             return False
 
@@ -74,10 +67,8 @@ def in_operator(a, b):
     from raising a TypeError when provided optionals (or lists containing optionals)
     """
     if a is None and (b is None or (isinstance(b, list) and None in b)):
-        # None in None (or None in [..., None])
         return True
     if a is None or b is None:
-        # None in <something> or <something> in None
         return False
     return a in b
 

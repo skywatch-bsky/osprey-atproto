@@ -1,5 +1,3 @@
-# Example ruleset — app.bsky.graph.follow model.
-
 Import(
   rules=['models/record/base.sml'],
 )

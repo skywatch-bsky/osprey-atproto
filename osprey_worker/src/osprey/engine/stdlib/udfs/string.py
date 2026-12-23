@@ -139,7 +139,6 @@ class StringCleaningArguments(StringArguments):
 
     unicode_normalize: bool = True
 
-    # replace any unicode with english transliteration (bad for l33t), good for roman-ish script 'Κνωσός' -> 'Knosos'
     unidecode: bool = False
 
     upper: bool = False
@@ -301,7 +300,6 @@ class StringClean(UDFBase[StringCleaningArguments, str]):
             s = s.translate(_HOMOGLYPHS_TRANSLATION_TABLE)  # needs to go after l33t regex work
 
         if arguments.unicode_normalize:
-            # Osprey's type evaluator does not support Literal types.
             arguments.form = cast(Literal['NFC', 'NFKC', 'NFD', 'NFKD'], arguments.form)
             new_s = unicodedata.normalize(arguments.form, s)
 
@@ -333,7 +331,6 @@ def _safe_urlparse(url: str) -> Optional[ParseResult]:
     try:
         return urlparse(url)
     except ValueError:
-        # urlparse raises ValueError for malformed URLs like invalid IPv6 addresses
         return None
 
 
@@ -352,12 +349,10 @@ class StringExtractDomains(UDFBase[StringArguments, List[str]]):
         )
 
         def extract_host(netloc: str) -> str:
-            # IPv6 addresses are enclosed in brackets, e.g. [::1]:8080
             if netloc.startswith('['):
                 bracket_end = netloc.find(']')
                 if bracket_end != -1:
                     return netloc[: bracket_end + 1]
-            # Regular hostname:port - split on colon to strip port
             return netloc.split(':')[0]
 
         valid_domains: Set[str] = set(

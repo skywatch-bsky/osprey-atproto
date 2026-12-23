@@ -1,5 +1,3 @@
-# Example ruleset — app.bsky.actor.profile model.
-
 Import(
   rules=['models/base.sml'],
 )

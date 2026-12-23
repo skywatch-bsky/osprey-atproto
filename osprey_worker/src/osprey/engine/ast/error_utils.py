@@ -21,10 +21,8 @@ def _assert_valid_message(msg: str) -> str:
     if msg == '':
         return msg
 
-    # Error messages are snippets, so they start lowercase and have no final period.
     starts_with_upper = msg[0].isupper()
     ends_with_period = msg[-1] == '.'
-    # Backticks mark symbols; double quotes without backticks indicate unescaped quotes.
     has_unescaped_double_quote = '"' in msg and '`' not in msg
 
     assert not starts_with_upper and not ends_with_period and not has_unescaped_double_quote, msg

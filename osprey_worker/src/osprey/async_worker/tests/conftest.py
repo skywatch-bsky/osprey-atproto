@@ -46,7 +46,6 @@ def stdlib_udf_registry() -> UDFRegistry:
     from osprey.worker._stdlibplugin.udf_register import register_udfs
     from osprey.worker._stdlibplugin.validator_regsiter import register_ast_validators
 
-    # Register standard validators (needed for compile_execution_graph)
     registry = ValidatorRegistry.get_instance()
     for validator in register_ast_validators():
         registry.register_to_instance(validator)
@@ -119,7 +118,6 @@ def async_execute_fn(async_execute_with_result):
             raise result.error_infos[0].error
 
         features = result.extracted_features
-        # Remove internal features like the fork engine conftest does
         for key in [
             '__timestamp',
             '__action_id',

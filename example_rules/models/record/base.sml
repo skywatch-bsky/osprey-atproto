@@ -1,6 +1,3 @@
-# Example ruleset — record-event base model: the parts of the AT Protocol
-# operation envelope every per-collection model shares.
-
 Import(
   rules=[
     'models/base.sml',

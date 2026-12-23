@@ -27,7 +27,6 @@ class UniqueStoredNames(BaseValidator, HasResult[IdentifierIndex]):
         stored_local_names_by_file: DefaultDict[str, DefaultDict[str, List[Span]]] = defaultdict(
             lambda: defaultdict(list)
         )
-        # Iterate over the ast, finding name nodes that are using the Store context.
         for source in self.context.sources:
             for name_node in filter_nodes(source.ast_root, Name, filter_fn=lambda n: isinstance(n.context, Store)):
                 if name_node.is_local:
@@ -35,7 +34,6 @@ class UniqueStoredNames(BaseValidator, HasResult[IdentifierIndex]):
                 else:
                     stored_global_names[name_node.identifier].append(name_node.span)
 
-        # Now loop over all the stored names and find duplicates.
         for identifier, spans in stored_global_names.items():
             [span, *additional_spans] = spans
 

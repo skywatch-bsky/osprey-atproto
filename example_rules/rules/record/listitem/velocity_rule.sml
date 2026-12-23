@@ -1,8 +1,3 @@
-# Example ruleset — listitem velocity rule (light exemplar for
-# app.bsky.graph.listitem). IncrementWindow over listitem creations — bulk
-# additions of users to a list; see the follow velocity rule for the Redis
-# failure-mode documentation.
-
 Import(
   rules=[
     'models/base.sml',

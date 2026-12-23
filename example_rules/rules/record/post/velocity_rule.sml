@@ -1,14 +1,3 @@
-# Example ruleset — post velocity rule.
-#
-# Demonstrates: IncrementWindow counting with a kebab-case f-string key
-# (f'example-post-ct-...-{UserId}'), time constants from models/base.sml,
-# and a threshold Rule wired to a label effect with a deduplication guard.
-#
-# IncrementWindow is backed by Redis sorted sets. If Redis is down when
-# workers start, every increment silently returns 0 for the worker's
-# lifetime — no crash, no error, just permanent zero (the documented
-# failure mode; restart Redis, then restart the workers).
-
 Import(
   rules=[
     'models/base.sml',

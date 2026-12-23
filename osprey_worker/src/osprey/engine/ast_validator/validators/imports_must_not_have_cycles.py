@@ -53,36 +53,18 @@ class ImportsMustNotHaveCycles(BaseValidator, HasResult[ImportGraphResult]):
         try:
             self._sorted_imports = self._graph.topological_sort()
         except CyclicDependencyError as e:
-            # We have our cycle path, and we're going to transform that into a coherent
-            # error that can then be displayed to the end user.
             cycle_path = cast(List[Source], list(e.path))
-
-            # In order to do that, we need to figure out all the spans we're going to point to
-            # in the error message. This means that we need to map the cycle back to the spans
-            # which the import happened. The mapping of "x imported y" -> span is maintained in `_pairs` and
-            # is built as we're iterating over the sources.
 
             spans: List[Span] = []
 
-            # So, we're going to loop over the cycle. Assuming we have the sources "foo", "bar" and "baz", and the
-            # path is: foo -> bar -> baz, we want to get the spans that show where:
-            #  a) foo -> bar
-            #  b) bar -> baz
-            #  c) baz -> foo
-
-            # This loop gets us the spans for a & b.
             traversing_path = list(cycle_path)
             while len(traversing_path) >= 2:
                 [node, edge] = traversing_path[:2]
                 spans.append(self._pairs[node, edge])
                 traversing_path.pop(0)
 
-            # And this gets us the span for c.
             spans.append(self._pairs[cycle_path[-1], cycle_path[0]])
 
-            # Now that we've got our spans, we can generate an error message. The first span,
-            # is where the cycle started, and the rest of the spans is the path through the
-            # sources.
             [span, *additional_spans] = spans
             self.context.add_error(
                 message='import cycle detected here',

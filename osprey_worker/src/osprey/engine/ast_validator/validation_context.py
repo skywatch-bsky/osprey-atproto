@@ -121,8 +121,6 @@ class ValidationContext:
     def add_message(self, message: Union['ValidationWarning', 'ValidationError']) -> None:
         """Adds a given validation message to the validation context. It's preferred to use
         `add_warning` or `add_error` instead."""
-        # If we have a currently running validator at the top of the stack, we'll tag the
-        # message as originating from that validator.
         message.validator_class = self.current_validator
 
         if isinstance(message, ValidationWarning):
@@ -152,21 +150,13 @@ class ValidationContext:
         throwing a `ValidationFailed` exception if any validators emitted an error.
 
         If successful, returns a `ValidatedSources`, which wraps the sources that have been validated."""
-        # First, we need to parse all sources.
         self._parse_sources()
 
-        # There were no parse errors, so we can run the validators.
         if not self._errors:
-            # Iterate over all the validator classes and run them in no particular order.
-            # Their ordering is implicitly defined by their runtime requirements.
             for validator_class in self._validator_registry.get_validators():
                 try:
                     self.run_validator(validator_class)
                 except ValidatorFailed:
-                    # If a validator failed, we don't do anything here, as it should have populated
-                    # the `_errors` array, which we will then raise in the end. This allows us to have
-                    # sibling validators return errors, such that we can present the most comprehensive
-                    # error message list to the end user possible.
                     pass
                 maybe_periodic_yield()
 
@@ -183,27 +173,21 @@ class ValidationContext:
     def run_validator(self, validator_class: Type[BaseValidator]) -> None:
         """Gets the validation result of a given validator class"""
 
-        # If the validator has not run yet, we'll need to run it, and then store its result.
         if validator_class in self._validation_results:
             return
 
-        # A quick sanity check to make sure that an unregistered validator class cannot be invoked.
         if not self._validator_registry.is_registered(validator_class):
             raise ValueError(f'Validator {validator_class.__name__} is not registered.')
 
-        # Cycle detection: Report the validation cycle such that we can break it.
         if validator_class in self._validator_stack:
             raise ValidationCycleError(validator_class, self._validator_stack)
 
-        # Mark the validator as running, by pushing it to the top of the validator stack.
         self._validator_stack.append(validator_class)
         try:
             validator = validator_class(self)
             validator.run()
             result = None
 
-            # The validator returned an error, which means it's failed, and all
-            # requisite validators thus will be marked as failed.
             if self._has_errors_for(validator_class):
                 raise ValidatorFailed(validator_class)
 
@@ -213,7 +197,6 @@ class ValidationContext:
             self._validation_results[validator_class] = result
         except ValidatorFailed as err:
             self._validation_results[validator_class] = err
-        # This assert should never fire, unless something has gone horribly wrong.
         assert self._validator_stack.pop() == validator_class
 
     def get_validator_result(self, validator_class: Type[HasResult[T_co]]) -> T_co:
@@ -222,7 +205,6 @@ class ValidationContext:
             self.run_validator(validator_class)
 
         result = self._validation_results[validator_class]
-        # The result was actually a failure! Let's re-throw it!
         if isinstance(result, ValidatorFailed):
             raise result
 
@@ -233,7 +215,6 @@ class ValidationContext:
         `validator_classes` to have run first."""
 
         for validator_class in validator_classes:
-            # We force the validator to run, thus resolving the dependency.
             self.run_validator(validator_class)
 
         # Make sure none of these failed

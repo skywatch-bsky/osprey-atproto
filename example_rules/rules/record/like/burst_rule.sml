@@ -1,7 +1,3 @@
-# Example ruleset — like burst rule (light exemplar for app.bsky.feed.like).
-# IncrementWindow over like creations; see the follow velocity rule for the
-# Redis failure-mode documentation.
-
 Import(
   rules=[
     'models/base.sml',

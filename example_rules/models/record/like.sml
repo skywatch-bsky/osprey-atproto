@@ -1,5 +1,3 @@
-# Example ruleset — app.bsky.feed.like model.
-
 Import(
   rules=['models/record/base.sml'],
 )

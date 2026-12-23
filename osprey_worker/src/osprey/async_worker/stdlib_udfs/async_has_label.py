@@ -45,7 +45,6 @@ class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelA
 
     async def async_execute(self, execution_context: ExecutionContext, arguments: HasLabelArguments) -> bool:
         """look up labels for one entity and optional labeler"""
-        # Async plugins bind this class to a tuple-keyed async service.
         label_provider = cast(
             AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels], execution_context.get_udf_helper(self)
         )

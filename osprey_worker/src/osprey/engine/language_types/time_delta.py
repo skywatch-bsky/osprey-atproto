@@ -13,7 +13,6 @@ class TimeDeltaT(PostExecutionConvertible[float]):
     timedelta: datetime.timedelta
 
     def to_post_execution_value(self) -> float:
-        # We can't convert timedelta's to JSON, so we store it as a number of seconds
         return self.timedelta.total_seconds()
 
     @classmethod

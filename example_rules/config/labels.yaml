@@ -1,7 +1,3 @@
-# Every label name the example rules emit, declared before the rules
-# reference them (the engine validates label declarations against rule
-# effects; keep this file and the rule files in sync).
-
 labels:
   example-bulk-following:
     valid_for: [UserId]

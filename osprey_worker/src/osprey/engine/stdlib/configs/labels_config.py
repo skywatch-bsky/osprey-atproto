@@ -38,8 +38,6 @@ class LabelsConfig(BaseModel):
 
     @root_validator(pre=True)
     def root_validator(cls, values: object) -> dict[str, object]:
-        # Remove old values so we can be backward compatible during the deploy
-        # TODO - Remove this once the new config handling is fully deployed
         assert isinstance(values, dict)
         values.pop('positive', None)
         values.pop('negative', None)

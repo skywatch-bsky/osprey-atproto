@@ -164,10 +164,6 @@ class AsyncRulesSink:
                 sentry_sdk.capture_exception(e)
 
     async def stop(self) -> None:
-        # The output sink's stop runs even if the input stream's stop raises
-        # (e.g. kafka close racing a cancelled poll): dropping the buffered
-        # output on a broken input teardown is worse than surfacing the
-        # input error.
         try:
             await self._input_stream.stop()
         finally:

@@ -1,34 +1,3 @@
-# Example ruleset — classifier registry (the public exemplar of every backend).
-#
-# Rules declare a classifier by id (`ClassifierScore(classifier_id='...')`)
-# and THIS file decides how it is scored: which backend runs it, where its
-# model or endpoint lives, which score kinds it answers, and which env var
-# (NAME only — never the key itself) carries its credential. Unknown keys are
-# ignored (forward compatibility); a structurally invalid entry is rejected
-# at load with a one-time ERROR log and stays inert — the worker never
-# crashes on classifier config.
-#
-# EVERY shipped entry is INERT BY DEFAULT: a clean public boot performs zero
-# network I/O and zero heavyweight model-loader work for classifiers (local
-# examples do at most cheap filesystem existence checks per invocation).
-# This is executable contract: skywatch_plugins/tests/udfs/classifiers/
-# test_default_config_inert.py loads this file and fails if a network call
-# or a model factory is ever reached.
-#
-# Activation, per backend:
-# - local: stage the checkpoint under models/<classifier-id>/ (see
-#   models/README.md for the layout and provenance template). The presence
-#   guard turns the inert classifier on as soon as the artifacts exist —
-#   no config edit, no restart beyond the usual worker restart that makes
-#   the bind mount visible. The sha256 must be the digest of the staged
-#   weight file (model.safetensors / pytorch_model.bin for
-#   sequence_classification; best.pt for pooled_student); the worker fails
-#   open on mismatch and scores return None until it is corrected.
-# - http / systemone / llm: fill in url / base_url (and point the
-#   api_key_env variable at a real credential via your
-#   docker-compose.override.yaml environment passthrough). An empty or
-#   absent url/base_url is the inert state — empty is NOT a misconfiguration.
-
 classifiers:
   # --- local: HF sequence-classification checkpoint (hate-speech exemplar) ---
   # Kinds are derived from the checkpoint's id2label at load; primary_label
@@ -80,13 +49,6 @@ classifiers:
       giving: giving_pii
       off_platform: off_platform
 
-  # --- llm: OpenAI-compatible logprob scorer (safety exemplar; INERT) --------
-  # Chat completions against any OpenAI-compatible server (vLLM, Ollama,
-  # LiteLLM proxies, hosted providers); P(yes) comes from label-token
-  # logprobs. scoring: exact additionally needs the server's /tokenize +
-  # logprob_token_ids support (verified on vLLM); servers without them use
-  # scoring: topk. Each kind is its own question (its own query). base_url:
-  # '' keeps this inert.
   example-shield-intolerance:
     backend: llm
     base_url: ''
@@ -101,13 +63,6 @@ classifiers:
         query: 'Is this promoting hate or discrimination against a protected group, or using discriminatory language to describe a protected group?'
 
   # --- systemone: Noul decision model (Jev cloud / self-hosted; INERT) -------
-  # POST {base_url}/v1/systemone carries ALL kinds in one request (CoPE-B-S1
-  # answers up to 26 typed questions per pass — keep kinds <= 26; Jev runs
-  # them in parallel). base_url is the server ROOT: the Jev cloud
-  # (https://api.typesafe.ai) or a self-hosted System One-spec server root
-  # (e.g. an SGLang container serving zentropi-ai/cope-b-s1). state_field:
-  # content sends state = {content: text}; omit it to send the raw string.
-  # The empty base_url below keeps every hosted example inert — zero I/O.
   example-jev-intolerance:
     backend: systemone
     base_url: ''
@@ -118,31 +73,3 @@ classifiers:
     kinds:
       intolerance:
         instructions: 'Does this post promote hate or discrimination against a protected group?'
-
-  # --- shape examples (commented): multi-kind http classifiers ---------------
-  # The http backend fits scorer services that answer many named score kinds
-  # from one endpoint. Sibling score_kind invocations share a
-  # single request per text. Polarity-style combinations belong in rule-side
-  # arithmetic over per-kind invocations. Copy a block, fill in the url, and
-  # reference it from a rule with score_kind=<kind>.
-  #
-  # example-sentiment:
-  #   backend: http
-  #   url: ''                       # e.g. http://sentiment-service:8100/score
-  #   api_key_env: OSPREY_CLASSIFIER_SENTIMENT_API_KEY
-  #   timeout: 10
-  #   primary: positive             # defaults to the first declared kind
-  #   kinds:
-  #     positive: sentiment_positive
-  #     negative: sentiment_negative
-  #     neutral: sentiment_neutral
-  #
-  # example-toxicity:
-  #   backend: http
-  #   url: ''
-  #   api_key_env: OSPREY_CLASSIFIER_TOXICITY_API_KEY
-  #   timeout: 10
-  #   primary: toxicity
-  #   kinds:
-  #     toxicity: toxicity_score
-  #     severe_toxicity: severe_toxicity_score

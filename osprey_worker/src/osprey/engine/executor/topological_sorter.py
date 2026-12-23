@@ -25,16 +25,10 @@ class _NodeInfo:
     __slots__ = 'node', 'npredecessors', 'successors'
 
     def __init__(self, node: Any):
-        # The node this class is augmenting.
         self.node = node
 
-        # Number of predecessors, generally >= 0. When this value falls to 0,
-        # and is returned by get_ready(), this is set to _NODE_OUT and when the
-        # node is marked done by a call to done(), set to _NODE_DONE.
         self.npredecessors = 0
 
-        # List of successor nodes. The list can contain duplicated elements as
-        # long as they're all reflected in the successor's npredecessors attribute).
         self.successors: List[Any] = []
 
 
@@ -94,12 +88,9 @@ class TopologicalSorter:
         nodeinfo = self._get_nodeinfo(node)
 
         num_new_predecessors = 0
-        # Create the predecessor -> node edges
         for pred in predecessors:
             pred_info = self._get_nodeinfo(pred)
 
-            # We're adding a new node that depends on an already completed predecessor node,
-            # so we should not include it in the outstanding predecessor count.
             if pred_info.npredecessors == _NODE_DONE:
                 continue
             pred_info.successors.append(node)
@@ -130,14 +121,11 @@ class TopologicalSorter:
         if self._needs_prepare:
             raise ValueError('prepare() must be called first')
 
-        # Get the nodes that are ready and mark them
         result = tuple(self._ready_nodes)
         n2i = self._node2info
         for node in result:
             n2i[node].npredecessors = _NODE_OUT
 
-        # Clean the list of nodes that are ready and update
-        # the counter of nodes that we have returned.
         self._ready_nodes.clear()
         self._npassedout += len(result)
 
@@ -178,12 +166,10 @@ class TopologicalSorter:
         n2i = self._node2info
 
         for node in nodes:
-            # Check if we know about this node (it was added previously using add()
             nodeinfo = n2i.get(node)
             if nodeinfo is None:
                 raise ValueError(f'node {node!r} was not added using add()')
 
-            # If the node has not been returned (marked as ready) previously, inform the user.
             stat = nodeinfo.npredecessors
             if stat != _NODE_OUT:
                 if stat >= 0:
@@ -193,11 +179,8 @@ class TopologicalSorter:
                 else:
                     assert False, f'node {node!r}: unknown status {stat}'
 
-            # Mark the node as processed
             nodeinfo.npredecessors = _NODE_DONE
 
-            # Go to all the successors and reduce the number of predecessors, collecting all the ones
-            # that are ready to be returned in the next get_ready() call.
             for successor in nodeinfo.successors:
                 successor_info = n2i[successor]
                 successor_info.npredecessors -= 1

@@ -115,14 +115,12 @@ class OspreyAstNodeTransformer:
 
         ret = transformer(node)  # type: ignore[misc]
         assert isinstance(ret, ASTNode)
-        # Restore the parent node before the next invariant runs.
         self.current_node = prev_node
 
         return ret
 
     def transform_Module(self, node: ast.Module) -> Root:
         statements = [self.expect(Statement, self.transform(n)) for n in node.body]
-        # Python modules have no source location.
         span = Span(self.source, start_line=1, start_pos=0)
         return Root(statements=statements, span=span)
 
@@ -160,8 +158,6 @@ class OspreyAstNodeTransformer:
         if isinstance(node.value, str):
             return String(span=span, value=node.value)
         elif isinstance(node.value, bool):
-            # Note: This needs to be before the int/float check, because python
-            # thinks booleans are also ints, for some weird backwards compatibility reason.
             return Boolean(span=span, value=node.value)
         elif isinstance(node.value, (int, float)):
             return Number(span=span, value=node.value)

@@ -1,5 +1,3 @@
-# Example ruleset — listitem rules.
-
 Import(
   rules=[
     'models/base.sml',
