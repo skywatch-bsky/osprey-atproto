@@ -85,8 +85,16 @@ def _write_files(root: Path, files: dict[str, bytes]) -> None:
 
 def test_detects_byte_drift(tmp_path: Path) -> None:
     checker = _load_checker()
-    generated = {'pkg/a_pb2.py': b'original\n', 'pkg/a_pb2_grpc.py': b'stub\n'}
-    committed = {'pkg/a_pb2.py': b'hand-edited\n', 'pkg/a_pb2_grpc.py': b'stub\n'}
+    generated = {
+        'pkg/a_pb2.py': b'original\n',
+        'pkg/a_pb2.pyi': b'original stub\n',
+        'pkg/a_pb2_grpc.py': b'stub\n',
+    }
+    committed = {
+        'pkg/a_pb2.py': b'hand-edited\n',
+        'pkg/a_pb2.pyi': b'hand-edited stub\n',
+        'pkg/a_pb2_grpc.py': b'stub\n',
+    }
 
     gen_root = tmp_path / 'generated'
     committed_root = tmp_path / 'committed'
@@ -96,17 +104,18 @@ def test_detects_byte_drift(tmp_path: Path) -> None:
     drift = checker.compare_trees(
         checker.collect_generated(gen_root), checker.collect_committed(committed_root)
     )
-    assert drift['modified'] == ['pkg/a_pb2.py']
+    assert drift['modified'] == ['pkg/a_pb2.py', 'pkg/a_pb2.pyi']
     assert drift['missing'] == []
     assert drift['unexpected'] == []
 
 
 def test_detects_missing_and_unexpected_files(tmp_path: Path) -> None:
     checker = _load_checker()
-    generated = {'pkg/a_pb2.py': b'a\n', 'pkg/b_pb2.py': b'b\n'}
+    generated = {'pkg/a_pb2.py': b'a\n', 'pkg/b_pb2.py': b'b\n', 'pkg/b_pb2.pyi': b'b stub\n'}
     committed = {
         'pkg/a_pb2.py': b'a\n',
         'pkg/stale_pb2.py': b'stale\n',
+        'pkg/stale_pb2.pyi': b'stale stub\n',
         'pkg/__init__.py': b'',
         'pkg/py.typed': b'',
     }
@@ -120,8 +129,8 @@ def test_detects_missing_and_unexpected_files(tmp_path: Path) -> None:
         checker.collect_generated(gen_root), checker.collect_committed(committed_root)
     )
     assert drift['modified'] == []
-    assert drift['missing'] == ['pkg/b_pb2.py']
-    assert drift['unexpected'] == ['pkg/stale_pb2.py']
+    assert drift['missing'] == ['pkg/b_pb2.py', 'pkg/b_pb2.pyi']
+    assert drift['unexpected'] == ['pkg/stale_pb2.py', 'pkg/stale_pb2.pyi']
 
 
 def test_proto_inventory() -> None:
