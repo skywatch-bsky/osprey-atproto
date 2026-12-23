@@ -21,7 +21,9 @@ class VerdictEffect(EffectToCustomExtractedFeatureBase[List[str]]):
         return self.verdict
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
         return VerdictEffectsExtractedFeature(effects=cast(List[VerdictEffect], values))
 
 
@@ -33,7 +35,9 @@ class VerdictEffectsExtractedFeature(CustomExtractedFeature[List[str]]):
     @classmethod
     def feature_name(cls) -> str:
         return (
-            VERDICT_DIMENSION_NAME.lstrip('__') if VERDICT_DIMENSION_NAME.startswith('__') else VERDICT_DIMENSION_NAME
+            VERDICT_DIMENSION_NAME.lstrip('__')
+            if VERDICT_DIMENSION_NAME.startswith('__')
+            else VERDICT_DIMENSION_NAME
         )
 
     def get_serializable_feature(self) -> List[str] | None:

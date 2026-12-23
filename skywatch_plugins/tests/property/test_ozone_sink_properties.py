@@ -58,7 +58,14 @@ SPECS = st.lists(
 @example(
     specs=[
         EffectSpec('label', fails=True),
-        EffectSpec('label', dependent=True, cid='cid-next', value='other', expiration_in_hours=24, comment='next'),
+        EffectSpec(
+            'label',
+            dependent=True,
+            cid='cid-next',
+            value='other',
+            expiration_in_hours=24,
+            comment='next',
+        ),
         EffectSpec('tag', suppressed=True, dependent=True),
         EffectSpec('list', dependent=False),
     ],
@@ -71,8 +78,19 @@ SPECS = st.lists(
 @example(specs=[EffectSpec('tag', dependent=False)], available=True, action_id=12)
 @example(
     specs=[
-        EffectSpec('tag', entity='at://did:plc:a/app.bsky.feed.post/one', cid='cid-one', value='review', neg=True),
-        EffectSpec('list', fails=True, entity='did:plc:member', list_uri='at://did:plc:owner/app.bsky.graph.list/one'),
+        EffectSpec(
+            'tag',
+            entity='at://did:plc:a/app.bsky.feed.post/one',
+            cid='cid-one',
+            value='review',
+            neg=True,
+        ),
+        EffectSpec(
+            'list',
+            fails=True,
+            entity='did:plc:member',
+            list_uri='at://did:plc:owner/app.bsky.graph.list/one',
+        ),
         EffectSpec('tag', value='follow-up', comment='after list failure'),
         EffectSpec('label', value='final', expiration_in_hours=0),
     ],
@@ -120,7 +138,9 @@ def test_sync_async_sinks_match_eligible_effect_trace(
                 comment=spec.comment,
                 **kwargs,
             )
-            payload = dict(entity_id=spec.entity, tag=spec.value, neg=spec.neg, comment=spec.comment, cid=spec.cid)
+            payload = dict(
+                entity_id=spec.entity, tag=spec.value, neg=spec.neg, comment=spec.comment, cid=spec.cid
+            )
         else:
             effect = AtprotoListEffect(did=spec.entity, list_uri=spec.list_uri, **kwargs)
             payload = dict(did=spec.entity, list_uri=spec.list_uri)
@@ -144,7 +164,8 @@ def test_sync_async_sinks_match_eligible_effect_trace(
                     )
                 )
     result = SimpleNamespace(
-        action=SimpleNamespace(action_id=action_id), effects={index: [effect] for index, effect in enumerate(effects)}
+        action=SimpleNamespace(action_id=action_id),
+        effects={index: [effect] for index, effect in enumerate(effects)},
     )
 
     async def check() -> None:
@@ -182,7 +203,9 @@ def test_sync_async_sinks_match_eligible_effect_trace(
                             comment=effect.comment,
                             expiration_in_hours=effect.expiration_in_hours,
                             suppressed=effect.suppressed,
-                            dependent=None if effect.dependent_rule is None else effect.dependent_rule.value,
+                            dependent=None
+                            if effect.dependent_rule is None
+                            else effect.dependent_rule.value,
                         ),
                     )
                 )

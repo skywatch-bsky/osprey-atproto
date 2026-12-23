@@ -8,7 +8,15 @@ from osprey.engine.ast.sources import Sources
 from osprey.engine.config.config_subkey_handler import ModelT
 from osprey.engine.utils.periodic_execution_yielder import maybe_periodic_yield
 
-from .base_validator import BaseValidator, ConfigValidatorBase, HasInput, HasResult, T, T_co, ValidatorFailed
+from .base_validator import (
+    BaseValidator,
+    ConfigValidatorBase,
+    HasInput,
+    HasResult,
+    T,
+    T_co,
+    ValidatorFailed,
+)
 from .validator_registry import ValidatorRegistry
 
 if TYPE_CHECKING:
@@ -168,7 +176,9 @@ class ValidationContext:
             if issubclass(k, HasResult):
                 validation_results[k] = v
 
-        return ValidatedSources(sources=self.sources, warnings=self._warnings, validation_results=validation_results)
+        return ValidatedSources(
+            sources=self.sources, warnings=self._warnings, validation_results=validation_results
+        )
 
     def run_validator(self, validator_class: Type[BaseValidator]) -> None:
         """Gets the validation result of a given validator class"""
@@ -234,10 +244,14 @@ class ValidationContext:
             try:
                 _unused = source.ast_root  # noqa E841
             except OspreySyntaxError as e:
-                self.add_message(ValidationError(message=e.error, hint=e.hint, span=e.span, source=source))
+                self.add_message(
+                    ValidationError(message=e.error, hint=e.hint, span=e.span, source=source)
+                )
             maybe_periodic_yield()
 
-    def _test_only_inject_validator_result(self, validator_class: Type[BaseValidator], result: Any) -> None:
+    def _test_only_inject_validator_result(
+        self, validator_class: Type[BaseValidator], result: Any
+    ) -> None:
         assert validator_class not in self._validation_results
         self._validation_results[validator_class] = result
 
@@ -291,7 +305,9 @@ class _ValidationMessage(ABC):
         self.validator_class: Optional[Type[BaseValidator]] = None
 
     def __repr__(self) -> str:
-        return f'<{self.__class__.__name__} message={self.message!r} hint={self.hint!r} span={self.span!r}>'
+        return (
+            f'<{self.__class__.__name__} message={self.message!r} hint={self.hint!r} span={self.span!r}>'
+        )
 
     def rendered(self) -> str:
         """Renders the error message for printing out to the end-user."""
@@ -326,7 +342,9 @@ class ValidationFailed(Exception):
     """One or more of the validators has reported an error."""
 
     def __init__(self, errors: Sequence[ValidationError], warnings: Sequence[ValidationWarning]):
-        assert errors or warnings, 'There should always be errors or warnings, if we have a failed validation.'
+        assert errors or warnings, (
+            'There should always be errors or warnings, if we have a failed validation.'
+        )
         super().__init__(errors, warnings)
         self.errors = errors
         self.warnings = warnings

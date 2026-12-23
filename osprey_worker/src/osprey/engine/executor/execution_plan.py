@@ -56,7 +56,9 @@ class ExecutionPlan:
 
         predecessor_tuples: list[tuple[int, ...]] = []
         for chain in chains:
-            chain_predecessor_indices = [index_by_chain_id[id(predecessor)] for predecessor in chain.dependent_on]
+            chain_predecessor_indices = [
+                index_by_chain_id[id(predecessor)] for predecessor in chain.dependent_on
+            ]
             predecessor_tuples.append(tuple(chain_predecessor_indices))
             maybe_periodic_yield()
         predecessors = tuple(predecessor_tuples)
@@ -126,7 +128,9 @@ class ExecutionPlanState:
         self._ready: list[int] = []
 
     def activate_source(self, source: Source) -> None:
-        new_indices = tuple([index for index in self._plan.source_indices[source] if not self._active[index]])
+        new_indices = tuple(
+            [index for index in self._plan.source_indices[source] if not self._active[index]]
+        )
         if not new_indices:
             return
 
@@ -149,7 +153,8 @@ class ExecutionPlanState:
                 sum(
                     1
                     for predecessor in self._plan.predecessors[index]
-                    if (self._active[predecessor] or predecessor in new_set) and self._remaining[predecessor] != _DONE
+                    if (self._active[predecessor] or predecessor in new_set)
+                    and self._remaining[predecessor] != _DONE
                 )
                 for index in new_indices
             ]

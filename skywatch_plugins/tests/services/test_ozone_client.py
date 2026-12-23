@@ -85,7 +85,9 @@ def test_ac6_1_add_did_to_list_handles_missing_session(mock_config):
 
     with patch('services.ozone_client.logger') as mock_logger:
         client.add_did_to_list('did:plc:test', 'at://list_uri')
-        mock_logger.error.assert_called_once_with('Bluesky session not initialized, cannot add DID to list')
+        mock_logger.error.assert_called_once_with(
+            'Bluesky session not initialized, cannot add DID to list'
+        )
 
 
 from services.ozone_payloads import (  # noqa: E402
@@ -155,7 +157,9 @@ def test_tag_event_payload_shape():
 
 
 def test_listitem_record_payload_shape():
-    payload = listitem_record_payload(repo_did='did:plc:me', subject_did='did:plc:them', list_uri='at://list')
+    payload = listitem_record_payload(
+        repo_did='did:plc:me', subject_did='did:plc:them', list_uri='at://list'
+    )
     assert payload['repo'] == 'did:plc:me'
     assert payload['collection'] == 'app.bsky.graph.listitem'
     assert payload['record'] == {
@@ -173,7 +177,9 @@ import aiohttp  # noqa: E402
 def _fake_request_info() -> aiohttp.RequestInfo:
     """Typed RequestInfo for raised fake ClientResponseErrors."""
     url = aiohttp.client.URL('http://test.local/x')
-    return aiohttp.RequestInfo(url=url, method='GET', headers={'Content-Type': 'application/json'}, real_url=url)
+    return aiohttp.RequestInfo(
+        url=url, method='GET', headers={'Content-Type': 'application/json'}, real_url=url
+    )
 
 
 import services.ozone_client as ozone_client_mod  # noqa: E402
@@ -218,7 +224,9 @@ async def test_async_client_singleton_not_poisoned_on_failure(mock_config, monke
         raise RuntimeError('Session init failed')
 
     monkeypatch.setattr(
-        ozone_client_mod.AsyncOzoneSession, 'get_instance', classmethod(lambda cls, config: _boom(config))
+        ozone_client_mod.AsyncOzoneSession,
+        'get_instance',
+        classmethod(lambda cls, config: _boom(config)),
     )
     with pytest.raises(RuntimeError, match='Session init failed'):
         AsyncOzoneClient.get_instance(mock_config)
@@ -301,7 +309,11 @@ async def test_async_client_tag_record_subject_carries_cid(mock_config, monkeypa
     monkeypatch.setattr(ozone_client_mod, 'get_shared_session', _get_session)
 
     await client.add_or_remove_tag(
-        entity_id='at://did:plc:x/app.bsky.feed.post/1', tag='sw:test', neg=False, comment='c', cid='bafy'
+        entity_id='at://did:plc:x/app.bsky.feed.post/1',
+        tag='sw:test',
+        neg=False,
+        comment='c',
+        cid='bafy',
     )
 
     url, kwargs = posted[0]
@@ -447,7 +459,9 @@ class _FakeRequestsResponse:
 
     def raise_for_status(self):
         if self.status >= 400:
-            raise requests.exceptions.HTTPError(f'{self.status} error', response=MagicMock(status_code=self.status))
+            raise requests.exceptions.HTTPError(
+                f'{self.status} error', response=MagicMock(status_code=self.status)
+            )
 
 
 def _make_sync_client():
@@ -473,7 +487,11 @@ def test_sync_client_tag_record_subject_carries_cid(monkeypatch):
     monkeypatch.setattr(requests, 'post', _fake_post)
 
     client.add_or_remove_tag(
-        entity_id='at://did:plc:x/app.bsky.feed.post/1', tag='sw:test', neg=False, comment='c', cid='bafy'
+        entity_id='at://did:plc:x/app.bsky.feed.post/1',
+        tag='sw:test',
+        neg=False,
+        comment='c',
+        cid='bafy',
     )
 
     assert posted[0]['json']['subject'] == {
@@ -498,7 +516,10 @@ def test_client_tag_did_subject_unchanged(monkeypatch):
         entity_id='did:plc:target', tag='sw:test', neg=False, comment='c', cid='bafy-ignored-for-dids'
     )
 
-    assert posted[0]['json']['subject'] == {'$type': 'com.atproto.admin.defs#repoRef', 'did': 'did:plc:target'}
+    assert posted[0]['json']['subject'] == {
+        '$type': 'com.atproto.admin.defs#repoRef',
+        'did': 'did:plc:target',
+    }
 
 
 @pytest.mark.parametrize('emit_kind', ['label', 'tag'])
@@ -534,7 +555,10 @@ async def test_async_client_emit_failure_raises(mock_config, monkeypatch, caplog
             entity_id='at://did:plc:x/app.bsky.feed.post/1', tag='sw:test', neg=False, cid='bafy'
         )
 
-    with caplog.at_level(logging.ERROR, logger=_OZONE_SESSION_LOGGER), pytest.raises(Exception) as excinfo:
+    with (
+        caplog.at_level(logging.ERROR, logger=_OZONE_SESSION_LOGGER),
+        pytest.raises(Exception) as excinfo,
+    ):
         await call
 
     if failure == '4xx':
@@ -575,7 +599,10 @@ def test_sync_client_emit_failure_raises(monkeypatch, caplog, emit_kind, failure
                 entity_id='at://did:plc:x/app.bsky.feed.post/1', tag='sw:test', neg=False, cid='bafy'
             )
 
-    with caplog.at_level(logging.ERROR, logger=_OZONE_SESSION_LOGGER), pytest.raises(Exception) as excinfo:
+    with (
+        caplog.at_level(logging.ERROR, logger=_OZONE_SESSION_LOGGER),
+        pytest.raises(Exception) as excinfo,
+    ):
         call()
 
     if failure == '4xx':

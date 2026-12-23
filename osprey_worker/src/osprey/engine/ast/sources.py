@@ -24,7 +24,9 @@ class Sources:
             "Sources requires a file with the `path` 'main.sml' to be present as the entry-point"
         )
         self._sources = sources
-        self._config = config if config is not None else SourcesConfig(Source(path=CONFIG_PATH, contents=''))
+        self._config = (
+            config if config is not None else SourcesConfig(Source(path=CONFIG_PATH, contents=''))
+        )
         self._hash: Optional[str] = None
 
     @property
@@ -88,7 +90,11 @@ class Sources:
 
         config_paths = chain([root.joinpath(CONFIG_PATH)], root.rglob('config/*.yaml'))
         config_sources = [
-            Source(path='/'.join(path.relative_to(root).parts), contents=path.read_text(), actual_path=path.resolve())
+            Source(
+                path='/'.join(path.relative_to(root).parts),
+                contents=path.read_text(),
+                actual_path=path.resolve(),
+            )
             for path in config_paths
             if path.exists()
         ]
@@ -182,7 +188,9 @@ class SourcesConfig(Dict[str, Any]):
             if not isinstance(k, str):
                 raise TypeError(f'Config key {k!r} is not a string.')
 
-        compiled_src = yaml.dump(config, Dumper=SafeDumper, indent=4, default_flow_style=False, sort_keys=False)
+        compiled_src = yaml.dump(
+            config, Dumper=SafeDumper, indent=4, default_flow_style=False, sort_keys=False
+        )
         self._source = Source(path='config.yaml', contents=compiled_src)
 
         super().__init__(config)

@@ -51,7 +51,9 @@ def now() -> datetime:
     return datetime.now()
 
 
-def test_compute_new_labels_from_mutations_adds_new_label(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_adds_new_label(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test adding a new label to an empty EntityLabels"""
     old_labels = EntityLabels()
     mutations = [
@@ -150,7 +152,9 @@ def test_compute_new_labels_from_mutations_updates_existing_label_same_status(
     assert 'reason2' in result.new_entity_labels.labels['test_label'].reasons
 
 
-def test_compute_new_labels_from_mutations_drops_conflicting_mutations(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_drops_conflicting_mutations(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test that conflicting mutations (same label, different status) result in drops"""
     old_labels = EntityLabels()
     mutations = [
@@ -181,13 +185,17 @@ def test_compute_new_labels_from_mutations_drops_conflicting_mutations(labels_pr
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.ADDED
 
 
-def test_compute_new_labels_from_mutations_manual_blocks_automatic(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_manual_blocks_automatic(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test that manual status blocks automatic status changes"""
     old_labels = EntityLabels(
         labels={
             'test_label': LabelState(
                 status=LabelStatus.MANUALLY_REMOVED,
-                reasons=LabelReasons({'manual_reason': LabelReason(description='manually removed', created_at=now)}),
+                reasons=LabelReasons(
+                    {'manual_reason': LabelReason(description='manually removed', created_at=now)}
+                ),
             )
         }
     )
@@ -210,13 +218,17 @@ def test_compute_new_labels_from_mutations_manual_blocks_automatic(labels_provid
     assert result.new_entity_labels.labels['test_label'].status == LabelStatus.MANUALLY_REMOVED
 
 
-def test_compute_new_labels_from_mutations_manual_overrides_automatic(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_manual_overrides_automatic(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test that manual status can override automatic status"""
     old_labels = EntityLabels(
         labels={
             'test_label': LabelState(
                 status=LabelStatus.ADDED,
-                reasons=LabelReasons({'auto_reason': LabelReason(description='automatic add', created_at=now)}),
+                reasons=LabelReasons(
+                    {'auto_reason': LabelReason(description='automatic add', created_at=now)}
+                ),
             )
         }
     )
@@ -239,7 +251,9 @@ def test_compute_new_labels_from_mutations_manual_overrides_automatic(labels_pro
     assert len(result.dropped_mutations) == 0
 
 
-def test_compute_new_labels_from_mutations_multiple_labels(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_multiple_labels(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test mutations affecting multiple different labels"""
     old_labels = EntityLabels(
         labels={
@@ -277,7 +291,9 @@ def test_compute_new_labels_from_mutations_multiple_labels(labels_provider: Labe
     assert len(result.new_entity_labels.labels) == 2
 
 
-def test_compute_new_labels_from_mutations_expired_label_can_be_changed(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_expired_label_can_be_changed(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test that an expired label state can be changed"""
     old_labels = EntityLabels(
         labels={
@@ -348,7 +364,9 @@ def test_compute_new_labels_from_mutations_merge_multiple_mutations_same_label(
     assert 'test_label' in result.labels_added
 
 
-def test_compute_new_labels_from_mutations_preserves_old_labels(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_preserves_old_labels(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test that old_labels snapshot is captured in result before modifications"""
     old_labels = EntityLabels(
         labels={
@@ -378,7 +396,9 @@ def test_compute_new_labels_from_mutations_preserves_old_labels(labels_provider:
     assert result.new_entity_labels is old_labels
 
 
-def test_compute_new_labels_from_mutations_empty_mutations(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_empty_mutations(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test behavior with no mutations"""
     old_labels = EntityLabels(
         labels={
@@ -399,7 +419,9 @@ def test_compute_new_labels_from_mutations_empty_mutations(labels_provider: Labe
     assert result.new_entity_labels.labels == old_labels.labels
 
 
-def test_compute_new_labels_from_mutations_with_pending_status(labels_provider: LabelsProvider, now: datetime):
+def test_compute_new_labels_from_mutations_with_pending_status(
+    labels_provider: LabelsProvider, now: datetime
+):
     """Test mutations with pending=True"""
     old_labels = EntityLabels()
     mutations = [

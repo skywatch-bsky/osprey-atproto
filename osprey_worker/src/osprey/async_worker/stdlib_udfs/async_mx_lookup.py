@@ -50,7 +50,7 @@ class MXLookup(AsyncUDFBase[Arguments, str]):  # type: ignore[misc]
                 raise ExpectedUdfException()
             best_mx = sorted(mx_records, key=lambda r: r.data.priority)[0].data.exchange  # type: ignore[union-attr]
             a_result = await resolver.query_dns(best_mx, 'A')
-        except (aiodns.error.DNSError, pycares.AresError):
+        except aiodns.error.DNSError, pycares.AresError:
             raise ExpectedUdfException()
 
         a_records = [r for r in a_result.answer if hasattr(r.data, 'addr')]

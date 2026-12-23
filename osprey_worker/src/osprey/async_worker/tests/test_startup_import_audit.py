@@ -413,11 +413,15 @@ def test_production_startup_is_gevent_free() -> None:
                 f'{rules_path}, which has no non-empty main.sml — explicitly '
                 'configured rules must compile, not silently degrade'
             )
-        pytest.skip(f'default rules directory {rules_path} has no non-empty main.sml (ruleset not checked out)')
+        pytest.skip(
+            f'default rules directory {rules_path} has no non-empty main.sml (ruleset not checked out)'
+        )
     result = _run_audit_script()
 
     if result['error']:
-        raise AssertionError(f'audited bootstrap raised: {result["error"]}\n{result.get("error_traceback", "")}')
+        raise AssertionError(
+            f'audited bootstrap raised: {result["error"]}\n{result.get("error_traceback", "")}'
+        )
 
     violation = result['violation']
     if violation is not None:
@@ -431,10 +435,13 @@ def test_production_startup_is_gevent_free() -> None:
     )
 
     assert result['plugin_udf_count'] > 0, f'no plugin UDFs registered; plugins: {result["plugins"]}'
-    assert 'register_async_plugins' in result['plugins'], f'fork glue not loaded; plugins: {result["plugins"]}'
-    assert 'AsyncClickhouseExecutionResultsSink' in result['sinks'] and 'AsyncOzoneLabelSink' in result['sinks'], (
-        f'native async sinks not wired: {result["sinks"]}'
+    assert 'register_async_plugins' in result['plugins'], (
+        f'fork glue not loaded; plugins: {result["plugins"]}'
     )
+    assert (
+        'AsyncClickhouseExecutionResultsSink' in result['sinks']
+        and 'AsyncOzoneLabelSink' in result['sinks']
+    ), f'native async sinks not wired: {result["sinks"]}'
     assert result['action_executed'], 'the audited action did not execute'
     assert result['result_pushed'], 'the executed result did not reach the output sinks'
 
@@ -445,7 +452,9 @@ def _assert_injected_import_is_attributed(result: dict, injection: str) -> None:
     assert result['synthetic_load_count'] == (2 if injection == 'reload' else 1), result
     channel = {'plain': 'import', 'dynamic': 'import_module', 'reload': 'reload'}[injection]
     assert any(
-        entry['channel'] == channel and entry['name'] == 'gevent' and '/osprey_worker/src/' in entry['importer']
+        entry['channel'] == channel
+        and entry['name'] == 'gevent'
+        and '/osprey_worker/src/' in entry['importer']
         for entry in result['gevent_imports']
     ), f'missing osprey-attributed {channel} violation: {result}'
     assert result['violation'] is not None, result
@@ -476,7 +485,9 @@ def test_injected_controls_reject_blind_recorder(
         _assert_injected_import_is_attributed(result, injection)
 
 
-@pytest.mark.parametrize('statement', ['import gevent', 'import gevent.pool', 'importlib.import_module("gevent")'])
+@pytest.mark.parametrize(
+    'statement', ['import gevent', 'import gevent.pool', 'importlib.import_module("gevent")']
+)
 def test_gevent_is_uninstalled(statement: str) -> None:
     proc = subprocess.run(
         [sys.executable, '-c', 'import importlib\n' + statement],

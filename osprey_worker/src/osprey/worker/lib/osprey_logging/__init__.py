@@ -78,7 +78,9 @@ class PrettyLogFormatter(logging.Formatter):
         except Exception as e:
             record.message = f'Bad message ({e!r}): {record.__dict__!r}'
         assert isinstance(record.message, str)
-        record.asctime = datetime.datetime.fromtimestamp(record.created, pytz.UTC).strftime('%y%m%d %H:%M:%S.%f')
+        record.asctime = datetime.datetime.fromtimestamp(record.created, pytz.UTC).strftime(
+            '%y%m%d %H:%M:%S.%f'
+        )
         prefix = '[%(levelname)1.1s %(asctime)s %(module)s:%(lineno)d]' % record.__dict__
 
         if self._color:
@@ -153,7 +155,9 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         if self.timestamp:
             key = self.timestamp if type(self.timestamp) is str else 'timestamp'
             if 'timezone' in dir(datetime):
-                log_record[key] = datetime.datetime.fromtimestamp(record.created, tz=datetime.timezone.utc)
+                log_record[key] = datetime.datetime.fromtimestamp(
+                    record.created, tz=datetime.timezone.utc
+                )
             else:
                 log_record[key] = datetime.datetime.utcnow()
 
@@ -171,7 +175,9 @@ def _remove_handlers_except(name: str, logger: logging.Logger) -> None:
     """
     handlers = {handler.name: handler for handler in logger.handlers}
     if name not in handlers:
-        raise ValueError(f"Log handler '{name}' not found on logger '{logger.name}'; found {list(handlers.keys())}")
+        raise ValueError(
+            f"Log handler '{name}' not found on logger '{logger.name}'; found {list(handlers.keys())}"
+        )
 
     for handler in logger.handlers:
         if handler.name != name:

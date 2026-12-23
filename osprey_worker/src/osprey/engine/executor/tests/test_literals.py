@@ -92,7 +92,9 @@ def test_fstring_literal(execute: ExecuteFunction) -> None:
     assert data == {'Bar': 'world', 'Baz': '[hello - world]', 'Foo': 'hello'}
 
 
-def test_export_fails_on_non_literal(check_failure: CheckFailureFunction, execute: ExecuteFunction) -> None:
+def test_export_fails_on_non_literal(
+    check_failure: CheckFailureFunction, execute: ExecuteFunction
+) -> None:
     with check_failure():
         execute(
             """

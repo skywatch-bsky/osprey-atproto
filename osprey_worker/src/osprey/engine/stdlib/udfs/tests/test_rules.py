@@ -53,7 +53,15 @@ class FailingString(UDFBase[ArgumentsBase, str]):
 pytestmark: List[Callable[[Any], Any]] = [
     pytest.mark.use_udf_registry(
         UDFRegistry.with_udfs(
-            Entity, Rule, WhenRules, LabelAdd, LabelRemove, HasLabel, TimeDelta, FailingUdf, FailingString
+            Entity,
+            Rule,
+            WhenRules,
+            LabelAdd,
+            LabelRemove,
+            HasLabel,
+            TimeDelta,
+            FailingUdf,
+            FailingString,
         )
     ),
     pytest.mark.use_validators([ValidateCallKwargs, UniqueStoredNames]),
@@ -397,7 +405,8 @@ def test_when_rules_apply_if(execute_with_result: ExecuteWithResultFunction) -> 
             'config.yaml': json.dumps(
                 {
                     'labels': {
-                        label_name: {'valid_for': ['MyEntity']} for label_name in ('foo', 'bar', 'baz', 'owo', 'uwu')
+                        label_name: {'valid_for': ['MyEntity']}
+                        for label_name in ('foo', 'bar', 'baz', 'owo', 'uwu')
                     }
                 }
             ),
@@ -481,7 +490,12 @@ def test_when_rules_apply_if_with_failed_rule(execute_with_result: ExecuteWithRe
                 )
             """,
             'config.yaml': json.dumps(
-                {'labels': {label_name: {'valid_for': ['MyEntity']} for label_name in ('foo', 'bar', 'owo', 'uwu')}}
+                {
+                    'labels': {
+                        label_name: {'valid_for': ['MyEntity']}
+                        for label_name in ('foo', 'bar', 'owo', 'uwu')
+                    }
+                }
             ),
         },
         action_time=now,
@@ -585,11 +599,15 @@ def _sort_entity_mutations(
     return {entity: sorted(mutations, key=sort_key) for entity, mutations in effects.items()}
 
 
-def _to_simple_dict(label_effects: Mapping[EntityT[Any], Sequence[EntityLabelMutation]]) -> Dict[object, object]:
+def _to_simple_dict(
+    label_effects: Mapping[EntityT[Any], Sequence[EntityLabelMutation]],
+) -> Dict[object, object]:
     """Converts effects to bare dicts, so py.test can display them better in failure output!"""
 
     def entity_mutation_to_dict(mutation: EntityLabelMutation) -> Dict[str, Any]:
-        expires_at_timestamp = mutation.expires_at.timestamp() if mutation.expires_at is not None else None
+        expires_at_timestamp = (
+            mutation.expires_at.timestamp() if mutation.expires_at is not None else None
+        )
 
         return {
             'label_name': mutation.label_name,
@@ -602,7 +620,8 @@ def _to_simple_dict(label_effects: Mapping[EntityT[Any], Sequence[EntityLabelMut
         }
 
     return {
-        dataclasses.astuple(e): [entity_mutation_to_dict(m) for m in lbls] for e, lbls in sorted(label_effects.items())
+        dataclasses.astuple(e): [entity_mutation_to_dict(m) for m in lbls]
+        for e, lbls in sorted(label_effects.items())
     }
 
 
@@ -628,7 +647,9 @@ class _StaticLabelProvider(LabelsProvider):
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
         return self._entity_labels[key]
 
-    def batch_get_from_service(self, keys: Sequence[EntityT[Any]]) -> Sequence[Result[EntityLabels, Exception]]:
+    def batch_get_from_service(
+        self, keys: Sequence[EntityT[Any]]
+    ) -> Sequence[Result[EntityLabels, Exception]]:
         return [Result.Ok(self.get_from_service(key)) for key in keys]
 
     def apply_entity_mutation(

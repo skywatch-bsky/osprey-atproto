@@ -18,7 +18,9 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
     """
 
     def run(self) -> None:
-        self.context.validator_depends_on(validator_classes=[ValidateCallKwargs, ImportsMustNotHaveCycles])
+        self.context.validator_depends_on(
+            validator_classes=[ValidateCallKwargs, ImportsMustNotHaveCycles]
+        )
         global_names: Set[str] = self.context.get_validator_input(type(self), set())
         identifier_index = self.context.get_validator_result(UniqueStoredNames)
         identifiers_by_source: DefaultDict[Source, Set[str]] = defaultdict(set)
@@ -101,7 +103,9 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                     for name_node in filter_nodes(
                         node.value,
                         Name,
-                        filter_fn=lambda n: isinstance(n.context, Load) and n.identifier == target_identifier,
+                        filter_fn=lambda n: (
+                            isinstance(n.context, Load) and n.identifier == target_identifier
+                        ),
                     ):
                         self.context.add_error(
                             message='cannot both store and load the same value within an assignment',

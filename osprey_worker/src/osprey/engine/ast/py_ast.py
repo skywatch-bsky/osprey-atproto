@@ -127,7 +127,9 @@ class OspreyAstNodeTransformer:
     def transform_Assign(self, node: ast.Assign) -> Assign:
         self.invariant(len(node.targets) == 1, 'an assignment can only have a single target', node=node)
 
-        target = self.expect(Name, self.transform(node.targets[0]), 'you can only assign to a Name, e.g. `Foo = Bar`')
+        target = self.expect(
+            Name, self.transform(node.targets[0]), 'you can only assign to a Name, e.g. `Foo = Bar`'
+        )
         value = self.expect(Expression, self.transform(node.value))
 
         return Assign(span=self.span_for(node), target=target, value=value, annotation=None)
@@ -167,10 +169,16 @@ class OspreyAstNodeTransformer:
             raise self.make_syntax_error(f'unexpected constant `{node.value!r}`', span=span)
 
     def transform_Call(self, node: ast.Call) -> Call:
-        self.invariant(len(node.args) == 0, 'functions with non-keyword arguments are not supported', node=node)
+        self.invariant(
+            len(node.args) == 0, 'functions with non-keyword arguments are not supported', node=node
+        )
         func = self.expect_pyast_union(Attribute, Name, self.transform(node.func))
         kwargs = [
-            Keyword(span=self.span_for(k.value), name=k.arg, value=self.expect(Expression, self.transform(k.value)))
+            Keyword(
+                span=self.span_for(k.value),
+                name=k.arg,
+                value=self.expect(Expression, self.transform(k.value)),
+            )
             for k in node.keywords
             if k.arg
         ]
@@ -312,13 +320,17 @@ class OspreyAstNodeTransformer:
         assert start_pos is not None, f'Every AST node should have a span, but {node!r} did not.'
         return Span(source=self.source, start_line=start_line, start_pos=start_pos + offset_by)
 
-    def invariant(self, cond: bool, error: str, hint: str = '', offset_by: int = 0, *, node: ast.AST) -> bool:
+    def invariant(
+        self, cond: bool, error: str, hint: str = '', offset_by: int = 0, *, node: ast.AST
+    ) -> bool:
         if not cond:
             raise self.make_syntax_error(error, hint, offset_by, span=self.span_for(node))
 
         return cond
 
-    def make_syntax_error(self, error: str, hint: str = '', offset_by: int = 0, *, span: Span) -> OspreySyntaxError:
+    def make_syntax_error(
+        self, error: str, hint: str = '', offset_by: int = 0, *, span: Span
+    ) -> OspreySyntaxError:
         if self.current_node:
             span = self.span_for(self.current_node, offset_by=offset_by)
 
@@ -349,7 +361,9 @@ class OspreyAstNodeTransformer:
 
         return expr
 
-    def expect_pyast_union(self, ty: Type[T], ty2: Type[V], node: ASTNode, hint: str = '') -> Union[T, V]:
+    def expect_pyast_union(
+        self, ty: Type[T], ty2: Type[V], node: ASTNode, hint: str = ''
+    ) -> Union[T, V]:
         if not (isinstance(node, ty) or isinstance(node, ty2)):
             if isinstance(node, ASTNode):
                 raise OspreySyntaxError(
@@ -364,7 +378,9 @@ class OspreyAstNodeTransformer:
         return node
 
 
-def pyast_op_to_osprey_operator(transformer: OspreyAstNodeTransformer, op: ast.operator, span: Span) -> Operator:
+def pyast_op_to_osprey_operator(
+    transformer: OspreyAstNodeTransformer, op: ast.operator, span: Span
+) -> Operator:
     """Given a python ast operator, convert it to the suitable osprey_ast
     Operator."""
     if isinstance(op, ast.Add):
@@ -392,7 +408,9 @@ def pyast_op_to_osprey_operator(transformer: OspreyAstNodeTransformer, op: ast.o
     elif isinstance(op, ast.BitAnd):
         return BitwiseAnd(span)
     else:
-        raise transformer.make_syntax_error(f'unsupported operator `{op.__class__.__name__}` encountered', span=span)
+        raise transformer.make_syntax_error(
+            f'unsupported operator `{op.__class__.__name__}` encountered', span=span
+        )
 
 
 def pyast_unaryop_to_osprey_unary_operator(
@@ -408,7 +426,9 @@ def pyast_unaryop_to_osprey_unary_operator(
         )
 
 
-def pyast_cmp_to_osprey_comparator(transformer: OspreyAstNodeTransformer, op: ast.cmpop, span: Span) -> Comparator:
+def pyast_cmp_to_osprey_comparator(
+    transformer: OspreyAstNodeTransformer, op: ast.cmpop, span: Span
+) -> Comparator:
     """Given a python ast comparator, convert it to an osprey_ast comparator."""
     if isinstance(op, ast.Eq):
         return Equals(span)
@@ -427,7 +447,9 @@ def pyast_cmp_to_osprey_comparator(transformer: OspreyAstNodeTransformer, op: as
     elif isinstance(op, ast.NotIn):
         return NotIn(span)
     else:
-        raise transformer.make_syntax_error(f'unsupported comparator `{op.__class__.__name__}` encountered', span=span)
+        raise transformer.make_syntax_error(
+            f'unsupported comparator `{op.__class__.__name__}` encountered', span=span
+        )
 
 
 def pyast_context_to_osprey_context(
@@ -489,7 +511,9 @@ def pyast_ann_assign_annotation_to_annotation(
             variant = pyast_ann_assign_annotation_to_annotation(transformer, slice)
             variants.append(variant)
 
-        return AnnotationWithVariants(identifier=value.id, variants=variants, span=transformer.span_for(annotation))
+        return AnnotationWithVariants(
+            identifier=value.id, variants=variants, span=transformer.span_for(annotation)
+        )
 
     raise transformer.make_syntax_error(
         error=f'unexpected node: `{annotation.__class__.__name__}`',

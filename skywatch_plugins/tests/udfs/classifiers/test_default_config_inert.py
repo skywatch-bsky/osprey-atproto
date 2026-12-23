@@ -49,7 +49,9 @@ EXAMPLE_CLASSIFIER_IDS = frozenset(
 
 
 def _load_real_specs() -> dict:
-    assert EXAMPLE_CLASSIFIERS_YAML.is_file(), f'the shipped classifier config is missing: {EXAMPLE_CLASSIFIERS_YAML}'
+    assert EXAMPLE_CLASSIFIERS_YAML.is_file(), (
+        f'the shipped classifier config is missing: {EXAMPLE_CLASSIFIERS_YAML}'
+    )
     document = yaml.safe_load(EXAMPLE_CLASSIFIERS_YAML.read_text(encoding='utf-8'))
     parsed = parse_classifiers_yaml(document)
     rejected = {cid: result.reason for cid, result in parsed.items() if isinstance(result, ConfigError)}
@@ -69,7 +71,9 @@ def poison_transports(monkeypatch) -> MagicMock:
     no configured keys), so credential resolution degrades to "no header"
     exactly as it does in an unconfigured deployment."""
     poison = MagicMock(name='get_shared_session')
-    poison.return_value.post.side_effect = AssertionError('network call attempted on an inert classifier')
+    poison.return_value.post.side_effect = AssertionError(
+        'network call attempted on an inert classifier'
+    )
     poison.return_value.get.side_effect = AssertionError('network call attempted on an inert classifier')
     stub_config = MagicMock(name='CONFIG')
     stub_config.return_value.get_optional_str.return_value = None
@@ -92,7 +96,9 @@ def test_shipped_classifier_is_inert_on_a_clean_checkout(classifier_id, poison_t
     spec = specs[classifier_id]
 
     model_factory = MagicMock(name='model_factory')
-    model_factory.side_effect = AssertionError('heavyweight model factory invoked on an inert classifier')
+    model_factory.side_effect = AssertionError(
+        'heavyweight model factory invoked on an inert classifier'
+    )
 
     backend = build_backend(spec, model_factory=model_factory)
     result = asyncio.run(backend.evaluate('probe text', None))

@@ -28,4 +28,6 @@ pytestmark: List[Callable[[Any], Any]] = [
     ],
 )
 def test_domain_tld(execute: ExecuteFunction, domain: str, expected_result: str) -> None:
-    assert execute(f'UserDomainTld = DomainTld(domain=f"{domain}")') == {'UserDomainTld': expected_result}
+    assert execute(f'UserDomainTld = DomainTld(domain=f"{domain}")') == {
+        'UserDomainTld': expected_result
+    }

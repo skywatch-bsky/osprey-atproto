@@ -7,7 +7,10 @@ from osprey.engine.ast.error_utils import SpanWithHint
 from osprey.engine.language_types.entities import EntityT
 from osprey.engine.language_types.post_execution_convertible import PostExecutionConvertible
 from osprey.engine.stdlib.udfs.import_ import Import
-from osprey.engine.udf.rvalue_type_checker import AnnotationConversionError, convert_ast_annotation_to_type_checker
+from osprey.engine.udf.rvalue_type_checker import (
+    AnnotationConversionError,
+    convert_ast_annotation_to_type_checker,
+)
 from osprey.engine.udf.type_evaluator import is_compatible_type
 from osprey.engine.udf.type_helpers import (
     AnyType,
@@ -61,10 +64,14 @@ class _ValidTwoArgTypeTransition:
 _INT_OR_FLOAT_T = cast(type, Union[int, float])
 
 
-class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], HasResult[ValidateStaticTypesResult]):
+class ValidateStaticTypes(
+    SourceValidator, HasInput[Dict[str, _TypeAndSpan]], HasResult[ValidateStaticTypesResult]
+):
     def __init__(self, context: 'ValidationContext'):
         super().__init__(context)
-        self._name_type_and_span_cache: Dict[str, _TypeAndSpan] = context.get_validator_input(type(self), {})
+        self._name_type_and_span_cache: Dict[str, _TypeAndSpan] = context.get_validator_input(
+            type(self), {}
+        )
         self._nodes_to_unwrap: Set[int] = set()
         self._checked_sources: Set[grammar.Source] = set()
         self._udf_node_mapping: UDFNodeMapping = context.get_validator_result(ValidateCallKwargs)
@@ -181,15 +188,20 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                     node=assign.value,
                     hint=f'has type {value_type_str}, expected {annotation_type_str}',
                     additional_spans=[
-                        SpanWithHint(assign.annotation.span, f'expected {annotation_type_str} due to this'),
-                        *self._maybe_get_additional_span_for_identifier_definition(assign.value, value_type_str),
+                        SpanWithHint(
+                            assign.annotation.span, f'expected {annotation_type_str} due to this'
+                        ),
+                        *self._maybe_get_additional_span_for_identifier_definition(
+                            assign.value, value_type_str
+                        ),
                     ],
                 )
                 stored_type = annotation_type
 
         if assign.can_extract is False and (
             assign.annotation is None
-            or assign.annotation.identifier not in (grammar.Annotations.Secret, grammar.Annotations.ExtractSecret)
+            or assign.annotation.identifier
+            not in (grammar.Annotations.Secret, grammar.Annotations.ExtractSecret)
         ):
             self.context.add_error(
                 message='assignments can not include non-extractable features if they are not marked Secret',
@@ -241,7 +253,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
 
     def _validate_name(self, name: grammar.Name) -> type:
         if name.identifier_key in self._name_type_and_span_cache:
-            name.set_source_annotation(self._name_type_and_span_cache[name.identifier_key].source_annotation)
+            name.set_source_annotation(
+                self._name_type_and_span_cache[name.identifier_key].source_annotation
+            )
             return self._name_type_and_span_cache[name.identifier_key].type
         else:
             return AnyType
@@ -296,7 +310,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                 self.validate_source(source)
 
         param_items = arguments.items()
-        generic_item_names = arguments.get_generic_item_names(func_name=to_display_str(type(udf), include_quotes=False))
+        generic_item_names = arguments.get_generic_item_names(
+            func_name=to_display_str(type(udf), include_quotes=False)
+        )
         is_extra_arguments_allowed = arguments.is_extra_arguments_allowed()
 
         resolved_typevar_type = None
@@ -311,12 +327,17 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                         continue
 
                     if self._is_actual_optional_type(arg_value_type):
-                        next_resolved_typevar_type = get_typevar_substitution(generic_arg, arg_value_type)
+                        next_resolved_typevar_type = get_typevar_substitution(
+                            generic_arg, arg_value_type
+                        )
                     else:
                         next_resolved_typevar_type = arg_value_type
                 else:
                     next_resolved_typevar_type = get_typevar_substitution(generic_arg, arg_value_type)
-                if resolved_typevar_type is not None and next_resolved_typevar_type != resolved_typevar_type:
+                if (
+                    resolved_typevar_type is not None
+                    and next_resolved_typevar_type != resolved_typevar_type
+                ):
                     self.context.add_error(
                         'conflicting generic types',
                         kwarg.value.span,
@@ -367,8 +388,12 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
 
         if isinstance(unary_operation.operator, grammar.Not):
             compat_item = is_compatible_type(operand_type, bool).unwrap()
-            has_valid_transition = compat_item is not None and isinstance(compat_item.unwrapped_to_type, type(bool))
-            has_valid_transition_without_unwrap = compat_item is not None and compat_item.unwrapped_to_type is None
+            has_valid_transition = compat_item is not None and isinstance(
+                compat_item.unwrapped_to_type, type(bool)
+            )
+            has_valid_transition_without_unwrap = (
+                compat_item is not None and compat_item.unwrapped_to_type is None
+            )
 
             if not has_valid_transition:
                 self._check_compatible_type(
@@ -390,8 +415,12 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
 
         elif isinstance(unary_operation.operator, grammar.USub):
             compat_item = is_compatible_type(operand_type, _INT_OR_FLOAT_T).unwrap()
-            has_valid_transition = compat_item is not None and isinstance(compat_item.unwrapped_to_type, (int, float))
-            has_valid_transition_without_unwrap = compat_item is not None and compat_item.unwrapped_to_type is None
+            has_valid_transition = compat_item is not None and isinstance(
+                compat_item.unwrapped_to_type, (int, float)
+            )
+            has_valid_transition_without_unwrap = (
+                compat_item is not None and compat_item.unwrapped_to_type is None
+            )
 
             if not has_valid_transition:
                 self._check_compatible_type(
@@ -512,7 +541,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                 ) and not (self._is_optional_type(left_type) or self._is_optional_type(right_type))
 
                 is_comparing_none = left_type is type(None) or right_type is type(None)  # noqa: E721
-                has_valid_transition = compat_left_item is not None or compat_item_left is not None or is_comparing_none
+                has_valid_transition = (
+                    compat_left_item is not None or compat_item_left is not None or is_comparing_none
+                )
                 has_valid_transition_without_unwrap = (
                     is_comparing_none
                     or (compat_left_item is not None and compat_left_item.unwrapped_to_type is None)
@@ -547,7 +578,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                 if not has_valid_transition:
                     left_type_str = to_display_str(left_type)
                     right_type_str = to_display_str(right_type)
-                    always_value = 'False' if isinstance(binary_comparison.comparator, grammar.Equals) else 'True'
+                    always_value = (
+                        'False' if isinstance(binary_comparison.comparator, grammar.Equals) else 'True'
+                    )
                     self.context.add_error(
                         message='left and right sides have incompatible types',
                         span=binary_comparison.span,
@@ -557,7 +590,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                             *self._maybe_get_additional_span_for_identifier_definition(
                                 binary_comparison.left, left_type_str
                             ),
-                            SpanWithHint(binary_comparison.right.span, hint=f'has type {right_type_str}'),
+                            SpanWithHint(
+                                binary_comparison.right.span, hint=f'has type {right_type_str}'
+                            ),
                             *self._maybe_get_additional_span_for_identifier_definition(
                                 binary_comparison.right, right_type_str
                             ),
@@ -573,16 +608,19 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                 if is_list(right_type):
                     item_type = get_list_item_type(right_type)
                     compat_left_item = is_compatible_type(left_type, item_type).unwrap()
-                    compat_item_left = is_compatible_type(item_type, left_type, allow_unwrap=False).unwrap()
+                    compat_item_left = is_compatible_type(
+                        item_type, left_type, allow_unwrap=False
+                    ).unwrap()
 
                     has_valid_transition = compat_left_item is not None or compat_item_left is not None
-                    has_valid_transition_without_unwrap_left = (
-                        compat_item_left is not None
-                        or (compat_left_item is not None and compat_left_item.unwrapped_to_type is None)
+                    has_valid_transition_without_unwrap_left = compat_item_left is not None or (
+                        compat_left_item is not None and compat_left_item.unwrapped_to_type is None
                     )
 
                     if not has_valid_transition:
-                        always_value = 'False' if isinstance(binary_comparison.comparator, grammar.In) else 'True'
+                        always_value = (
+                            'False' if isinstance(binary_comparison.comparator, grammar.In) else 'True'
+                        )
                         left_type_str = to_display_str(left_type)
                         item_type_str = to_display_str(item_type)
                         right_type_str = to_display_str(right_type)
@@ -591,12 +629,15 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                             span=binary_comparison.span,
                             hint=f'comparison will always result in `{always_value}`',
                             additional_spans=[
-                                SpanWithHint(binary_comparison.left.span, hint=f'has type {left_type_str}'),
+                                SpanWithHint(
+                                    binary_comparison.left.span, hint=f'has type {left_type_str}'
+                                ),
                                 *self._maybe_get_additional_span_for_identifier_definition(
                                     binary_comparison.left, left_type_str
                                 ),
                                 SpanWithHint(
-                                    binary_comparison.right.span, hint=f'list items have type {item_type_str}'
+                                    binary_comparison.right.span,
+                                    hint=f'list items have type {item_type_str}',
                                 ),
                                 *self._maybe_get_additional_span_for_identifier_definition(
                                     binary_comparison.right, right_type_str
@@ -637,10 +678,14 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                     message=f'unsupported operand type for `{boolean_operation.operand.original_operand}`',
                     node=value,
                     hint=f'has type {value_type_str}, expected `bool`',
-                    additional_spans=self._maybe_get_additional_span_for_identifier_definition(value, value_type_str),
+                    additional_spans=self._maybe_get_additional_span_for_identifier_definition(
+                        value, value_type_str
+                    ),
                 )
 
-                new_narrowings = self._get_type_narrowing_from_expression(value, boolean_operation.operand)
+                new_narrowings = self._get_type_narrowing_from_expression(
+                    value, boolean_operation.operand
+                )
                 narrowed_types.update(new_narrowings)
             finally:
                 for identifier_key, original_type_and_span in original_types.items():
@@ -664,7 +709,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
                 message='unsupported type for f-string substitution',
                 node=name,
                 hint=f'has type {name_type_str}, expected one of {accepted_types_str}',
-                additional_spans=self._maybe_get_additional_span_for_identifier_definition(name, name_type_str),
+                additional_spans=self._maybe_get_additional_span_for_identifier_definition(
+                    name, name_type_str
+                ),
             )
             if not self._name_type_and_span_cache[name.identifier_key].can_extract:
                 self.context.add_error(
@@ -677,8 +724,12 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
     def _validate_annotation(self, annotation: grammar.Annotation) -> type:
         raise AssertionError("Should not encounter Annotation, we're handling Assignments specially.")
 
-    def _validate_annotation_with_variants(self, annotation_with_variants: grammar.AnnotationWithVariants) -> type:
-        raise AssertionError("Should not encounter AnnotationWithVariants, we're handling Assignments specially.")
+    def _validate_annotation_with_variants(
+        self, annotation_with_variants: grammar.AnnotationWithVariants
+    ) -> type:
+        raise AssertionError(
+            "Should not encounter AnnotationWithVariants, we're handling Assignments specially."
+        )
 
     def _validate_two_arg_type_transitions(
         self,
@@ -756,7 +807,9 @@ class ValidateStaticTypes(SourceValidator, HasInput[Dict[str, _TypeAndSpan]], Ha
 
 @lru_cache()
 def _get_binary_operation_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTransition]]:
-    int_transition = _ValidTwoArgTypeTransition(valid_left_type=int, valid_right_type=int, resulting_type=int)
+    int_transition = _ValidTwoArgTypeTransition(
+        valid_left_type=int, valid_right_type=int, resulting_type=int
+    )
     float_transition = _ValidTwoArgTypeTransition(
         valid_left_type=_INT_OR_FLOAT_T,
         valid_right_type=_INT_OR_FLOAT_T,
@@ -786,7 +839,10 @@ def _get_binary_operation_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTr
         grammar.BitwiseXor: [int_transition],
         grammar.BitwiseAnd: [int_transition],
     }
-    return {operation.original_operator: transitions for operation, transitions in operation_to_transitions.items()}
+    return {
+        operation.original_operator: transitions
+        for operation, transitions in operation_to_transitions.items()
+    }
 
 
 @lru_cache()
@@ -816,5 +872,6 @@ def _get_binary_comparison_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeT
         grammar.NotIn: in_transitions,
     }
     return {
-        comparator.original_comparator: transitions for comparator, transitions in comparators_to_transitions.items()
+        comparator.original_comparator: transitions
+        for comparator, transitions in comparators_to_transitions.items()
     }

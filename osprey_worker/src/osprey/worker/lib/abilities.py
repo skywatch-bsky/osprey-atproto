@@ -232,7 +232,9 @@ class JsonPath(StringItem):
             action_name, path = item.split(':', 1)
         if '*' in path:
             if path != '*' and not path.endswith('.*'):
-                raise ValueError(f"'{path}' is not a valid path. Stars can only be used at the end of the path")
+                raise ValueError(
+                    f"'{path}' is not a valid path. Stars can only be used at the end of the path"
+                )
             elif path != '*' and path.endswith('.*'):
                 path = path[: len(path) - 2]
         elif not path:
@@ -258,7 +260,9 @@ class FeatureName(StringItem):
         if ':' in item:
             action_name, path = item.split(':', 1)
         if not path:
-            raise ValueError(f"'{item}' does not have a feature name. Example with a feature name: guild_joined:UserId")
+            raise ValueError(
+                f"'{item}' does not have a feature name. Example with a feature name: guild_joined:UserId"
+            )
         if '*' in path and path != '*':
             raise ValueError(f"'{path}' is not a valid feature name.")
         elif path.startswith('$.'):
@@ -315,7 +319,9 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
         return data
 
     @staticmethod
-    def censor_leafs(data: Dict[str, Any], field: str, json_path_exceptions: Optional[Set[DictPath]] = None) -> None:
+    def censor_leafs(
+        data: Dict[str, Any], field: str, json_path_exceptions: Optional[Set[DictPath]] = None
+    ) -> None:
         """
         This method recursively censors all leaf values beneath data[field].
         Any leafs with paths matching the `json_path_exceptions` are skipped (uncensored).
@@ -336,17 +342,25 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
             This method recursively censors all leaf values beneath the given `node`.
             Any leafs matching the `json_path_exceptions` will be skipped (uncensored).
             """
-            if any(current_path.path == json_path_exception.path for json_path_exception in json_path_exceptions):
+            if any(
+                current_path.path == json_path_exception.path
+                for json_path_exception in json_path_exceptions
+            ):
                 return node
             if not node:
                 return CENSOR_TEXT
             if isinstance(node, dict):
                 return {
-                    key: _recursively_censor_leafs(val, json_path_exceptions, current_path.copy().append(key))
+                    key: _recursively_censor_leafs(
+                        val, json_path_exceptions, current_path.copy().append(key)
+                    )
                     for key, val in node.items()
                 }
             if isinstance(node, list):
-                return [_recursively_censor_leafs(val, json_path_exceptions, current_path.copy()) for val in node]
+                return [
+                    _recursively_censor_leafs(val, json_path_exceptions, current_path.copy())
+                    for val in node
+                ]
             return CENSOR_TEXT
 
         start_path = DictPath(field)
@@ -447,7 +461,9 @@ def make_marker_ability() -> Type[Ability[_MarkerAbilityModel, _MarkerAbilityAll
 
         @root_validator(allow_reuse=True)
         def root_validator(cls, values: Dict[str, object]) -> Dict[str, object]:
-            assert values['allow_all'], f'Marker ability {values["name"]} must have `allow_all` set to `true`'
+            assert values['allow_all'], (
+                f'Marker ability {values["name"]} must have `allow_all` set to `true`'
+            )
             return values
 
     return MarkerAbility
@@ -510,7 +526,9 @@ class CanViewEventsByEntity(Ability[EventQueryBase, HashableEntityKey]):
     def _request_is_allowed(self, input_model: EventQueryBase) -> bool:
         if not input_model.entity:
             return False
-        return self.item_is_allowed(HashableEntityKey(id=input_model.entity.id, type=input_model.entity.type))
+        return self.item_is_allowed(
+            HashableEntityKey(id=input_model.entity.id, type=input_model.entity.type)
+        )
 
 
 @register_ability('CAN_VIEW_EVENTS_BY_ACTION')
@@ -547,5 +565,7 @@ CanViewDocs = register_ability('CAN_VIEW_DOCS')(make_marker_ability())
 CanBulkLabel = register_ability('CAN_BULK_LABEL')(make_marker_ability())
 CanBulkLabelWithNoLimit = register_ability('CAN_BULK_LABEL_WITH_NO_LIMIT')(make_marker_ability())
 CanViewSavedQueries = register_ability('CAN_VIEW_SAVED_QUERIES')(make_marker_ability())
-CanCreateAndEditSavedQueries = register_ability('CAN_CREATE_AND_EDIT_SAVED_QUERIES')(make_marker_ability())
+CanCreateAndEditSavedQueries = register_ability('CAN_CREATE_AND_EDIT_SAVED_QUERIES')(
+    make_marker_ability()
+)
 CanBulkAction = register_ability('CAN_BULK_ACTION')(make_marker_ability())

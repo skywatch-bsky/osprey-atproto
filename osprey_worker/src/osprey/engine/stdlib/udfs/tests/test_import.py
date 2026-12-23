@@ -13,7 +13,12 @@ from osprey.engine.udf.registry import UDFRegistry
 
 pytestmark: List[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
-        [ValidateCallKwargs, ImportsMustNotHaveCycles, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
+        [
+            ValidateCallKwargs,
+            ImportsMustNotHaveCycles,
+            ValidateDynamicCallsHaveAnnotatedRValue,
+            UniqueStoredNames,
+        ]
     ),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(Import)),
 ]
@@ -44,7 +49,9 @@ def test_import_of_nonexistent_file_in_list_of_many_fails(
         run_validation({'main.sml': "Import(rules=['bar.sml', 'foo.sml'])", 'foo.sml': 'Foo = 1'})
 
 
-def test_import_invalid_type_fails(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_import_invalid_type_fails(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Import(rules=11)')
 
@@ -77,7 +84,9 @@ def test_import(execute: ExecuteFunction) -> None:
     assert result == {'Foo2': 2, 'Bar': 2, 'FooBar': 3}
 
 
-def test_import_dupe_items_fails(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_import_dupe_items_fails(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation({'a.sml': 'Bar = 1', 'main.sml': "Import(rules=['a.sml', 'a.sml', 'a.sml'])"})
 

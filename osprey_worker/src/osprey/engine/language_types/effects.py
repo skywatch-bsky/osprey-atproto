@@ -53,7 +53,9 @@ class EffectToCustomExtractedFeatureBase(EffectBase, Generic[SerializableT]):
 
     @classmethod
     @abstractmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[SerializableT]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[SerializableT]:
         """
         This method should return a custom extracted feature from a list of its own type.
         It will be called by the executor to build the custom extracted feature to represent the effect

@@ -148,7 +148,11 @@ class LlmClassifierSpec:
 
 
 ClassifierSpec = (
-    SequenceClassificationSpec | PooledStudentSpec | HttpClassifierSpec | SystemOneClassifierSpec | LlmClassifierSpec
+    SequenceClassificationSpec
+    | PooledStudentSpec
+    | HttpClassifierSpec
+    | SystemOneClassifierSpec
+    | LlmClassifierSpec
 )
 
 
@@ -207,7 +211,9 @@ def _non_empty_str(value: object) -> TypeGuard[str]:
 def _parse_local(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
     family = entry.get('family')
     if not isinstance(family, str) or family not in LOCAL_FAMILIES:
-        return _error(classifier_id, f'unknown family {family!r}; expected one of {sorted(LOCAL_FAMILIES)}')
+        return _error(
+            classifier_id, f'unknown family {family!r}; expected one of {sorted(LOCAL_FAMILIES)}'
+        )
 
     sha256 = entry.get('sha256')
     if not _non_empty_str(sha256):
@@ -354,7 +360,9 @@ def _parse_systemone(classifier_id: str, entry: Mapping[str, object]) -> 'Classi
     if base_url is None:
         base_url = ''
     if not isinstance(base_url, str):
-        return _error(classifier_id, 'base_url must be a string (empty/absent keeps the classifier inert)')
+        return _error(
+            classifier_id, 'base_url must be a string (empty/absent keeps the classifier inert)'
+        )
 
     model = entry.get('model')
     if not _non_empty_str(model):
@@ -401,7 +409,9 @@ def _parse_llm(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSp
     if base_url is None:
         base_url = ''
     if not isinstance(base_url, str):
-        return _error(classifier_id, 'base_url must be a string (empty/absent keeps the classifier inert)')
+        return _error(
+            classifier_id, 'base_url must be a string (empty/absent keeps the classifier inert)'
+        )
 
     model = entry.get('model')
     if not _non_empty_str(model):

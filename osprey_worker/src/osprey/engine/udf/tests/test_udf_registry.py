@@ -89,7 +89,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
             return ''
 
     class ComplexReturnUdf(UDFBase[ArgumentsBase, Tuple[str, ...]]):
-        def execute(self, execution_context: ExecutionContext, arguments: ArgumentsBase) -> Tuple[str, ...]:
+        def execute(
+            self, execution_context: ExecutionContext, arguments: ArgumentsBase
+        ) -> Tuple[str, ...]:
             return tuple()
 
     A = TypeVar('A')
@@ -117,7 +119,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
     class ArgumentInheritsWrongGenericArgs(Generic[A], ArgumentsBase):
         foo: A
 
-    class ArgumentInheritsWrongGenericUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentInheritsWrongGenericArgs[A], A]):
+    class ArgumentInheritsWrongGenericUdf(
+        OspreyInvariantGeneric[A], UDFBase[ArgumentInheritsWrongGenericArgs[A], A]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> A:
@@ -133,7 +137,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
     class ArgumentHasDifferentTypeVarArgs(OspreyInvariantGeneric[A], ArgumentsBase):
         foo: A
 
-    class ArgumentHasDifferentTypeVarUdf(OspreyInvariantGeneric[B], UDFBase[ArgumentHasDifferentTypeVarArgs[A], B]):
+    class ArgumentHasDifferentTypeVarUdf(
+        OspreyInvariantGeneric[B], UDFBase[ArgumentHasDifferentTypeVarArgs[A], B]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> B:
@@ -142,7 +148,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
     class ArgumentDoesNotUseTypeArgs(OspreyInvariantGeneric[A], ArgumentsBase):
         pass
 
-    class ArgumentDoesNotUseTypeUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentDoesNotUseTypeArgs[A], A]):
+    class ArgumentDoesNotUseTypeUdf(
+        OspreyInvariantGeneric[A], UDFBase[ArgumentDoesNotUseTypeArgs[A], A]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> A:
@@ -162,7 +170,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
 
 
 @pytest.mark.parametrize('t', _get_invalid_types(), ids=lambda x: cast(type, x).__name__)
-def test_cannot_register_invalid_types(t: Type[UDFBase[Any, Any]], check_output: CheckOutputFunction) -> None:
+def test_cannot_register_invalid_types(
+    t: Type[UDFBase[Any, Any]], check_output: CheckOutputFunction
+) -> None:
     with pytest.raises(UnsupportedTypeError) as e:
         UDFRegistry.with_udfs(t)
 
@@ -185,7 +195,9 @@ def test_valid_generic_functions() -> None:
     class ArgumentsUseTypeVarsDirectlyArgs(OspreyInvariantGeneric[A], ArgumentsBase):
         foo: A
 
-    class ArgumentsUseTypeVarsDirectlyUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsDirectlyArgs[A], A]):
+    class ArgumentsUseTypeVarsDirectlyUdf(
+        OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsDirectlyArgs[A], A]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> A:
@@ -194,7 +206,9 @@ def test_valid_generic_functions() -> None:
     class ArgumentsUseTypeVarsOptionalArgs(OspreyInvariantGeneric[A], ArgumentsBase):
         foo: Optional[A]
 
-    class ArgumentsUseTypeVarsOptionalUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsOptionalArgs[A], A]):
+    class ArgumentsUseTypeVarsOptionalUdf(
+        OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsOptionalArgs[A], A]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> A:
@@ -203,7 +217,9 @@ def test_valid_generic_functions() -> None:
     class ArgumentsUseTypeVarsListArgs(OspreyInvariantGeneric[A], ArgumentsBase):
         foo: List[A]
 
-    class ArgumentsUseTypeVarsListUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsListArgs[A], A]):
+    class ArgumentsUseTypeVarsListUdf(
+        OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsListArgs[A], A]
+    ):
         def execute(  # type: ignore[empty-body]
             self, execution_context: ExecutionContext, arguments: ArgumentsBase
         ) -> A:

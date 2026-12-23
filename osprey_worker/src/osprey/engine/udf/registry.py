@@ -24,7 +24,9 @@ class UDFRegistry:
         if existing is not None:
             if existing is func:
                 return existing
-            raise Exception(f'A function with the name {func.__name__} is already registered with {func}.')
+            raise Exception(
+                f'A function with the name {func.__name__} is already registered with {func}.'
+            )
 
         try:
             rvalue_type = func.get_rvalue_type()

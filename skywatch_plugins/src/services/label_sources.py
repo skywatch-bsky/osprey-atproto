@@ -46,5 +46,7 @@ def resolve_labeler_dids(config: Config) -> list[str]:
     except Exception as error:
         logger.error(f'Failed to read OSPREY_BLUESKY_LABELER_DID: {error}')
 
-    logger.warning('No trusted label read source configured: set LABEL_VALUE_SOURCE_DIDS or OSPREY_BLUESKY_LABELER_DID')
+    logger.warning(
+        'No trusted label read source configured: set LABEL_VALUE_SOURCE_DIDS or OSPREY_BLUESKY_LABELER_DID'
+    )
     return []

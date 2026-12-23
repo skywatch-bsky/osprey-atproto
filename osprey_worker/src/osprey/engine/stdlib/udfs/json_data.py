@@ -41,7 +41,9 @@ class JsonData(UDFBase[Arguments, Any]):
         self._expr = json_utils.parse_path(arguments.path)
 
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> Any:
-        assert self._rvalue_type_checker is not None, 'Should have been set before getting here, or failed validation'
+        assert self._rvalue_type_checker is not None, (
+            'Should have been set before getting here, or failed validation'
+        )
 
         is_secret = isinstance(self._rvalue_type_checker, SecretTypeChecker) or isinstance(
             self._rvalue_type_checker, ExtractSecretTypeChecker

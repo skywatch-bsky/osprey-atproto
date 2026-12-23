@@ -5,13 +5,19 @@ from osprey.engine.executor.graph_data import GraphData, Node, NodeType
 
 def create_node(data: GraphData) -> Node:
     unique_suffix = datetime.now()
-    return data.create_node('Test name', NodeType.STRING, 'main.sml', f'This is the string! {unique_suffix}')
+    return data.create_node(
+        'Test name', NodeType.STRING, 'main.sml', f'This is the string! {unique_suffix}'
+    )
 
 
 def test_node_creation() -> None:
     data = GraphData()
     node_id = data.create_node(
-        'Test name', NodeType.STRING, 'main.sml', 'This is the string!', {'label_name': 'an extra param~'}
+        'Test name',
+        NodeType.STRING,
+        'main.sml',
+        'This is the string!',
+        {'label_name': 'an extra param~'},
     ).id
     node = data.get_node(node_id)
     assert node.type == NodeType.STRING

@@ -225,7 +225,9 @@ def test_emitter_did_passthrough(case: str, expected: str, tmp_path: Path) -> No
         env_file = tmp_path / 'env-with-blank-emitter-did'
         env_file.write_text(
             '\n'.join(
-                f'{EMITTER_DID_VAR}=' if ('=' in line and line.split('=', 1)[0].strip() == EMITTER_DID_VAR) else line
+                f'{EMITTER_DID_VAR}='
+                if ('=' in line and line.split('=', 1)[0].strip() == EMITTER_DID_VAR)
+                else line
                 for line in _read(ENV_EXAMPLE).splitlines()
             )
             + '\n',

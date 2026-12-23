@@ -4,7 +4,10 @@ import pytest
 from osprey.engine.ast.grammar import Annotation, AnnotationWithVariants, Span
 from osprey.engine.ast.sources import Sources
 from osprey.engine.language_types.entities import EntityT
-from osprey.engine.udf.rvalue_type_checker import AnnotationConversionError, convert_ast_annotation_to_type_checker
+from osprey.engine.udf.rvalue_type_checker import (
+    AnnotationConversionError,
+    convert_ast_annotation_to_type_checker,
+)
 from result import Err, Ok, Result
 
 
@@ -48,7 +51,9 @@ def span(sources: Sources) -> Span:
         ('None', None, True),
     ),
 )
-def test_conversion_of_simple_annotation(span: Span, identifier: str, value: object, success: bool) -> None:
+def test_conversion_of_simple_annotation(
+    span: Span, identifier: str, value: object, success: bool
+) -> None:
     annotation = Annotation(identifier=identifier, span=span)
     checker = convert_ast_annotation_to_type_checker(annotation)
 
@@ -92,7 +97,9 @@ def test_conversion_of_complex_annotation(
     annotation = AnnotationWithVariants(
         span=span,
         identifier=outer_identifier,
-        variants=[Annotation(span=span, identifier=inner_identifier) for inner_identifier in inner_identifiers],
+        variants=[
+            Annotation(span=span, identifier=inner_identifier) for inner_identifier in inner_identifiers
+        ],
     )
     checker = convert_ast_annotation_to_type_checker(annotation)
 
@@ -125,7 +132,9 @@ def test_conversion_of_invalid_complex_annotation(
     annotation = AnnotationWithVariants(
         span=span,
         identifier=outer_identifier,
-        variants=[Annotation(span=span, identifier=inner_identifier) for inner_identifier in inner_identifiers],
+        variants=[
+            Annotation(span=span, identifier=inner_identifier) for inner_identifier in inner_identifiers
+        ],
     )
 
     with pytest.raises(AnnotationConversionError) as e:
@@ -217,7 +226,9 @@ def test_coerce_complex(
 ) -> None:
     annotation = AnnotationWithVariants(
         identifier=outer_identifier,
-        variants=[Annotation(identifier=inner_identifier, span=span) for inner_identifier in inner_identifiers],
+        variants=[
+            Annotation(identifier=inner_identifier, span=span) for inner_identifier in inner_identifiers
+        ],
         span=span,
     )
     checker = convert_ast_annotation_to_type_checker(annotation)

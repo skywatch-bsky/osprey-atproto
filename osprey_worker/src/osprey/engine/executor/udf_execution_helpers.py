@@ -23,7 +23,9 @@ class HasHelperInternal(Generic[HelperT]):
     def accessor_get(self, execution_context: ExecutionContext, key: KeyT, lock: bool = False) -> ValueT:  # type: ignore[type-var]
         udf = cast(HasHelperInternal[ExternalService[KeyT, ValueT]], self)
         provider: ExternalService[KeyT, ValueT] = execution_context.get_udf_helper(udf)
-        accessor: PlainExternalServiceAccessor[KeyT, ValueT] = execution_context.get_external_service_accessor(provider)
+        accessor: PlainExternalServiceAccessor[KeyT, ValueT] = (
+            execution_context.get_external_service_accessor(provider)
+        )
         return accessor.get(key)
 
 
@@ -43,7 +45,9 @@ class UDFHelpers:
     def __init__(self) -> None:
         self._helpers: Dict[Type[HasHelperInternal[Any]], object] = {}
 
-    def set_udf_helper(self, udf_class: Type[HasHelperInternal[HelperT]], helper: HelperT) -> 'UDFHelpers':
+    def set_udf_helper(
+        self, udf_class: Type[HasHelperInternal[HelperT]], helper: HelperT
+    ) -> 'UDFHelpers':
         self._helpers[udf_class] = helper
         return self
 

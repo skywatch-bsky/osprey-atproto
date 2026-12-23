@@ -83,7 +83,9 @@ class AsyncOzoneLabelSink(AsyncBaseOutputSink):
     @classmethod
     def _build_comment(cls, effect: AtprotoLabelEffect) -> str:
         comment = effect.comment
-        matched_descriptions = [cls._interpolate_description(r) for r in effect.rules if r.value and r.description]
+        matched_descriptions = [
+            cls._interpolate_description(r) for r in effect.rules if r.value and r.description
+        ]
         if matched_descriptions:
             comment += '\n\n[Matched: ' + '; '.join(matched_descriptions) + ']'
         return comment
@@ -161,7 +163,9 @@ class AsyncOzoneLabelSink(AsyncBaseOutputSink):
     @classmethod
     def _build_tag_comment(cls, effect: AtprotoTagEffect) -> str:
         comment = effect.comment
-        matched_descriptions = [cls._interpolate_description(r) for r in effect.rules if r.value and r.description]
+        matched_descriptions = [
+            cls._interpolate_description(r) for r in effect.rules if r.value and r.description
+        ]
         if matched_descriptions:
             comment += '\n\n[Matched: ' + '; '.join(matched_descriptions) + ']'
         return comment
@@ -186,7 +190,9 @@ class AsyncOzoneLabelSink(AsyncBaseOutputSink):
                 exp=exp,
             )
         except Exception as e:
-            logger.warning(f'Write-through failed for {effect.entity}/{effect.label} (will arrive via firehose): {e}')
+            logger.warning(
+                f'Write-through failed for {effect.entity}/{effect.label} (will arrive via firehose): {e}'
+            )
 
     async def _delete_through_label(self, effect: AtprotoLabelEffect) -> None:
         if self._labels_service is None:

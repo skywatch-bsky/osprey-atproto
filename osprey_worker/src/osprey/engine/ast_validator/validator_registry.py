@@ -25,7 +25,9 @@ class ValidatorRegistry:
         return cls.get_instance().register(validator_class)
 
     @classmethod
-    def instance_with_additional_validators(cls, *additional_validators: Type[BaseValidator]) -> 'ValidatorRegistry':
+    def instance_with_additional_validators(
+        cls, *additional_validators: Type[BaseValidator]
+    ) -> 'ValidatorRegistry':
         instance_clone = ValidatorRegistry()
         instance_clone._validators = cls.get_instance()._validators.copy()
         instance_clone._validators.update(additional_validators)

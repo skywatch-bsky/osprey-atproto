@@ -9,7 +9,12 @@ from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelReasons, LabelState, LabelStatus
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from services.get_repo_model import OzoneGetRepoResponse
-from services.ozone_payloads import label_event_payload, listitem_record_payload, ozone_subject, tag_event_payload
+from services.ozone_payloads import (
+    label_event_payload,
+    listitem_record_payload,
+    ozone_subject,
+    tag_event_payload,
+)
 from services.ozone_session import AsyncOzoneSession, OzoneSession
 from shared.async_http import get_shared_session
 

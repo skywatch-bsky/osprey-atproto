@@ -71,7 +71,9 @@ def async_execute_with_result(stdlib_udf_registry: UDFRegistry):
         sources = _into_sources(sources_dict)
 
         config_validator = get_config_registry().get_validator()
-        validator_registry = ValidatorRegistry.get_instance().instance_with_additional_validators(config_validator)
+        validator_registry = ValidatorRegistry.get_instance().instance_with_additional_validators(
+            config_validator
+        )
 
         try:
             validated_sources = validate_sources(sources, registry, validator_registry)
@@ -86,7 +88,9 @@ def async_execute_with_result(stdlib_udf_registry: UDFRegistry):
             action_name=action_name,
             timestamp=action_time or datetime.utcnow(),
         )
-        return await async_execute(execution_graph, udf_helpers or UDFHelpers(), action, max_concurrent=max_concurrent)
+        return await async_execute(
+            execution_graph, udf_helpers or UDFHelpers(), action, max_concurrent=max_concurrent
+        )
 
     return _execute
 

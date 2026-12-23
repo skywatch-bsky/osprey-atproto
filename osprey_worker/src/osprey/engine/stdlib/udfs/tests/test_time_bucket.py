@@ -4,7 +4,11 @@ import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
 from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
-from osprey.engine.stdlib.udfs.time_bucket import GetSnowflakeBucket, GetTimedeltaBucket, GetTimestampBucket
+from osprey.engine.stdlib.udfs.time_bucket import (
+    GetSnowflakeBucket,
+    GetTimedeltaBucket,
+    GetTimestampBucket,
+)
 from osprey.engine.stdlib.udfs.time_delta import TimeDelta
 from osprey.engine.udf.registry import UDFRegistry
 from osprey.worker.lib.snowflake import Snowflake

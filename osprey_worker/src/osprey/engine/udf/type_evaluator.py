@@ -17,7 +17,12 @@ from typing_inspect import (
 )
 
 from .arguments import ConstExpr
-from .type_helpers import UnsupportedTypeError, get_normalized_origin, get_single_inner_type, to_display_str
+from .type_helpers import (
+    UnsupportedTypeError,
+    get_normalized_origin,
+    get_single_inner_type,
+    to_display_str,
+)
 
 
 @add_slots
@@ -87,7 +92,10 @@ def _is_compatible_type(type_t: type, accepted_by_t: type) -> bool:
     type_t_candidates = _get_type_candidates(type_t)
     accepted_by_t_candidates = _get_type_candidates(accepted_by_t)
 
-    return all(_is_acceptable_candidate(candidate_t, accepted_by_t_candidates) for candidate_t in type_t_candidates)
+    return all(
+        _is_acceptable_candidate(candidate_t, accepted_by_t_candidates)
+        for candidate_t in type_t_candidates
+    )
 
 
 _typevar_type: type = TypeVar
@@ -117,9 +125,7 @@ def _is_simple_type(t: type) -> bool:
 
 def _is_single_arg_invariant_generic(t: type) -> bool:
     origin = get_normalized_origin(t)
-    return (
-        origin == List or (isinstance(origin, type) and issubclass(origin, OspreyInvariantGeneric))
-    )
+    return origin == List or (isinstance(origin, type) and issubclass(origin, OspreyInvariantGeneric))
 
 
 def _get_type_candidates(type_t: type) -> Sequence[type]:
@@ -141,7 +147,9 @@ def _get_type_candidates(type_t: type) -> Sequence[type]:
         return type_t_candidates
 
     else:
-        raise UnsupportedTypeError(f'cannot get type candidates for {to_display_str(type_t)}, is an unknown generic')
+        raise UnsupportedTypeError(
+            f'cannot get type candidates for {to_display_str(type_t)}, is an unknown generic'
+        )
 
 
 def _coerce_none_type(type_t: type) -> type:

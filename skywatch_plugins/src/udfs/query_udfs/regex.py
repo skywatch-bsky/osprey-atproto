@@ -38,7 +38,9 @@ class Regex(QueryUdfBase[RegexArguments, bool]):
         else:
             self.item = ''
             validation_context.add_error(
-                message='expected variable', span=item_node.span, hint='argument `f` (feature) must be a valid variable'
+                message='expected variable',
+                span=item_node.span,
+                hint='argument `f` (feature) must be a valid variable',
             )
 
     def to_clickhouse_query(self) -> str:

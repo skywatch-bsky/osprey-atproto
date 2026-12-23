@@ -239,7 +239,9 @@ def register_udf_helpers(config: Config) -> Sequence[tuple[Type[UDFBase[Any, Any
     try:
         labels_service.initialize_from_config(config)
     except Exception as exc:
-        logger.warning(f'AsyncLocalDbLabelsService: engine not initialized ({exc}); label reads will fail open')
+        logger.warning(
+            f'AsyncLocalDbLabelsService: engine not initialized ({exc}); label reads will fail open'
+        )
     AsyncLocalDbLabelsService.set_async_instance(labels_service)
     from osprey.async_worker.stdlib_udfs.async_has_label import HasLabel as AsyncHasLabel
 

@@ -30,7 +30,9 @@ class UriModel:
 
 
 HOSTS = st.one_of(
-    st.text('abcdefghijklmnopqrstuvwxyz0123456789', min_size=1, max_size=16).map(lambda name: f'{name}.example.test'),
+    st.text('abcdefghijklmnopqrstuvwxyz0123456789', min_size=1, max_size=16).map(
+        lambda name: f'{name}.example.test'
+    ),
     st.text('abcdefghijklmnopqrstuvwxyz234567', min_size=24, max_size=24).map(
         lambda identifier: f'did:plc:{identifier}'
     ),

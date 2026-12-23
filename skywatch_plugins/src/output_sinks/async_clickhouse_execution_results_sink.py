@@ -190,7 +190,9 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                 data_rows.append(data_row)
 
             insert_task = asyncio.ensure_future(
-                client.insert(table=f'{self._ch_database}.{self._ch_table}', data=data_rows, column_names=col_names)
+                client.insert(
+                    table=f'{self._ch_database}.{self._ch_table}', data=data_rows, column_names=col_names
+                )
             )
             self._inflight.add(insert_task)
             insert_task.add_done_callback(lambda t, b=batch: self._reconcile_insert(t, b))
@@ -282,7 +284,9 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             self._column_types = {}
             self._known_columns = set()
 
-    async def _add_columns(self, new_fields: Set[str], batch_sample: List[Dict[str, Any]], client) -> None:
+    async def _add_columns(
+        self, new_fields: Set[str], batch_sample: List[Dict[str, Any]], client
+    ) -> None:
         """Add new columns to the Clickhouse table."""
         if not new_fields:
             return

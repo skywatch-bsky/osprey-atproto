@@ -72,14 +72,18 @@ async def _resolve_url(url: str, shortener_domains: Set[str]) -> str:
 async def _resolve_url_http(url: str) -> str:
     session = await get_shared_session()
     try:
-        async with session.head(url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS) as resp:
+        async with session.head(
+            url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS
+        ) as resp:
             return str(resp.url)
     except Exception:
         pass
 
     try:
         logger.debug(f'HEAD request failed for {url}, trying GET')
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS) as resp:
+        async with session.get(
+            url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS
+        ) as resp:
             return str(resp.url)
     except asyncio.TimeoutError:
         logger.warning(f'Timeout resolving URL: {url}')

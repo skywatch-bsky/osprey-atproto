@@ -56,7 +56,9 @@ def test_sync_sink_forwards_label_arguments(neg: bool | None, monkeypatch: pytes
 
 
 @pytest.mark.parametrize('neg', [True, False, None], ids=['remove', 'apply', 'default-apply'])
-async def test_async_sink_forwards_label_arguments(neg: bool | None, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_async_sink_forwards_label_arguments(
+    neg: bool | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     client = AsyncMock()
     monkeypatch.setattr(async_sink_mod.AsyncOzoneClient, 'get_instance', lambda **kwargs: client)
     monkeypatch.setattr(async_sink_mod.AsyncLocalDbLabelsService, 'get_async_instance', lambda: None)

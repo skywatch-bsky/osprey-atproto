@@ -21,16 +21,22 @@ def test_random_bool(execute: ExecuteFunction) -> None:
     assert execute('r = RandomBool(percentage=0.99999999999999)') == {'r': True}
 
 
-def test_random_bool_validation(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_random_bool_validation(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('r = RandomBool(percentage=1.1)')
 
 
-def test_random_bool_validation_1(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_random_bool_validation_1(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('r = RandomBool(percentage=1.0)')
 
 
-def test_random_bool_validation_0(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_random_bool_validation_0(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('r = RandomBool(percentage=0.0)')

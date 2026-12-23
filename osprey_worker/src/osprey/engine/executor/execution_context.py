@@ -124,7 +124,9 @@ class ExecutionContext:
         self._resolved_node_values: Dict[int, NodeResult] = {}
         self._visited_executions: Set[DependencyChain] = set()
         self._effects: DefaultDict[Type[EffectBase], List[EffectBase]] = defaultdict(list)
-        self._external_service_accessors_by_getter_id: Dict[int, PlainExternalServiceAccessor[Any, Any]] = {}
+        self._external_service_accessors_by_getter_id: Dict[
+            int, PlainExternalServiceAccessor[Any, Any]
+        ] = {}
         self._dependency_dag = TopologicalSorter()
         self._chain_by_id: Dict[int, DependencyChain] = {}
         self._custom_extracted_features: Dict[str, Any] = {}
@@ -264,7 +266,10 @@ class ExecutionContext:
 
         If the feature already exists, this method will error unless `error_on_duplicate_key` is False.
         """
-        if self._custom_extracted_features.get(f'__{custom_extracted_feature.feature_name()}') is not None:
+        if (
+            self._custom_extracted_features.get(f'__{custom_extracted_feature.feature_name()}')
+            is not None
+        ):
             if error_on_duplicate_key:
                 raise ValueError(
                     f'custom extracted feature `{custom_extracted_feature.feature_name()}` already exists on the execution context and is being overridden'
@@ -276,7 +281,9 @@ class ExecutionContext:
             self._custom_extracted_features.pop(f'__{custom_extracted_feature.feature_name()}', None)
 
     def add_custom_extracted_features(
-        self, custom_extracted_features: Iterable[CustomExtractedFeature[Any]], error_on_duplicate_keys: bool = True
+        self,
+        custom_extracted_features: Iterable[CustomExtractedFeature[Any]],
+        error_on_duplicate_keys: bool = True,
     ) -> None:
         for custom_extracted_feature in custom_extracted_features:
             self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_keys)
@@ -298,11 +305,15 @@ class ExecutionContext:
                         f'{effect_type.__name__} effect list contained an invalid type! this should not be possible'
                     )
                     continue
-                custom_extracted_feature = effect_type.build_custom_extracted_feature_from_list(type_checked_list)
+                custom_extracted_feature = effect_type.build_custom_extracted_feature_from_list(
+                    type_checked_list
+                )
                 self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_key=False)
 
         base_extracted_features = self.get_outputs()
-        conflicting_keys = set(base_extracted_features.keys()).intersection(set(self._custom_extracted_features.keys()))
+        conflicting_keys = set(base_extracted_features.keys()).intersection(
+            set(self._custom_extracted_features.keys())
+        )
         if conflicting_keys:
             logger.error(
                 'INVARIANT: custom extracted features cannot have the same keys as base extracted features! D:'
@@ -407,7 +418,9 @@ class ExecutionResult:
     trace_id: Optional[str] = None
     rule_audit_entries: Sequence[WhenRulesAuditEntry] = field(default_factory=list)
 
-    def add_custom_extracted_feature(self, custom_extracted_feature: CustomExtractedFeature[Any]) -> None:
+    def add_custom_extracted_feature(
+        self, custom_extracted_feature: CustomExtractedFeature[Any]
+    ) -> None:
         name = custom_extracted_feature.feature_name()
         packed = custom_extracted_feature.get_serializable_feature()
 
@@ -415,11 +428,15 @@ class ExecutionResult:
             return
 
         if self.extracted_features.get(name) is not None:
-            raise ValueError(f'BUG: custom extracted feature `{name}` already exists on the execution result')
+            raise ValueError(
+                f'BUG: custom extracted feature `{name}` already exists on the execution result'
+            )
 
         self.extracted_features[name] = packed
 
-    def add_custom_extracted_features(self, custom_extracted_features: Sequence[CustomExtractedFeature[Any]]) -> None:
+    def add_custom_extracted_features(
+        self, custom_extracted_features: Sequence[CustomExtractedFeature[Any]]
+    ) -> None:
         for custom_extracted_feature in custom_extracted_features:
             self.add_custom_extracted_feature(custom_extracted_feature)
 

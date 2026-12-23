@@ -372,13 +372,17 @@ class TestPresenceGuard:
 
     async def test_sequence_missing_dir_is_unconfigured(self):
         spy = MagicMock()
-        backend = SequenceClassificationBackend(_make_sequence_spec('/nonexistent/model'), model_factory=spy)
+        backend = SequenceClassificationBackend(
+            _make_sequence_spec('/nonexistent/model'), model_factory=spy
+        )
         async with _drained(backend):
             await self._assert_guard(backend, spy)
 
     async def test_student_missing_dirs_are_unconfigured(self):
         spy = MagicMock()
-        backend = PooledStudentBackend(_make_student_spec('/nonexistent/ckpt', '/nonexistent/enc'), model_factory=spy)
+        backend = PooledStudentBackend(
+            _make_student_spec('/nonexistent/ckpt', '/nonexistent/enc'), model_factory=spy
+        )
         async with _drained(backend):
             await self._assert_guard(backend, spy)
 
@@ -399,7 +403,9 @@ class TestPresenceGuard:
             async with _drained(backend):
                 result = await backend.evaluate('text')
                 if missing is None:
-                    assert result.outcome != 'skipped_unconfigured', 'fully staged dir must pass the guard'
+                    assert result.outcome != 'skipped_unconfigured', (
+                        'fully staged dir must pass the guard'
+                    )
                 else:
                     assert result.outcome == 'skipped_unconfigured', f'missing {missing} must stay inert'
                     spy.assert_not_called()
@@ -436,7 +442,9 @@ class TestPresenceGuard:
         else:
             (checkpoint_dir / missing).unlink()
         spy = MagicMock()
-        backend = PooledStudentBackend(_make_student_spec(str(checkpoint_dir), str(encoder_dir)), model_factory=spy)
+        backend = PooledStudentBackend(
+            _make_student_spec(str(checkpoint_dir), str(encoder_dir)), model_factory=spy
+        )
         async with _drained(backend):
             result = await backend.evaluate('text')
             assert result.outcome == 'skipped_unconfigured'
@@ -475,20 +483,25 @@ class TestPresenceGuard:
 class TestSequenceIdentity:
     def _identity(self, tmp_path, config, sha256=None, primary='hate'):
         d = _stage_sequence_dir(
-            tmp_path / hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:12], config=config
+            tmp_path / hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:12],
+            config=config,
         )
         return _read_sequence_identity(str(d), sha256, primary)
 
     def test_happy_path_two_labels(self, tmp_path):
         identity = _read_sequence_identity(
-            str(_stage_sequence_dir(tmp_path, config={'id2label': {'0': 'nothate', '1': 'hate'}})), None, 'hate'
+            str(_stage_sequence_dir(tmp_path, config={'id2label': {'0': 'nothate', '1': 'hate'}})),
+            None,
+            'hate',
         )
         assert identity.label_names == ('nothate', 'hate')
         assert identity.primary_index == 1
 
     def test_three_labels_accepts_second(self, tmp_path):
         identity = _read_sequence_identity(
-            str(_stage_sequence_dir(tmp_path, config={'id2label': {'0': 'a', '1': 'b', '2': 'c'}})), None, 'c'
+            str(_stage_sequence_dir(tmp_path, config={'id2label': {'0': 'a', '1': 'b', '2': 'c'}})),
+            None,
+            'c',
         )
         assert identity.label_names == ('a', 'b', 'c')
         assert identity.primary_index == 2
@@ -536,7 +549,9 @@ class TestSequenceIdentity:
             _read_sequence_identity(str(d), None, 'a')
 
     def test_missing_tokenizer_payload_fails(self, tmp_path):
-        d = _stage_sequence_dir(tmp_path, config={'id2label': {'0': 'a', '1': 'b'}}, tokenizer_payload=None)
+        d = _stage_sequence_dir(
+            tmp_path, config={'id2label': {'0': 'a', '1': 'b'}}, tokenizer_payload=None
+        )
         with pytest.raises(_ModelLoadError, match='tokenizer payload'):
             _read_sequence_identity(str(d), None, 'a')
 
@@ -814,7 +829,9 @@ class TestSequenceLoadingAndScoring:
         nan_model.label_index = lambda kind: {'nothate': 0, 'hate': 1}.get(kind)
         nan_model.label_names = ('nothate', 'hate')
         nan_model.score = lambda text, index: None
-        backend = SequenceClassificationBackend(_make_sequence_spec(str(d)), model_factory=lambda: nan_model)
+        backend = SequenceClassificationBackend(
+            _make_sequence_spec(str(d)), model_factory=lambda: nan_model
+        )
         async with _drained(backend):
             result = await backend.evaluate('spam nice title')
             assert result.outcome == 'inference_error'
@@ -869,14 +886,18 @@ class TestStudentLoadingAndScoring:
 
     async def test_digest_mismatch_fails_open(self, tmp_path):
         checkpoint_dir, encoder_dir = _build_student_checkpoint(tmp_path)
-        backend = PooledStudentBackend(_make_student_spec(str(checkpoint_dir), str(encoder_dir), sha256='f' * 64))
+        backend = PooledStudentBackend(
+            _make_student_spec(str(checkpoint_dir), str(encoder_dir), sha256='f' * 64)
+        )
         async with _drained(backend):
             result = await backend.evaluate('spam title')
             assert result.outcome == 'model_load_failed'
             assert backend._model is None
 
     async def test_temperature_card_mismatch_fails_open(self, tmp_path):
-        checkpoint_dir, encoder_dir = _stage_student_dirs(tmp_path, calibration_temp=1.0, manifest_temp=9.9)
+        checkpoint_dir, encoder_dir = _stage_student_dirs(
+            tmp_path, calibration_temp=1.0, manifest_temp=9.9
+        )
         backend = PooledStudentBackend(_make_student_spec(str(checkpoint_dir), str(encoder_dir)))
         async with _drained(backend):
             result = await backend.evaluate('spam title')
@@ -912,10 +933,15 @@ class TestRuntimeDegradation:
         for value in cases_bad:
             backend = SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=value))
             assert backend.torch_threads == 4, f'torch_threads={value!r} must degrade to the default'
-        assert SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=None)).torch_threads == 4
+        assert (
+            SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=None)).torch_threads == 4
+        )
         assert SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=2)).torch_threads == 2
         cpu = os.cpu_count() or 4
-        assert SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=9999)).torch_threads == cpu
+        assert (
+            SequenceClassificationBackend(_make_sequence_spec(d, torch_threads=9999)).torch_threads
+            == cpu
+        )
 
     def test_score_timeout_degrades_independently(self, tmp_path):
         d = str(tmp_path)
@@ -923,8 +949,13 @@ class TestRuntimeDegradation:
         for value in cases_bad:
             backend = SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=value))
             assert backend.score_timeout == 30.0, f'score_timeout={value!r} must degrade to the default'
-        assert SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=None)).score_timeout == 30.0
-        assert SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=45)).score_timeout == 45.0
+        assert (
+            SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=None)).score_timeout
+            == 30.0
+        )
+        assert (
+            SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=45)).score_timeout == 45.0
+        )
         assert _MAX_SCORE_TIMEOUT == 60.0
         assert 30.0 < _MAX_SCORE_TIMEOUT
 
@@ -934,7 +965,9 @@ class TestRuntimeDegradation:
         for value in cases_bad:
             backend = SequenceClassificationBackend(_make_sequence_spec(d, max_in_flight=value))
             assert backend.max_in_flight == 2, f'max_in_flight={value!r} must degrade to the default'
-        assert SequenceClassificationBackend(_make_sequence_spec(d, max_in_flight=None)).max_in_flight == 2
+        assert (
+            SequenceClassificationBackend(_make_sequence_spec(d, max_in_flight=None)).max_in_flight == 2
+        )
         assert SequenceClassificationBackend(_make_sequence_spec(d, max_in_flight=1)).max_in_flight == 1
 
     def test_truncation_max_length_degrades_independently(self, tmp_path):
@@ -942,11 +975,21 @@ class TestRuntimeDegradation:
         cases_bad = [0, -4, True, '64', 8.0]
         for value in cases_bad:
             backend = SequenceClassificationBackend(_make_sequence_spec(d, truncation_max_length=value))
-            assert backend.max_length_tokens == 128, f'truncation_max_length={value!r} must degrade to the default'
+            assert backend.max_length_tokens == 128, (
+                f'truncation_max_length={value!r} must degrade to the default'
+            )
         assert (
-            SequenceClassificationBackend(_make_sequence_spec(d, truncation_max_length=None)).max_length_tokens == 128
+            SequenceClassificationBackend(
+                _make_sequence_spec(d, truncation_max_length=None)
+            ).max_length_tokens
+            == 128
         )
-        assert SequenceClassificationBackend(_make_sequence_spec(d, truncation_max_length=64)).max_length_tokens == 64
+        assert (
+            SequenceClassificationBackend(
+                _make_sequence_spec(d, truncation_max_length=64)
+            ).max_length_tokens
+            == 64
+        )
 
     def test_one_malformed_value_never_skips_the_others(self, tmp_path):
         """The hate_score __init__ discipline: each field parses
@@ -963,7 +1006,9 @@ class TestAdmissionAndLifecycle:
     def _gated_sequence_backend(self, tmp_path, max_in_flight=2, score_timeout=30.0):
         """A backend whose staged dir passes the presence guard and whose
         factory hands back a gated fake model."""
-        d = _stage_sequence_dir(Path(tmp_path) / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}})
+        d = _stage_sequence_dir(
+            Path(tmp_path) / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}}
+        )
         gates = []
         state = {}
 
@@ -987,8 +1032,13 @@ class TestAdmissionAndLifecycle:
         outer runtime budget."""
         backend, gates = self._gated_sequence_backend(tmp_path, max_in_flight=2, score_timeout=30.0)
         async with _drained(backend):
-            tasks = [asyncio.create_task(_through_runtime(backend, f'text-{i}', outer_timeout=5.0)) for i in range(2)]
-            assert await _wait_until(lambda: gates and gates[0].started.is_set()), 'first call must reach the model'
+            tasks = [
+                asyncio.create_task(_through_runtime(backend, f'text-{i}', outer_timeout=5.0))
+                for i in range(2)
+            ]
+            assert await _wait_until(lambda: gates and gates[0].started.is_set()), (
+                'first call must reach the model'
+            )
             assert await _wait_until(lambda: backend._in_flight == 2), 'both slots must be admitted'
 
             third = await asyncio.wait_for(backend.evaluate('third'), timeout=0.5)
@@ -1008,7 +1058,9 @@ class TestAdmissionAndLifecycle:
             assert result.outcome == 'inference_timeout'
             assert backend._in_flight == 1, 'the timed-out caller must NOT free the slot'
             gates[0].release.set()
-            assert await _wait_until(lambda: backend._in_flight == 0), 'the wrapper releases the slot in finally'
+            assert await _wait_until(lambda: backend._in_flight == 0), (
+                'the wrapper releases the slot in finally'
+            )
             gates[0].release.set()
             followup = await asyncio.wait_for(backend.evaluate('again'), timeout=5.0)
             assert followup.outcome in ('score', 'inference_timeout')
@@ -1019,7 +1071,9 @@ class TestAdmissionAndLifecycle:
         asyncio.timeout (class budget) must never fire."""
         backend, gates = self._gated_sequence_backend(tmp_path, score_timeout=0.2)
         async with _drained(backend):
-            result = await asyncio.wait_for(_through_runtime(backend, 'a', outer_timeout=1.0), timeout=0.9)
+            result = await asyncio.wait_for(
+                _through_runtime(backend, 'a', outer_timeout=1.0), timeout=0.9
+            )
             assert result.outcome == 'inference_timeout'
             gates[0].release.set()
 
@@ -1085,7 +1139,9 @@ class TestAdmissionAndLifecycle:
 
         backend = SequenceClassificationBackend(
             _make_sequence_spec(
-                _stage_sequence_dir(tmp_path / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}})
+                _stage_sequence_dir(
+                    tmp_path / 'staged', config={'id2label': {'0': 'nothate', '1': 'hate'}}
+                )
             ),
             model_factory=_factory,
         )
@@ -1200,7 +1256,9 @@ class TestFailOpenLogging:
             def score(self, text, index):
                 raise RuntimeError('secret post content exploded')
 
-        backend = SequenceClassificationBackend(_make_sequence_spec(d), model_factory=lambda: _ExplodingSequenceModel())
+        backend = SequenceClassificationBackend(
+            _make_sequence_spec(d), model_factory=lambda: _ExplodingSequenceModel()
+        )
         async with _drained(backend):
             with caplog.at_level('WARNING', logger='udfs.classifiers.backends.local'):
                 result = await backend.evaluate('a')
@@ -1260,11 +1318,16 @@ class TestLocalModelSmokeSequence:
             assert backend.kinds == ('nothate', 'hate'), f'unexpected label mapping: {backend.kinds}'
 
         wrapped = local_backends._build_sequence_model(
-            str(MODELS_DIR / 'example-hate'), threads=1, primary_label='hate', expected_sha256=EXAMPLE_HATE_SHA256
+            str(MODELS_DIR / 'example-hate'),
+            threads=1,
+            primary_label='hate',
+            expected_sha256=EXAMPLE_HATE_SHA256,
         )
         for text, expected in _HATE_PROBE_EXPECTED.items():
             got = wrapped.score(text, wrapped.primary_index)
-            assert got == pytest.approx(expected, abs=0.01), f'{text[:40]!r}: got {got}, expected {expected}'
+            assert got == pytest.approx(expected, abs=0.01), (
+                f'{text[:40]!r}: got {got}, expected {expected}'
+            )
 
         hateful = wrapped.score(_HATE_PROBE_HATEFUL, wrapped.primary_index)
         benign = wrapped.score(_HATE_PROBE_BENIGN, wrapped.primary_index)
@@ -1297,7 +1360,9 @@ def _logit_from_probability(probability: float, temperature: float) -> float:
 
 
 @pytest.mark.local_model
-@pytest.mark.skipif(not STUDENT_STAGED, reason='models/example-spam-title is not staged (see models/README.md)')
+@pytest.mark.skipif(
+    not STUDENT_STAGED, reason='models/example-spam-title is not staged (see models/README.md)'
+)
 class TestLocalModelSmokeStudent:
     async def test_local_model_smoke_fixtures(self):
         """The production loader reproduces the recorded lab fixtures on
@@ -1305,7 +1370,9 @@ class TestLocalModelSmokeStudent:
         checkpoint_dir = str(MODELS_DIR / 'example-spam-title' / 'student')
         encoder_dir = str(MODELS_DIR / 'example-spam-title' / 'encoder')
 
-        backend = PooledStudentBackend(_make_student_spec(checkpoint_dir, encoder_dir, sha256=EXAMPLE_STUDENT_SHA256))
+        backend = PooledStudentBackend(
+            _make_student_spec(checkpoint_dir, encoder_dir, sha256=EXAMPLE_STUDENT_SHA256)
+        )
         async with _drained(backend):
             result = await backend.evaluate('warm the loader')
             assert result.outcome == 'score', f'model failed to load (outcome={result.outcome})'

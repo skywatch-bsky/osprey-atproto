@@ -1,5 +1,18 @@
 import copy
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple, Type, TypeVar, Union
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+    Type,
+    TypeVar,
+    Union,
+)
 
 from .grammar import ASTNode, Root, Statement
 
@@ -25,7 +38,10 @@ def iter_fields(node: 'ASTNode') -> Iterator[str]:
 
     for klass in ordered_mro:
         for field in getattr(klass, '__annotations__', ()):
-            if field not in ('span', 'parent', 'can_extract', 'is_constant') and field not in seen_fields:
+            if (
+                field not in ('span', 'parent', 'can_extract', 'is_constant')
+                and field not in seen_fields
+            ):
                 yield field
 
             seen_fields.add(field)
@@ -73,7 +89,9 @@ def iter_nodes(root: 'ASTNode') -> Iterator['ASTNode']:
     return _iter_inner(root)
 
 
-def filter_nodes(root: 'ASTNode', ty: Type[T], filter_fn: Optional[Callable[[T], bool]] = None) -> Iterator[T]:
+def filter_nodes(
+    root: 'ASTNode', ty: Type[T], filter_fn: Optional[Callable[[T], bool]] = None
+) -> Iterator[T]:
     """Given a root, iterate over nodes, filtering out those whose types do not
     match the given `ty`.
 

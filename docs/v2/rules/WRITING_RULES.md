@@ -84,26 +84,26 @@ Inside of our `models/record` directory, we should now create a `post.sml` file 
 
 ```python
 PostId: Entity[str] = EntityJson(
-	type='PostId',
-	path='$.postId',
+    type='PostId',
+    path='$.postId',
 )
 
 PostText: str = JsonData(
-	path='$.text',
+    path='$.text',
 )
 
 MentionIds: List[str] = JsonData(
-	path='$.mentionIds',
+    path='$.mentionIds',
 )
 
 EmbedLink: Optional[str] = JsonData(
-	path='$.embedLink',
-	required=False,
+    path='$.embedLink',
+    required=False,
 )
 
 ReplyId: Entity[str] = JsonData(
-	path='$.replyId',
-	required=False,
+    path='$.replyId',
+    required=False,
 )
 ```
 
@@ -113,25 +113,25 @@ Note that we did not actually create any features for things like `userId` or `h
 
 ```python
 EventType = JsonData(
-	path='$.eventType',
+    path='$.eventType',
 )
 
 UserId: Entity[str] = EntityJson(
-	type='UserId',
-	path='$.user.userId',
+    type='UserId',
+    path='$.user.userId',
 )
 
 Handle: Entity[str] = EntityJson(
-	type='Handle',
-	path='$.user.handle',
+    type='Handle',
+    path='$.user.handle',
 )
 
 PostCount: int = JsonData(
-	path='$.user.postCount',
+    path='$.user.postCount',
 )
 
 AccountAgeSeconds: int = JsonData(
-	path='$.user.accountAgeSeconds',
+    path='$.user.accountAgeSeconds',
 )
 ```
 
@@ -155,32 +155,32 @@ Let's imagine we want to flag accounts whose first post mentions at least one us
 ```python
 # First, import the models that you will need inside of this rule
 Import(
-	rules=[
-		'models/base.sml',
-		'models/record/post.sml',
-	],
+    rules=[
+        'models/base.sml',
+        'models/record/post.sml',
+    ],
 )
 
 # Next, define a variable that uses the `Rule` UDF
 FirstPostLinkRule = Rule(
-	# Set the conditions in which this rule will be `True`
-	when_all=[
-		PostCount == 1, # if this is the user's first post
-		EmbedLink != None, # if there is a link inside of the post
-		ListLength(list=MentionIds) >= 1, # if there is at least one mention in the post
-	],
-	description='First post for user includes a link embed',
+    # Set the conditions in which this rule will be `True`
+    when_all=[
+        PostCount == 1,  # if this is the user's first post
+        EmbedLink != None,  # if there is a link inside of the post
+        ListLength(list=MentionIds) >= 1,  # if there is at least one mention in the post
+    ],
+    description='First post for user includes a link embed',
 )
 
 # Finally, set which effect UDFs (more on this later) will be triggered
 WhenRules(
-	rules_any=[FirstPostLinkRule],
-	then=[
-		LabelAdd(
-			entity=PostId,
-			label='first-post-link',
-		),
-	],
+    rules_any=[FirstPostLinkRule],
+    then=[
+        LabelAdd(
+            entity=PostId,
+            label='first-post-link',
+        ),
+    ],
 )
 ```
 

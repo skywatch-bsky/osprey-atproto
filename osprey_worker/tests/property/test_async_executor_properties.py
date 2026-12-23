@@ -70,7 +70,9 @@ async def test_concurrency_release_order_and_scheduler_preserve_features(
         class ControlledValue(AsyncUDFBase[ControlledArguments, int]):
             timeout = 5.0
 
-            async def async_execute(self, execution_context: ExecutionContext, arguments: ControlledArguments) -> int:
+            async def async_execute(
+                self, execution_context: ExecutionContext, arguments: ControlledArguments
+            ) -> int:
                 calls[arguments.index] += 1
                 entered[arguments.index].set()
                 try:
@@ -80,7 +82,9 @@ async def test_concurrency_release_order_and_scheduler_preserve_features(
                     exited[arguments.index] += 1
                     finished[arguments.index].set()
 
-        statements = [f'Value{i} = ControlledValue(index={i}, value={value})' for i, value in enumerate(values)]
+        statements = [
+            f'Value{i} = ControlledValue(index={i}, value={value})' for i, value in enumerate(values)
+        ]
         statements.append('Total = ' + ' + '.join(f'Value{i}' for i in range(len(values))))
         graph = compile_rules({'main.sml': '\n'.join(statements)}, ControlledValue)
         assert graph.get_execution_plan() is not None
@@ -112,7 +116,9 @@ async def test_concurrency_release_order_and_scheduler_preserve_features(
 
 @given(st.integers(1, 6), st.integers(1, 6), st.booleans())
 @example(5, 1, True)
-async def test_cancellation_drains_admitted_and_waiting_tasks(width: int, concurrency: int, fallback: bool) -> None:
+async def test_cancellation_drains_admitted_and_waiting_tasks(
+    width: int, concurrency: int, fallback: bool
+) -> None:
     baseline = asyncio.all_tasks()
     entered = asyncio.Event()
     release = asyncio.Event()
@@ -123,7 +129,9 @@ async def test_cancellation_drains_admitted_and_waiting_tasks(width: int, concur
     class ControlledValue(AsyncUDFBase[ControlledArguments, int]):
         timeout = 5.0
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: ControlledArguments) -> int:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: ControlledArguments
+        ) -> int:
             current = asyncio.current_task()
             assert current is not None
             udf_tasks.add(current)
@@ -136,7 +144,11 @@ async def test_cancellation_drains_admitted_and_waiting_tasks(width: int, concur
                 exited.add(arguments.index)
 
     graph = compile_rules(
-        {'main.sml': '\n'.join(f'Value{i} = ControlledValue(index={i}, value={i})' for i in range(width))},
+        {
+            'main.sml': '\n'.join(
+                f'Value{i} = ControlledValue(index={i}, value={i})' for i in range(width)
+            )
+        },
         ControlledValue,
     )
     if fallback:
@@ -166,7 +178,9 @@ async def test_shared_graph_dynamic_sources_are_isolated(left: int, right: int, 
     class ControlledValue(AsyncUDFBase[ControlledArguments, int]):
         timeout = 5.0
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: ControlledArguments) -> int:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: ControlledArguments
+        ) -> int:
             calls[arguments.index] += 1
             entered[arguments.index].set()
             await release[arguments.index].wait()

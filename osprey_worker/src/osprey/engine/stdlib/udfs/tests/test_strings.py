@@ -247,7 +247,10 @@ def test_string_normalization(s: Scenario, execute: ExecuteFunction) -> None:
             f'this message contains whitespace https://{QUICK_BROWN_FOX_DOMAIN_1}',
             [QUICK_BROWN_FOX_DOMAIN_1],
         ),  # characters and whitespace before link
-        (f'a domain without an http prefix is considered invalid {QUICK_BROWN_FOX_DOMAIN_1}', []),  # no http prefix
+        (
+            f'a domain without an http prefix is considered invalid {QUICK_BROWN_FOX_DOMAIN_1}',
+            [],
+        ),  # no http prefix
         (
             f'https://{QUICK_BROWN_FOX_DOMAIN_1} multiple links should be handled https://{QUICK_BROWN_FOX_DOMAIN_2}',
             [QUICK_BROWN_FOX_DOMAIN_1, QUICK_BROWN_FOX_DOMAIN_2],
@@ -296,7 +299,10 @@ def test_extract_domains(execute: ExecuteFunction, text: str, expected_result: L
             f'this message contains whitespace {QUICK_BROWN_FOX_URL_1}',
             [QUICK_BROWN_FOX_URL_1],
         ),  # characters and whitespace before link
-        (f'an url without an http prefix is considered invalid {QUICK_BROWN_FOX_DOMAIN_1}', []),  # no http prefix
+        (
+            f'an url without an http prefix is considered invalid {QUICK_BROWN_FOX_DOMAIN_1}',
+            [],
+        ),  # no http prefix
         (
             f'{QUICK_BROWN_FOX_URL_1} multiple links should be handled {QUICK_BROWN_FOX_URL_2}',
             [QUICK_BROWN_FOX_URL_1, QUICK_BROWN_FOX_URL_2],

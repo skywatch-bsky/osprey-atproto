@@ -139,7 +139,9 @@ def test_create_bulk_action_task_persists_to_db(sqlalchemy_session):
         row_count=row_count,
     )
 
-    persisted_task = sqlalchemy_session.query(BulkActionTask).filter(BulkActionTask.id == task.id).first()
+    persisted_task = (
+        sqlalchemy_session.query(BulkActionTask).filter(BulkActionTask.id == task.id).first()
+    )
 
     assert persisted_task is not None
     assert persisted_task.job_id == job.id
@@ -199,8 +201,12 @@ def test_get_all_by_job_id(sqlalchemy_session):
     )
 
     job.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
-    job.create_task(task_id=generate_snowflake().to_int(), chunk_number=2, row_offset=1000, row_count=1000)
-    job.create_task(task_id=generate_snowflake().to_int(), chunk_number=3, row_offset=2000, row_count=1000)
+    job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=2, row_offset=1000, row_count=1000
+    )
+    job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=3, row_offset=2000, row_count=1000
+    )
 
     other_job = BulkActionJob.create_job(
         job_id=generate_snowflake().to_int(),
@@ -213,7 +219,9 @@ def test_get_all_by_job_id(sqlalchemy_session):
         name='test_name',
         description='test_description',
     )
-    other_job.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
+    other_job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000
+    )
 
     result = BulkActionTask.get_all_by_job_id_for_status(job.id, BulkActionTaskStatus.PENDING)
 
@@ -268,8 +276,12 @@ def test_get_next_pending_task(sqlalchemy_session):
         name='test_name',
         description='test_description',
     )
-    task1 = job.create_task(task_id=generate_snowflake().to_int(), chunk_number=3, row_offset=2000, row_count=1000)
-    task2 = job.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
+    task1 = job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=3, row_offset=2000, row_count=1000
+    )
+    task2 = job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000
+    )
 
     task1.update_task(status=BulkActionTaskStatus.PROCESSING)
 
@@ -293,7 +305,9 @@ def test_get_next_pending_task_no_pending_tasks(sqlalchemy_session):
         name='test_name',
         description='test_description',
     )
-    task = job.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
+    task = job.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000
+    )
     task.update_task(status=BulkActionTaskStatus.COMPLETED)
 
     next_task = BulkActionTask.get_next_pending_task(job.id)
@@ -326,8 +340,12 @@ def test_get_next_pending_task_different_jobs(sqlalchemy_session):
         description='test_description',
     )
 
-    task1 = job1.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
-    task2 = job2.create_task(task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000)
+    task1 = job1.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000
+    )
+    task2 = job2.create_task(
+        task_id=generate_snowflake().to_int(), chunk_number=1, row_offset=0, row_count=1000
+    )
 
     next_task_1 = BulkActionTask.get_next_pending_task(job1.id)
     next_task_2 = BulkActionTask.get_next_pending_task(job2.id)

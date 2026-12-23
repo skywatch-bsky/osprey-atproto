@@ -51,7 +51,9 @@ class AsyncMultiOutputSink(AsyncBaseOutputSink):
                     metrics.increment('output_sink.timeout_exhausted', tags=[f'sink:{sink_name}'])
             except Exception as exc:
                 logger.exception(f'Error pushing to {sink_name}: {exc}')
-                metrics.increment('output_sink.error', tags=[f'sink:{sink_name}', f'error:{exc.__class__.__name__}'])
+                metrics.increment(
+                    'output_sink.error', tags=[f'sink:{sink_name}', f'error:{exc.__class__.__name__}']
+                )
                 if attempt == attempts:
                     break
                 await asyncio.sleep(0.5 * attempt)

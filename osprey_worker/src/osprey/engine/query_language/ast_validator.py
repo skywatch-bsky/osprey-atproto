@@ -6,7 +6,9 @@ from osprey.engine.ast.error_utils import SpanWithHint
 from osprey.engine.ast.grammar import BinaryComparison, BooleanOperation, Call, Not, UnaryOperation
 from osprey.engine.ast_validator.base_validator import SourceValidator
 from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
-from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping import FeatureNameToEntityTypeMapping
+from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping import (
+    FeatureNameToEntityTypeMapping,
+)
 from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
@@ -75,7 +77,9 @@ class OnlyQueryAstNodes(SourceValidator):
                 span = node.span
                 if span is None and isinstance(node.parent, grammar.ASTNode):
                     span = node.parent.span
-                self.context.add_error(message=f'unexpected node type: `{node.__class__.__name__}`', span=span)
+                self.context.add_error(
+                    message=f'unexpected node type: `{node.__class__.__name__}`', span=span
+                )
 
 
 @REGISTRY.register
@@ -126,7 +130,9 @@ class BooleanOperationMustNotBeAllLiteral(SourceValidator):
                     hint=(
                         f'one side of the `{node.operand.original_operand}` must be a non-literal (non-constant) value'
                     ),
-                    additional_spans=[SpanWithHint(span=n.span, hint='this is a literal value') for n in node.values],
+                    additional_spans=[
+                        SpanWithHint(span=n.span, hint='this is a literal value') for n in node.values
+                    ],
                 )
 
 
@@ -138,8 +144,12 @@ class UnaryNotOperationMustNotBeLiteral(SourceValidator):
                 self.context.add_error(
                     message='the operand must not be a literal',
                     span=node.span,
-                    hint=(f'the right side of the `{node.operand}` must be a non-literal (non-constant) value'),
-                    additional_spans=[SpanWithHint(span=node.operand.span, hint='this is a literal value')],
+                    hint=(
+                        f'the right side of the `{node.operand}` must be a non-literal (non-constant) value'
+                    ),
+                    additional_spans=[
+                        SpanWithHint(span=node.operand.span, hint='this is a literal value')
+                    ],
                 )
 
 

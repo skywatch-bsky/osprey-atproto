@@ -45,7 +45,9 @@ class HTTPBaggagePropagator(object):
 
                 baggage[k] = v
 
-        headers[self._baggage_header] = ','.join([f'{quote_plus(k)}={quote_plus(v)}' for k, v in baggage.items()])
+        headers[self._baggage_header] = ','.join(
+            [f'{quote_plus(k)}={quote_plus(v)}' for k, v in baggage.items()]
+        )
 
     def extract(self, headers: Dict[str, str]) -> Baggage:
         normalized_headers = {name.lower(): v for name, v in headers.items()}

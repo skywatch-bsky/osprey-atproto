@@ -84,9 +84,13 @@ class Rule(UDFBase[RuleArguments, RuleT]):
             features = {}
         elif isinstance(description_ast, grammar.FormatString):
             description = description_ast.format_string
-            features = {name.identifier: str(execution_context.resolved(name)) for name in description_ast.names}
+            features = {
+                name.identifier: str(execution_context.resolved(name)) for name in description_ast.names
+            }
         else:
-            raise TypeError(f'BUG: Unknown type {description_ast!r}, should have been caught by validator.')
+            raise TypeError(
+                f'BUG: Unknown type {description_ast!r}, should have been caught by validator.'
+            )
 
         value_result = all(arguments.when_all)
 
@@ -121,7 +125,9 @@ def _matched_rule_lost_effect(entry: WhenRulesAuditEntry) -> bool:
 class WhenRules(UDFBase[WhenRulesArguments, None]):
     category = UdfCategories.ENGINE
 
-    def resolve_arguments(self, execution_context: ExecutionContext, call_executor: CallExecutor) -> WhenRulesArguments:
+    def resolve_arguments(
+        self, execution_context: ExecutionContext, call_executor: CallExecutor
+    ) -> WhenRulesArguments:
         then_node = call_executor.dependent_node_dict['then']
         rules_any_node = call_executor.dependent_node_dict['rules_any']
 
@@ -155,14 +161,18 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
 
         return cast(
             WhenRulesArguments,
-            call_executor.unresolved_arguments.update_with_resolved({'then': then_value, 'rules_any': rules_any_value}),
+            call_executor.unresolved_arguments.update_with_resolved(
+                {'then': then_value, 'rules_any': rules_any_value}
+            ),
         )
 
     def execute(self, execution_context: ExecutionContext, arguments: WhenRulesArguments) -> None:
         all_rule_names = [rule.name for rule in arguments.rules_any]
         passing_rules = [rule for rule in arguments.rules_any if rule.value]
         passing_names = [rule.name for rule in passing_rules]
-        assert hasattr(self, '_failed_rule_names'), 'BUG: resolve_arguments() must be called before execute()'
+        assert hasattr(self, '_failed_rule_names'), (
+            'BUG: resolve_arguments() must be called before execute()'
+        )
         failed_rule_names: List[str] = self._failed_rule_names
         then_failed: int = self._then_failed
 
@@ -195,4 +205,6 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
                 outcome.add_rules(passing_rules)
                 execution_context.add_effect(outcome)
             else:
-                raise TypeError(f'BUG: Non-EffectBase type for WhenRules: {outcome!r} (type: {type(outcome)})')
+                raise TypeError(
+                    f'BUG: Non-EffectBase type for WhenRules: {outcome!r} (type: {type(outcome)})'
+                )

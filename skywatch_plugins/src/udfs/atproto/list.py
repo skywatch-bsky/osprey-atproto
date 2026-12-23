@@ -39,7 +39,9 @@ class AtprotoListEffect(EffectToCustomExtractedFeatureBase[List[str]]):
         return f'{self.did}|{self.list_uri}'
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
         return AtprotoListEffectsExtractedFeature(effects=cast(List[AtprotoListEffect], values))
 
 
@@ -66,5 +68,7 @@ def synthesize_effect(arguments: AtprotoListArguments) -> AtprotoListEffect:
 
 
 class AtprotoList(UDFBase[AtprotoListArguments, AtprotoListEffect]):
-    def execute(self, execution_context: ExecutionContext, arguments: AtprotoListArguments) -> AtprotoListEffect:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: AtprotoListArguments
+    ) -> AtprotoListEffect:
         return synthesize_effect(arguments)

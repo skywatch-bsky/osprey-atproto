@@ -41,13 +41,17 @@ def _string_list(values: list[str]) -> grammar.List:
 
 
 def _negated_number(value: int | float) -> grammar.UnaryOperation:
-    return grammar.UnaryOperation(operator=grammar.USub(span=_span()), operand=_number(value), span=_span())
+    return grammar.UnaryOperation(
+        operator=grammar.USub(span=_span()), operand=_number(value), span=_span()
+    )
 
 
 def _comparison(
     left: grammar.Expression, comparator: type[grammar.Comparator], right: grammar.Expression
 ) -> grammar.BinaryComparison:
-    return grammar.BinaryComparison(left=left, right=right, comparator=comparator(span=_span()), span=_span())
+    return grammar.BinaryComparison(
+        left=left, right=right, comparator=comparator(span=_span()), span=_span()
+    )
 
 
 def test_dimension_comes_from_the_name_on_the_left() -> None:
@@ -91,13 +95,17 @@ def test_dimension_without_a_column_raises() -> None:
         ),
     ],
 )
-def test_ast_node_value_extracts_literal_values(build_node: Callable[[], grammar.ASTNode], expected: Any) -> None:
+def test_ast_node_value_extracts_literal_values(
+    build_node: Callable[[], grammar.ASTNode], expected: Any
+) -> None:
     assert get_ast_node_value(build_node()) == expected
 
 
 def test_ast_node_value_without_a_known_value_raises() -> None:
     node = _name('UserName')
-    with pytest.raises(ClickhouseTransformException, match='Node has no known value attribute') as excinfo:
+    with pytest.raises(
+        ClickhouseTransformException, match='Node has no known value attribute'
+    ) as excinfo:
         get_ast_node_value(node)
     assert excinfo.value.node is node
 

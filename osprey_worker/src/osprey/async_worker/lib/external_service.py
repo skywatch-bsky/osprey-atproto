@@ -91,7 +91,9 @@ class ExternalServiceAccessor(Generic[KeyT, ValueT]):
         future.add_done_callback(self._consume_future_exception)
         return future
 
-    def _make_batch_loader(self, keys: Sequence[KeyT], futures: Sequence[asyncio.Future[ValueT]]) -> asyncio.Task[None]:
+    def _make_batch_loader(
+        self, keys: Sequence[KeyT], futures: Sequence[asyncio.Future[ValueT]]
+    ) -> asyncio.Task[None]:
         loader = asyncio.create_task(self._load_batch(keys, futures))
         self._active_batch_loaders.add(loader)
         loader.add_done_callback(self._active_batch_loaders.discard)

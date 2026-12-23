@@ -58,7 +58,7 @@ My_Rule_Name_v2 = Rule(
         (_LocalValue in [1, 2, 3, 5]) or (GlobalValue in ['hello', 'howdy']),
         not HasLabel(entity=MySecondEntityName, label='MySecondLabel'),
     ],
-    description=f"{UserA} performed {ActionB} in this way. Emit warning",
+    description=f'{UserA} performed {ActionB} in this way. Emit warning',
 )
 ```
 
@@ -119,26 +119,26 @@ Inside of our `models/record` directory, we should now create a `post.sml` file 
 
 ```python
 PostId: Entity[str] = EntityJson(
-	type='PostId',
-	path='$.postId',
+    type='PostId',
+    path='$.postId',
 )
 
 PostText: str = JsonData(
-	path='$.text',
+    path='$.text',
 )
 
 MentionIds: List[str] = JsonData(
-	path='$.mentionIds',
+    path='$.mentionIds',
 )
 
 EmbedLink: Optional[str] = JsonData(
-	path='$.embedLink',
-	required=False,
+    path='$.embedLink',
+    required=False,
 )
 
 ReplyId: Entity[str] = JsonData(
-	path='$.replyId',
-	required=False,
+    path='$.replyId',
+    required=False,
 )
 ```
 
@@ -148,25 +148,25 @@ Note that we did not actually create any features for things like `userId` or `h
 
 ```python
 EventType = JsonData(
-	path='$.eventType',
+    path='$.eventType',
 )
 
 UserId: Entity[str] = EntityJson(
-	type='UserId',
-	path='$.user.userId',
+    type='UserId',
+    path='$.user.userId',
 )
 
 Handle: Entity[str] = EntityJson(
-	type='Handle',
-	path='$.user.handle',
+    type='Handle',
+    path='$.user.handle',
 )
 
 PostCount: int = JsonData(
-	path='$.user.postCount',
+    path='$.user.postCount',
 )
 
 AccountAgeSeconds: int = JsonData(
-	path='$.user.accountAgeSeconds',
+    path='$.user.accountAgeSeconds',
 )
 ```
 
@@ -263,6 +263,7 @@ class TextContainsArguments(ArgumentsBase):
     phrase: str
     case_sensitive = False
 
+
 class TextContains(UDFBase[TextContainsArguments, bool]):
     def execute(self, execution_context: ExecutionContext, arguments: TextContainsArguments) -> bool:
         escaped = re.escape(arguments.phrase)
@@ -270,6 +271,7 @@ class TextContains(UDFBase[TextContainsArguments, bool]):
         flags = 0 if arguments.case_sensitive else re.IGNORECASE
         regex = re.compile(pattern, flags)
         return bool(regex.search(arguments.text))
+
 
 # skywatch_plugins/src/register_async_plugins.py
 @hookimpl_osprey_async
@@ -284,11 +286,11 @@ Usage in SML (illustrative — this rule is not part of the shipped `example_rul
 ```python
 # example_rules/post_contains_hello.sml
 ContainsHello = Rule(
-  when_all=[
-    EventType == 'create_post',
-    TextContains(text=PostText, phrase='hello'),
-  ],
-  description='Post contains the word "hello"',
+    when_all=[
+        EventType == 'create_post',
+        TextContains(text=PostText, phrase='hello'),
+    ],
+    description='Post contains the word "hello"',
 )
 ```
 
@@ -308,10 +310,11 @@ class BanUser(UDFBase[BanUserArguments, BanUserEffect]):
             comment=arguments.comment,
         )
 
+
 # example_rules/post_contains_hello.sml
 WhenRules(
-  rules_any=[ContainsHello],
-  then=[BanUser(entity=UserId, comment='User said "hello"')],
+    rules_any=[ContainsHello],
+    then=[BanUser(entity=UserId, comment='User said "hello"')],
 )
 ```
 
@@ -327,10 +330,7 @@ Labels are applied to Entities, which are dynamically interpreted from outputs o
 
 ```python
 # user.sml
-UserId: Entity[str] = EntityJson(
-  type='User',
-  path='$.user_id'
-)
+UserId: Entity[str] = EntityJson(type='User', path='$.user_id')
 ```
 
 It is possible to create new UDFs that also create entities by having the output of UDF set to `EntityT`.
@@ -344,9 +344,7 @@ WhenRules(
     rules_any=[
         Sent_Too_Many_DMs,
     ],
-    then=[
-        LabelAdd(entity=UserId, label='likely_spammer')
-    ],
+    then=[LabelAdd(entity=UserId, label='likely_spammer')],
 )
 ```
 
@@ -368,7 +366,7 @@ Instead, you may use `DidAddLabel`, which will be true when the given action add
 
 ```python
 # UI Query
-DidAddLabel(entity_type="UserId", label_name="likely_spammer")
+DidAddLabel(entity_type='UserId', label_name='likely_spammer')
 ```
 
 ## Notable Gotchas
@@ -381,19 +379,25 @@ Nulls are the case where a rule or variable in SML does not exist. This can occu
 Thing: int = JsonData(path='$.property_that_doesnt_exist')
 
 # Evaluates to False
-MyFirstRule = Rule(when_all=[
-    Thing != Null,
-])
+MyFirstRule = Rule(
+    when_all=[
+        Thing != Null,
+    ]
+)
 
 # Skips evaluation and sets to Null
-MySecondRule = Rule(when_all=[
-    Thing > 1,
-])
+MySecondRule = Rule(
+    when_all=[
+        Thing > 1,
+    ]
+)
 
 # Skips evaluation and sets to Null
-MyThirdRule = Rule(when_all=[
-    MySecondRule,
-])
+MyThirdRule = Rule(
+    when_all=[
+        MySecondRule,
+    ]
+)
 ```
 
 ### Workflow Structure and File Placement
@@ -402,7 +406,7 @@ SML files can be composed to make your rules easier to understand. The `Import` 
 
 ```python
 # models/action_name.sml
-ActionName = "foo"
+ActionName = 'foo'
 
 # main.sml
 Import(
@@ -412,7 +416,7 @@ Import(
     ]
 )
 
-MyRule = Rule(when_all=[ActionName == "foo"])
+MyRule = Rule(when_all=[ActionName == 'foo'])
 ```
 
 `Require` allows you to selectively run other SML scripts. Requires supports templating and conditionals, allowing scripts to be filtered out if necessary. This is important in situations where some rules or UDFs are particularly expensive to run (such as making a call to an AI service, for example).
@@ -421,7 +425,7 @@ MyRule = Rule(when_all=[ActionName == "foo"])
 # main.sml
 Require(rule=f'actions/{ActionName}.sml')  # will execute 'actions/foo.sml'
 
-Require(rule='ai_services/my_ai_service.sml', require_if=ActionName == "register")
+Require(rule='ai_services/my_ai_service.sml', require_if=ActionName == 'register')
 ```
 
 ## Full Example
@@ -445,9 +449,9 @@ Import(
 FirstPostLinkRule = Rule(
     # Set the conditions in which this rule will be `True`
     when_all=[
-        PostCount == 1, # if this is the user's first post
-        EmbedLink != None, # if there is a link inside of the post
-        ListLength(list=MentionIds) >= 1, # if there is at least one mention in the post
+        PostCount == 1,  # if this is the user's first post
+        EmbedLink != None,  # if there is a link inside of the post
+        ListLength(list=MentionIds) >= 1,  # if there is at least one mention in the post
     ],
     description='First post for user includes a link embed',
 )

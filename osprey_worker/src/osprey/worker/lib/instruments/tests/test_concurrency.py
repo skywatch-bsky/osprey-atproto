@@ -22,14 +22,18 @@ def func(foo: int, throw: bool = False, sleep: float = 0) -> int:
 
 def test_single_call() -> None:
     func(1)
-    metrics.gauge.assert_has_calls([call('test', 1, tags=None), call('test', 0, tags=None)], any_order=False)
+    metrics.gauge.assert_has_calls(
+        [call('test', 1, tags=None), call('test', 0, tags=None)], any_order=False
+    )
 
 
 def test_exception() -> None:
     with pytest.raises(Exception):
         func(1, throw=True)
 
-    metrics.gauge.assert_has_calls([call('test', 1, tags=None), call('test', 0, tags=None)], any_order=False)
+    metrics.gauge.assert_has_calls(
+        [call('test', 1, tags=None), call('test', 0, tags=None)], any_order=False
+    )
 
 
 def test_concurrent() -> None:

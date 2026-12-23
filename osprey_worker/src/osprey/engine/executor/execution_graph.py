@@ -54,7 +54,10 @@ class ExecutionGraph:
     """ID's for nodes that need to be unwrapped to their inner type when used."""
 
     def __init__(
-        self, node_executor_registry: 'NodeExecutorRegistry', sources: 'ValidatedSources', nodes_to_unwrap: Set[int]
+        self,
+        node_executor_registry: 'NodeExecutorRegistry',
+        sources: 'ValidatedSources',
+        nodes_to_unwrap: Set[int],
     ):
         self._root_node_executor_mapping = {}
         self._assignment_executor_mapping = {}
@@ -97,14 +100,18 @@ class ExecutionGraph:
         return id(node) in self._nodes_to_unwrap
 
     def _get_executor_for(self, node: ASTNode) -> 'BaseNodeExecutor[Any, Any]':
-        return self._node_executor_registry.construct_executor_for(node, validated_sources=self._validated_sources)
+        return self._node_executor_registry.construct_executor_for(
+            node, validated_sources=self._validated_sources
+        )
 
     def _build_dependency_chain(self, node: ASTNode) -> DependencyChain:
         if isinstance(node, Name) and isinstance(node.context, Load):
             return self.get_assignment_dependency_chain(node)
 
         executor = self._get_executor_for(node)
-        dependent_on = tuple(self._build_dependency_chain(node) for node in executor.get_dependent_nodes())
+        dependent_on = tuple(
+            self._build_dependency_chain(node) for node in executor.get_dependent_nodes()
+        )
         return DependencyChain(executor=executor, dependent_on=dependent_on)
 
     def _add_validated_source(self, source: Source) -> None:
@@ -115,16 +122,21 @@ class ExecutionGraph:
             if isinstance(statement, Assign):
                 self._assignment_executor_mapping[statement.target.identifier_key] = chain
 
-    def _add_sorted_dependency_chain(self, source: Source, sorted_dependency_chain: Sequence[DependencyChain]) -> None:
+    def _add_sorted_dependency_chain(
+        self, source: Source, sorted_dependency_chain: Sequence[DependencyChain]
+    ) -> None:
         self._sorted_dependency_chains[source] = sorted_dependency_chain
 
 
 def compile_execution_graph(
-    validated_sources: 'ValidatedSources', node_executor_registry: Optional['NodeExecutorRegistry'] = None
+    validated_sources: 'ValidatedSources',
+    node_executor_registry: Optional['NodeExecutorRegistry'] = None,
 ) -> ExecutionGraph:
     """Given a validated sources collection, compiles it into an execution graph that can then be used by
     the executor."""
-    from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
+    from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import (
+        ImportsMustNotHaveCycles,
+    )
     from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 
     from .node_executor_registry import NodeExecutorRegistry
@@ -137,14 +149,20 @@ def compile_execution_graph(
     except KeyError:
         sorted_sources = []
     try:
-        nodes_to_unwrap: Set[int] = validated_sources.get_validator_result(ValidateStaticTypes).nodes_to_unwrap
+        nodes_to_unwrap: Set[int] = validated_sources.get_validator_result(
+            ValidateStaticTypes
+        ).nodes_to_unwrap
     except KeyError:
         nodes_to_unwrap = set()
 
     instance = ExecutionGraph(
-        node_executor_registry=node_executor_registry, sources=validated_sources, nodes_to_unwrap=nodes_to_unwrap
+        node_executor_registry=node_executor_registry,
+        sources=validated_sources,
+        nodes_to_unwrap=nodes_to_unwrap,
     )
-    ordered_sources: List[Source] = list(chain_dedupe(iter(sorted_sources), iter(validated_sources.sources)))
+    ordered_sources: List[Source] = list(
+        chain_dedupe(iter(sorted_sources), iter(validated_sources.sources))
+    )
 
     for source in ordered_sources:
         # noinspection PyProtectedMember

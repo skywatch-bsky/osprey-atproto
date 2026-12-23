@@ -59,7 +59,9 @@ class AclConfig(BaseModel):
                 acl_assignments = json.load(acl_assignments_file)
                 acl_user = acl_assignments.get(user_email, [])
                 if acl_user:
-                    return [ability for user_role in acl_user['roles'] for ability in ACL.get_one(user_role)]
+                    return [
+                        ability for user_role in acl_user['roles'] for ability in ACL.get_one(user_role)
+                    ]
 
                 return []
         except FileNotFoundError:
@@ -74,7 +76,9 @@ class AclConfig(BaseModel):
         if acl_user is None:
             return self.get_abilities_for_unregistered_user(user_email)
 
-        return [ability for user_role in acl_user.roles for ability in self.roles[user_role]] + acl_user.abilities
+        return [
+            ability for user_role in acl_user.roles for ability in self.roles[user_role]
+        ] + acl_user.abilities
 
     def _get_role_name_from_okta_group(self, okta_role: str) -> str:
         _trim = len(OKTA_GROUP_PREFIX)

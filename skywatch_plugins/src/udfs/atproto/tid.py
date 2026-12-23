@@ -39,7 +39,9 @@ class TidTimestampSeconds(UDFBase[TidTimestampSecondsArguments, Optional[int]]):
 
     category = UdfCategories.DATETIME
 
-    def execute(self, execution_context: ExecutionContext, arguments: TidTimestampSecondsArguments) -> Optional[int]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: TidTimestampSecondsArguments
+    ) -> Optional[int]:
         if arguments.tid is None:
             return None
 

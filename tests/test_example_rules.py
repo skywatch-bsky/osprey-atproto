@@ -298,7 +298,9 @@ def test_capability_coverage() -> None:
             failures.append(f'{capability}: construct {pattern!r} not found in {file_rel}')
         if designated is not None:
             if designated not in definitions:
-                failures.append(f'{capability}: designated rule {designated} is not defined in any reachable file')
+                failures.append(
+                    f'{capability}: designated rule {designated} is not defined in any reachable file'
+                )
             elif designated not in wired:
                 failures.append(
                     f'{capability}: designated rule {designated} is not wired (no rules_any/when_all/apply_if reference)'
@@ -350,8 +352,12 @@ def test_emitted_labels_declared() -> None:
 
     undeclared = emitted - declared
     unused = declared - emitted
-    assert not undeclared, f'labels emitted by rules but not declared in config/labels.yaml: {sorted(undeclared)}'
-    assert not unused, f'labels declared in config/labels.yaml but never emitted by any rule: {sorted(unused)}'
+    assert not undeclared, (
+        f'labels emitted by rules but not declared in config/labels.yaml: {sorted(undeclared)}'
+    )
+    assert not unused, (
+        f'labels declared in config/labels.yaml but never emitted by any rule: {sorted(unused)}'
+    )
 
 
 def test_classifier_ids_declared() -> None:

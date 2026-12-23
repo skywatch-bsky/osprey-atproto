@@ -55,7 +55,9 @@ class CountingBatchableArgs:
     value: str
 
 
-class CountingBatchableUdf(AsyncBatchableUDFBase[CountingBatchableArguments, str, CountingBatchableArgs]):
+class CountingBatchableUdf(
+    AsyncBatchableUDFBase[CountingBatchableArguments, str, CountingBatchableArgs]
+):
     """A batchable async UDF that records argument resolution calls.
 
     The explicit type getters avoid unsubstituted TypeVars for this test class.
@@ -88,10 +90,14 @@ class CountingBatchableUdf(AsyncBatchableUDFBase[CountingBatchableArguments, str
     def get_batch_routing_key(self, arguments: CountingBatchableArgs) -> str:
         return arguments.key
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CountingBatchableArguments) -> str:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CountingBatchableArguments
+    ) -> str:
         return arguments.value
 
-    async def async_execute_batch(self, execution_context, udfs, arguments: Sequence[CountingBatchableArgs]):
+    async def async_execute_batch(
+        self, execution_context, udfs, arguments: Sequence[CountingBatchableArgs]
+    ):
         return [Ok(a.value) for a in arguments]
 
 
@@ -185,7 +191,9 @@ async def test_concurrent_actions_isolate_dynamic_source_activation(
             execute(
                 graph,
                 UDFHelpers(),
-                Action(action_id=index, action_name=name, data={'action_name': name}, timestamp=timestamp),
+                Action(
+                    action_id=index, action_name=name, data={'action_name': name}, timestamp=timestamp
+                ),
             )
         )
         for index, name in enumerate(('a', 'b'), start=1)
@@ -429,7 +437,9 @@ async def test_subclass_timeout_override_used(async_execute_with_result):
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             # This will timeout because 0.1s is very short
             await asyncio.sleep(0.5)
             return arguments.value
@@ -461,7 +471,9 @@ async def test_instance_timeout_shadow_does_not_bypass_class_deadline(async_exec
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             await asyncio.sleep(0.5)
             return arguments.value
 
@@ -487,7 +499,9 @@ async def test_udf_completes_within_deadline(async_execute_with_result):
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             """Wait for release event before completing."""
             if self._release_event:
                 await self._release_event.wait()
@@ -533,7 +547,9 @@ async def test_udf_timeout_recorded_as_error(async_execute_with_result):
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             # Wait for release event; timeout will trigger before it fires
             if ShortTimeoutUDF._release_event:
                 await ShortTimeoutUDF._release_event.wait()
@@ -575,7 +591,9 @@ async def test_semaphore_wait_not_counted_against_deadline(async_execute_with_re
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             """Complete immediately."""
             # Return immediately to avoid blocking semaphore
             await asyncio.sleep(0)
@@ -591,7 +609,9 @@ async def test_semaphore_wait_not_counted_against_deadline(async_execute_with_re
         def _get_udf_base_args(cls):
             return (TimeoutTestArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: TimeoutTestArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: TimeoutTestArguments
+        ) -> str:
             """Signal that we own the semaphore, then wait for release."""
             if BlockingAsyncUDF._block_event:
                 BlockingAsyncUDF._block_event.set()
@@ -675,7 +695,9 @@ async def test_batch_mixed_timeout_uses_highest(async_execute_with_result):
         def get_batchable_arguments(self, arguments: BatchTestArgs) -> BatchTestArgs:
             return arguments
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: BatchTestArgs) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: BatchTestArgs
+        ) -> str:
             return f'result-{arguments.id}'
 
         async def async_execute_batch(
@@ -730,7 +752,9 @@ async def test_native_and_legacy_batches_with_same_route_execute_separately(asyn
         def get_batchable_arguments(self, arguments: BatchTestArgs) -> BatchTestArgs:
             return arguments
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: BatchTestArgs) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: BatchTestArgs
+        ) -> str:
             return f'native-{arguments.id}'
 
         async def async_execute_batch(
@@ -792,7 +816,9 @@ async def test_batch_within_deadline_retains_results(async_execute_with_result):
         def get_batchable_arguments(self, arguments: BatchTestArgs) -> BatchTestArgs:
             return arguments
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: BatchTestArgs) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: BatchTestArgs
+        ) -> str:
             return f'fast-{arguments.id}'
 
         async def async_execute_batch(
@@ -842,7 +868,9 @@ async def test_batch_over_deadline_fails_all_nodes(async_execute_with_result):
         def get_batchable_arguments(self, arguments: BatchTestArgs) -> BatchTestArgs:
             return arguments
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: BatchTestArgs) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: BatchTestArgs
+        ) -> str:
             return f'slow-{arguments.id}'
 
         async def async_execute_batch(
@@ -878,7 +906,9 @@ async def test_batch_over_deadline_fails_all_nodes(async_execute_with_result):
     # Both results should have failed with TimeoutError in the batch
     assert len(result.error_infos) >= 2
     timeout_errors = [ei for ei in result.error_infos if isinstance(ei.error, TimeoutError)]
-    assert len(timeout_errors) >= 2, f'Expected 2+ TimeoutErrors, got {len(timeout_errors)} from {result.error_infos}'
+    assert len(timeout_errors) >= 2, (
+        f'Expected 2+ TimeoutErrors, got {len(timeout_errors)} from {result.error_infos}'
+    )
 
 
 @pytest.fixture()
@@ -996,7 +1026,9 @@ async def test_cancelled_udf_task_cancels_execution(async_execute_with_result):
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             started.set()
             try:
                 await asyncio.Event().wait()
@@ -1016,7 +1048,8 @@ async def test_cancelled_udf_task_cancels_execution(async_execute_with_result):
     udf_tasks = [
         task
         for task in asyncio.all_tasks()
-        if task is not asyncio.current_task() and getattr(task.get_coro(), '__name__', '') == '_execute_async_udf'
+        if task is not asyncio.current_task()
+        and getattr(task.get_coro(), '__name__', '') == '_execute_async_udf'
     ]
     assert len(udf_tasks) == 1
     udf_tasks[0].cancel()
@@ -1040,7 +1073,9 @@ async def test_cancelled_execution_cancels_owned_udf_tasks(async_execute_with_re
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             singlet_started.set()
             try:
                 await singlet_release.wait()
@@ -1049,12 +1084,16 @@ async def test_cancelled_execution_cancels_owned_udf_tasks(async_execute_with_re
                 raise
             return arguments.value
 
-    class SlowBatchUDF(AsyncBatchableUDFBase[BatchCancellationArguments, str, BatchCancellationArguments]):
+    class SlowBatchUDF(
+        AsyncBatchableUDFBase[BatchCancellationArguments, str, BatchCancellationArguments]
+    ):
         @classmethod
         def _get_udf_base_args(cls):
             return (BatchCancellationArguments, str, BatchCancellationArguments)
 
-        def get_batchable_arguments(self, arguments: BatchCancellationArguments) -> BatchCancellationArguments:
+        def get_batchable_arguments(
+            self, arguments: BatchCancellationArguments
+        ) -> BatchCancellationArguments:
             return arguments
 
         async def async_execute(
@@ -1111,7 +1150,9 @@ async def test_repeated_cancellation_waits_for_owned_task_cleanup(async_execute_
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             started.set()
             try:
                 await work_release.wait()
@@ -1149,7 +1190,9 @@ async def test_repeated_cancellation_waits_for_owned_task_cleanup(async_execute_
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(('stale_cancelling_count', 'expected_cancelling_count'), [(False, 1), (True, 2)])
+@pytest.mark.parametrize(
+    ('stale_cancelling_count', 'expected_cancelling_count'), [(False, 1), (True, 2)]
+)
 async def test_cancellation_during_child_cancellation_cleanup_preserves_request(
     async_execute_with_result, stale_cancelling_count: bool, expected_cancelling_count: int
 ):
@@ -1165,7 +1208,9 @@ async def test_cancellation_during_child_cancellation_cleanup_preserves_request(
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             cancelled_started.set()
             await cancelled_release.wait()
             raise asyncio.CancelledError
@@ -1175,7 +1220,9 @@ async def test_cancellation_during_child_cancellation_cleanup_preserves_request(
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             slow_started.set()
             try:
                 await work_release.wait()
@@ -1235,7 +1282,9 @@ async def test_owned_task_cleanup_timeout_does_not_block_cancellation(
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             started.set()
             try:
                 await work_release.wait()
@@ -1289,7 +1338,9 @@ async def test_cancellation_during_error_cleanup_supersedes_original_error(async
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             fatal_started.set()
             await fatal_release.wait()
             raise FatalError
@@ -1299,7 +1350,9 @@ async def test_cancellation_during_error_cleanup_supersedes_original_error(async
         def _get_udf_base_args(cls):
             return (CancellationArguments, str)
 
-        async def async_execute(self, execution_context: ExecutionContext, arguments: CancellationArguments) -> str:
+        async def async_execute(
+            self, execution_context: ExecutionContext, arguments: CancellationArguments
+        ) -> str:
             slow_started.set()
             try:
                 await work_release.wait()

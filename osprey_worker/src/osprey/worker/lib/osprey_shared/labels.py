@@ -111,7 +111,10 @@ class LabelReason:
         self.expires_at = _guarantee_utc_timezone_awareness(self.expires_at)
 
     def is_expired(self) -> bool:
-        return bool(self.expires_at is not None and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc))
+        return bool(
+            self.expires_at is not None
+            and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc)
+        )
 
     def serialize(self) -> dict[str, Any]:
         """
@@ -213,7 +216,9 @@ class LabelReasons(UserDict[str, LabelReason]):
             try:
                 deserialized_reasons[reason_name] = LabelReason.deserialize(reason_data)
             except Exception as e:
-                raise TypeError(f'could not create LabelReasons from dict: failed to deserialize {reason_name}', e)
+                raise TypeError(
+                    f'could not create LabelReasons from dict: failed to deserialize {reason_name}', e
+                )
 
         return cls(deserialized_reasons)
 
@@ -278,7 +283,9 @@ class LabelState:
         if the weights are the *same*, then a merge of reasons is performed, which can also cause the expiration to be delayed.
         """
         if not self.reasons:
-            raise AssertionError(f'invariant: the label state {self} did not have any associated reasons')
+            raise AssertionError(
+                f'invariant: the label state {self} did not have any associated reasons'
+            )
         expires_at = datetime.min.replace(tzinfo=timezone.utc)
         for reason in self.reasons.values():
             if reason.expires_at is None:
@@ -294,12 +301,17 @@ class LabelState:
         )
 
     def is_expired(self) -> bool:
-        return bool(self.expires_at is not None and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc))
+        return bool(
+            self.expires_at is not None
+            and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc)
+        )
 
     def _shift_current_state_to_previous_state(self) -> None:
         if not self.reasons:
             return
-        self.previous_states.insert(0, LabelStateInner(status=self.status, reasons=copy.deepcopy(self.reasons)))
+        self.previous_states.insert(
+            0, LabelStateInner(status=self.status, reasons=copy.deepcopy(self.reasons))
+        )
         self.reasons = LabelReasons()
 
     def try_apply_desired_state(self, desired_state: LabelStateInner) -> MutationDropReason | None:
@@ -347,7 +359,8 @@ class LabelState:
             status = LabelStatus(d['status'])
             reasons = LabelReasons.deserialize(d['reasons'])
             previous_states = [
-                LabelStateInner.deserialize(prev_state_data) for prev_state_data in d.get('previous_states', [])
+                LabelStateInner.deserialize(prev_state_data)
+                for prev_state_data in d.get('previous_states', [])
             ]
             return cls(status=status, reasons=reasons, previous_states=previous_states)
         except Exception as e:

@@ -169,7 +169,9 @@ def test_ac1_1_create_session_handles_429_with_retry(mock_config):
         'did': 'did:plc:test',
     }
 
-    with patch('services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_200]):
+    with patch(
+        'services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_200]
+    ):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
@@ -301,13 +303,17 @@ def test_ac4_1_create_session_logs_rate_limit_wait(mock_config):
         'did': 'did:plc:test',
     }
 
-    with patch('services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_200]):
+    with patch(
+        'services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_200]
+    ):
         with patch('services.ozone_session.time.sleep'):
             with patch('services.ozone_session.logger') as mock_logger:
                 OzoneSession(mock_config)
 
                 warning_calls = [call[0][0] for call in mock_logger.warning.call_args_list]
-                rate_limit_warning = [c for c in warning_calls if 'Rate limited' in c and 'remaining' in c]
+                rate_limit_warning = [
+                    c for c in warning_calls if 'Rate limited' in c and 'remaining' in c
+                ]
 
                 assert len(rate_limit_warning) > 0
                 msg = rate_limit_warning[0]
@@ -327,7 +333,8 @@ def test_ac4_2_create_session_logs_transient_error_retry(mock_config):
     }
 
     with patch(
-        'services.ozone_session.requests.post', side_effect=[requests.exceptions.Timeout('Timeout'), mock_response_200]
+        'services.ozone_session.requests.post',
+        side_effect=[requests.exceptions.Timeout('Timeout'), mock_response_200],
     ):
         with patch('services.ozone_session.time.sleep'):
             with patch('services.ozone_session.logger') as mock_logger:
@@ -377,7 +384,9 @@ def test_create_session_handles_500_with_backoff(mock_config):
         'did': 'did:plc:test',
     }
 
-    with patch('services.ozone_session.requests.post', side_effect=[mock_response_500, mock_response_200]):
+    with patch(
+        'services.ozone_session.requests.post', side_effect=[mock_response_500, mock_response_200]
+    ):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session = OzoneSession(mock_config)
 
@@ -537,7 +546,9 @@ def test_ac2_4_refresh_session_handles_429_without_consuming_retry_budget(mock_c
         'refreshJwt': 'new_refresh_jwt',
     }
 
-    with patch('services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_after_429]):
+    with patch(
+        'services.ozone_session.requests.post', side_effect=[mock_response_429, mock_response_after_429]
+    ):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
@@ -643,7 +654,10 @@ def test_refresh_session_handles_500_with_backoff(mock_config):
         'refreshJwt': 'new_refresh_jwt',
     }
 
-    with patch('services.ozone_session.requests.post', side_effect=[mock_response_500, mock_response_after_retry]):
+    with patch(
+        'services.ozone_session.requests.post',
+        side_effect=[mock_response_500, mock_response_after_retry],
+    ):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
 
@@ -689,7 +703,12 @@ def test_refresh_session_handles_multiple_429s_without_exhausting_retry_budget(m
 
     with patch(
         'services.ozone_session.requests.post',
-        side_effect=[mock_response_429_1, mock_response_429_2, mock_response_429_3, mock_response_after_429s],
+        side_effect=[
+            mock_response_429_1,
+            mock_response_429_2,
+            mock_response_429_3,
+            mock_response_after_429s,
+        ],
     ):
         with patch('services.ozone_session.time.sleep') as mock_sleep:
             session._refresh_session()
@@ -738,7 +757,9 @@ import aiohttp  # noqa: E402
 def _fake_request_info() -> aiohttp.RequestInfo:
     """Typed RequestInfo for raised fake ClientResponseErrors."""
     url = aiohttp.client.URL('http://test.local/x')
-    return aiohttp.RequestInfo(url=url, method='GET', headers={'Content-Type': 'application/json'}, real_url=url)
+    return aiohttp.RequestInfo(
+        url=url, method='GET', headers={'Content-Type': 'application/json'}, real_url=url
+    )
 
 
 import services.ozone_session as ozone_session_mod  # noqa: E402

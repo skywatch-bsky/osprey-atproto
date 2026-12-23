@@ -15,7 +15,9 @@ class Config:
     """Provides configuration for the rest of the osprey library."""
 
     def __init__(self, underlying_config_dict: Optional[ConfigT] = None):
-        self._pending_configuration_callbacks: List[ConfigurationCallback] = list(DEFAULT_CONFIGURATION_CALLBACKS)
+        self._pending_configuration_callbacks: List[ConfigurationCallback] = list(
+            DEFAULT_CONFIGURATION_CALLBACKS
+        )
         self._underlying_config_dict: Optional[ConfigT] = None
 
         if underlying_config_dict is not None:
@@ -113,7 +115,9 @@ class Config:
                     f'that cannot be interpreted as a string'
                 )
         if not isinstance(value, expected_type):
-            raise TypeError(f'Type of config[{key!r}] is not a {expected_type.__name__}, but a {type(value).__name__}')
+            raise TypeError(
+                f'Type of config[{key!r}] is not a {expected_type.__name__}, but a {type(value).__name__}'
+            )
 
         return value
 

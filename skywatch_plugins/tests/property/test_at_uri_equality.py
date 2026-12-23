@@ -13,5 +13,7 @@ def test_equality_agrees_with_independent_serialized_values(left: UriModel, righ
 
 @given(uri_models())
 def test_changing_host_changes_identity(model: UriModel) -> None:
-    changed = UriModel('different.example.test', model.collection, model.rkey, model.query, model.fragment)
+    changed = UriModel(
+        'different.example.test', model.collection, model.rkey, model.query, model.fragment
+    )
     assert AtUri.from_str(model.render()) != AtUri.from_str(changed.render())

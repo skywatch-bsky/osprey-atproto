@@ -13,7 +13,12 @@ from osprey.engine.udf.registry import UDFRegistry
 
 pytestmark: List[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
-        [ValidateCallKwargs, ImportsMustNotHaveCycles, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
+        [
+            ValidateCallKwargs,
+            ImportsMustNotHaveCycles,
+            ValidateDynamicCallsHaveAnnotatedRValue,
+            UniqueStoredNames,
+        ]
     ),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(Import)),
 ]
@@ -36,7 +41,9 @@ def test_import_has_no_cycles(run_validation: RunValidationFunction) -> None:
     )
 
 
-def test_import_has_cycles(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_import_has_cycles(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             {

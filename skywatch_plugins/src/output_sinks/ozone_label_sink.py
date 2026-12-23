@@ -193,7 +193,9 @@ class OzoneLabelSink(BaseOutputSink):
                     session.execute(stmt)
                 session.commit()
         except Exception as e:
-            logger.warning(f'Write-through failed for {effect.entity}/{effect.label} (will arrive via firehose): {e}')
+            logger.warning(
+                f'Write-through failed for {effect.entity}/{effect.label} (will arrive via firehose): {e}'
+            )
 
     def stop(self) -> None:
         pass

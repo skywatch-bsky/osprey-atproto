@@ -23,14 +23,18 @@ class NodeExecutorRegistry:
         return cls._instance
 
     @classmethod
-    def register_globally(cls, node_executor: Type['BaseNodeExecutor[Any, Any]']) -> Type['BaseNodeExecutor[Any, Any]']:
+    def register_globally(
+        cls, node_executor: Type['BaseNodeExecutor[Any, Any]']
+    ) -> Type['BaseNodeExecutor[Any, Any]']:
         """Registers a node executor with the global node executor registry."""
         return cls.get_instance().register(node_executor)
 
     def __init__(self) -> None:
         self._registered_executors: Dict[Type[ASTNode], Type['BaseNodeExecutor[Any, Any]']] = {}
 
-    def register(self, node_executor: Type['BaseNodeExecutor[Any, Any]']) -> Type['BaseNodeExecutor[Any, Any]']:
+    def register(
+        self, node_executor: Type['BaseNodeExecutor[Any, Any]']
+    ) -> Type['BaseNodeExecutor[Any, Any]']:
         """Registers a node executor with this node executor registry, throwing an error if an executor has already
         been registered for a given node-type."""
         node_type = node_executor.node_type

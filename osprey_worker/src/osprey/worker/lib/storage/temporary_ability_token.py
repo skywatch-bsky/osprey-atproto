@@ -63,7 +63,9 @@ class TemporaryAbilityToken(Model):
         return ability_token
 
     @classmethod
-    def _get_ability_token_for_update(cls, token: str, session: Session) -> Optional['TemporaryAbilityToken']:
+    def _get_ability_token_for_update(
+        cls, token: str, session: Session
+    ) -> Optional['TemporaryAbilityToken']:
         ability_token: Optional['TemporaryAbilityToken'] = (
             session.query(TemporaryAbilityToken)
             .with_for_update()  # This prevents double consumption by locking the row until the session is over
@@ -85,7 +87,10 @@ class TemporaryAbilityToken(Model):
             ability_token = cls._get_ability_token_for_update(token, session)
             if not ability_token:
                 return ConsumptionResult.TOKEN_NOT_FOUND
-            if ability_token.consumed_by_email is not None and ability_token.consumed_by_email != user_email:
+            if (
+                ability_token.consumed_by_email is not None
+                and ability_token.consumed_by_email != user_email
+            ):
                 if ability_token.consumed_by_email != user_email:
                     return ConsumptionResult.TOKEN_ALREADY_USED
                 else:

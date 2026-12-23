@@ -58,7 +58,9 @@ def test_plugin_regex_is_registered_for_the_query_language() -> None:
     [
         pytest.param("Regex(f=UserName, r='^foo$')", "match(UserName, '^foo$')", id='ordinary-pattern'),
         pytest.param('Regex(f=UserName, r="a\'b")', "match(UserName, 'a\\'b')", id='quote-in-pattern'),
-        pytest.param("Regex(f=UserName, r='a\\\\b')", "match(UserName, 'a\\b')", id='backslash-in-pattern'),
+        pytest.param(
+            "Regex(f=UserName, r='a\\\\b')", "match(UserName, 'a\\b')", id='backslash-in-pattern'
+        ),
         pytest.param(
             'Regex(f=UserName, r="a\'b\\\\d")',
             "match(UserName, 'a\\'b\\d')",

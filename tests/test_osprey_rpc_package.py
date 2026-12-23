@@ -97,4 +97,6 @@ def test_wheel_installs_and_imports(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, f'isolated wheel import failed\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}'
+    assert result.returncode == 0, (
+        f'isolated wheel import failed\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}'
+    )

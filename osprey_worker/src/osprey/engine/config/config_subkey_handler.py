@@ -17,13 +17,19 @@ class ConfigSubkeyHandler:
 
     def __init__(self, config_registry: ConfigRegistry, initial_sources: 'ValidatedSources') -> None:
         self._config_registry = config_registry
-        self._config_subkey_handlers: Dict[Type[BaseModel], List[Callable[[Any], None]]] = defaultdict(list)
+        self._config_subkey_handlers: Dict[Type[BaseModel], List[Callable[[Any], None]]] = defaultdict(
+            list
+        )
         self._known_good_parsed_config = self._parse_new_config(initial_sources)
 
     def _validate_subkey_registered(self, model_class: Type[BaseModel]) -> None:
-        assert self._config_registry.has_model(model_class), 'Must register config subkey models before using them!'
+        assert self._config_registry.has_model(model_class), (
+            'Must register config subkey models before using them!'
+        )
 
-    def _parse_new_config(self, validated_sources: 'ValidatedSources') -> Dict[Type[BaseModel], BaseModel]:
+    def _parse_new_config(
+        self, validated_sources: 'ValidatedSources'
+    ) -> Dict[Type[BaseModel], BaseModel]:
         raw_config = validated_sources.sources.config
 
         parsed_subkeys = {}
@@ -34,7 +40,9 @@ class ConfigSubkeyHandler:
 
         return parsed_subkeys
 
-    def watch_config_subkey(self, model_class: Type[ModelT], update_callback: Callable[[ModelT], None]) -> None:
+    def watch_config_subkey(
+        self, model_class: Type[ModelT], update_callback: Callable[[ModelT], None]
+    ) -> None:
         """Register to watch for updates to the given subkey.
 
         Upon receiving a new valid configuration the watcher will be called with the parsed model object. Note that

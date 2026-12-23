@@ -167,16 +167,22 @@ def bootstrap_async_output_sinks(config: Config) -> AsyncMultiOutputSink:
     Does NOT load sync output sinks — the async worker uses only async sinks.
     """
     load_all_async_plugins()
-    sinks: List[AsyncBaseOutputSink] = _flatten(plugin_manager.hook.register_async_output_sinks(config=config))
+    sinks: List[AsyncBaseOutputSink] = _flatten(
+        plugin_manager.hook.register_async_output_sinks(config=config)
+    )
     return AsyncMultiOutputSink(sinks)
 
 
 def bootstrap_async_ast_validators() -> None:
     """Bootstrap AST validators from async plugins + stdlib."""
-    from osprey.worker._stdlibplugin.validator_regsiter import register_ast_validators as stdlib_register_validators
+    from osprey.worker._stdlibplugin.validator_regsiter import (
+        register_ast_validators as stdlib_register_validators,
+    )
 
     load_all_async_plugins()
-    validators = list(stdlib_register_validators()) + _flatten(plugin_manager.hook.register_ast_validators())
+    validators = list(stdlib_register_validators()) + _flatten(
+        plugin_manager.hook.register_ast_validators()
+    )
 
     registry = ValidatorRegistry.get_instance()
     seen = set()

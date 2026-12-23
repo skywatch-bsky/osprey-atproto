@@ -16,7 +16,9 @@ class TimeDeltaT(PostExecutionConvertible[float]):
         return self.timedelta.total_seconds()
 
     @classmethod
-    def inner_from_optional(cls, maybe_time_delta: 'Optional[TimeDeltaT]') -> Optional[datetime.timedelta]:
+    def inner_from_optional(
+        cls, maybe_time_delta: 'Optional[TimeDeltaT]'
+    ) -> Optional[datetime.timedelta]:
         if maybe_time_delta is None:
             return None
 

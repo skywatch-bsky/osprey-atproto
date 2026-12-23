@@ -35,7 +35,9 @@ class OzoneLabelsService(LabelsServiceBase):
         return self._client.get_did_labels(did=entity_key)
 
     @contextmanager
-    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(
+        self, entity: EntityT[Any]
+    ) -> Generator[EntityLabels, None, None]:
         """Update an entity's labels in Ozone."""
 
         entity_key = str(entity.id)

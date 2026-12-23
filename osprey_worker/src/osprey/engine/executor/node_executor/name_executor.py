@@ -17,7 +17,9 @@ class NameExecutor(BaseNodeExecutor[Name, Any]):
 
     def __init__(self, node: Name, sources: 'ValidatedSources'):
         super().__init__(node=node, sources=sources)
-        assert isinstance(node.context, Load), 'Name executor cannot operate on Store name nodes. See AssignExecutor'
+        assert isinstance(node.context, Load), (
+            'Name executor cannot operate on Store name nodes. See AssignExecutor'
+        )
 
     def execute(self, execution_context: 'ExecutionContext') -> Any:
         return execution_context.resolved(self._node)

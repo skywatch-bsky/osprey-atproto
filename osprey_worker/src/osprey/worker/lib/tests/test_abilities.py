@@ -95,10 +95,14 @@ def test_json_data_censor_ability_validations() -> None:
     )
     assert ability.allow_all_except == {'a', 'test.path', 'another.test.path'}
 
-    ability = TestJsonDataCensorAbility(name='TEST_JSON_DATA_CENSOR_ABILITY', allow_specific=['another.test.path.*'])
+    ability = TestJsonDataCensorAbility(
+        name='TEST_JSON_DATA_CENSOR_ABILITY', allow_specific=['another.test.path.*']
+    )
     assert ability.allow_specific == {'another.test.path'}
 
-    ability = TestJsonDataCensorAbility(name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['some.item'])
+    ability = TestJsonDataCensorAbility(
+        name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['some.item']
+    )
     assert ability.allow_all_except == {'some.item'}
 
     ability2 = TestFeatureDataCensorAbility(
@@ -156,10 +160,19 @@ def test_json_data_censor_ability_allow_all() -> None:
 
 
 def test_json_data_censor_ability_allow_all_except() -> None:
-    ability1 = TestJsonDataCensorAbility(name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['user', 'IPs.*'])
-    ability2 = TestJsonDataCensorAbility(name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['users.guilds.id'])
+    ability1 = TestJsonDataCensorAbility(
+        name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['user', 'IPs.*']
+    )
+    ability2 = TestJsonDataCensorAbility(
+        name='TEST_JSON_DATA_CENSOR_ABILITY', allow_all_except=['users.guilds.id']
+    )
     censored_data_1 = {
-        'user': {'name': CENSOR_TEXT, 'discriminator': CENSOR_TEXT, 'id': CENSOR_TEXT, 'email': CENSOR_TEXT},
+        'user': {
+            'name': CENSOR_TEXT,
+            'discriminator': CENSOR_TEXT,
+            'id': CENSOR_TEXT,
+            'email': CENSOR_TEXT,
+        },
         'User-Agent': 'OwO-Flare',
         'premium-type': None,
         'IPs': [CENSOR_TEXT, CENSOR_TEXT, CENSOR_TEXT],
@@ -171,7 +184,10 @@ def test_json_data_censor_ability_allow_all_except() -> None:
                 'name': 'Person A',
                 'id': 7,
                 'email': 'a@example.com',
-                'guilds': [{'id': CENSOR_TEXT, 'name': 'Example HQ'}, {'id': CENSOR_TEXT, 'name': 'Example Support'}],
+                'guilds': [
+                    {'id': CENSOR_TEXT, 'name': 'Example HQ'},
+                    {'id': CENSOR_TEXT, 'name': 'Example Support'},
+                ],
                 'premium-type': 'Premium Classic',
             },
             {
@@ -259,7 +275,10 @@ def test_json_data_censor_ability_allow_none() -> None:
                 'name': CENSOR_TEXT,
                 'id': CENSOR_TEXT,
                 'email': CENSOR_TEXT,
-                'guilds': [{'id': CENSOR_TEXT, 'name': CENSOR_TEXT}, {'id': CENSOR_TEXT, 'name': CENSOR_TEXT}],
+                'guilds': [
+                    {'id': CENSOR_TEXT, 'name': CENSOR_TEXT},
+                    {'id': CENSOR_TEXT, 'name': CENSOR_TEXT},
+                ],
                 'premium-type': CENSOR_TEXT,
             },
             {

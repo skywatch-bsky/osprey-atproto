@@ -121,7 +121,9 @@ def _enter_in_flight(classifier_id: str) -> None:
         prom_metrics.classifier_in_flight.labels(classifier=classifier_id).set(current)
         prom_metrics.classifier_in_flight_high_water.labels(classifier=classifier_id).set(high_water)
     except Exception:
-        _safe_log(logging.WARNING, 'ClassifierScore[%s]: in-flight gauge publication failed', classifier_id)
+        _safe_log(
+            logging.WARNING, 'ClassifierScore[%s]: in-flight gauge publication failed', classifier_id
+        )
 
 
 def _exit_in_flight(classifier_id: str) -> None:
@@ -131,7 +133,9 @@ def _exit_in_flight(classifier_id: str) -> None:
     try:
         prom_metrics.classifier_in_flight.labels(classifier=classifier_id).set(current)
     except Exception:
-        _safe_log(logging.WARNING, 'ClassifierScore[%s]: in-flight gauge publication failed', classifier_id)
+        _safe_log(
+            logging.WARNING, 'ClassifierScore[%s]: in-flight gauge publication failed', classifier_id
+        )
 
 
 def _warn_unknown_classifier_once(classifier_id: str) -> None:
@@ -154,7 +158,7 @@ def _coerce_finite_score(value: object) -> Optional[float]:
         return None
     try:
         numeric = float(value)
-    except (OverflowError, ValueError):
+    except OverflowError, ValueError:
         return None
     if not math.isfinite(numeric):
         return None
@@ -203,7 +207,9 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
         if outcome in _INFERENCE_ATTEMPT_OUTCOMES:
             try:
-                prom_metrics.classifier_inference_outcomes.labels(classifier=classifier_id, outcome=outcome).inc()
+                prom_metrics.classifier_inference_outcomes.labels(
+                    classifier=classifier_id, outcome=outcome
+                ).inc()
             except Exception:
                 _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
         if outcome in _LOAD_FAILURE_OUTCOMES:
@@ -219,7 +225,9 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
         observation under the concrete kind label, one duration observation,
         and the local model_loaded gauge."""
         try:
-            prom_metrics.classifier_evaluations.labels(classifier=classifier_id, outcome=OUTCOME_SCORE).inc()
+            prom_metrics.classifier_evaluations.labels(
+                classifier=classifier_id, outcome=OUTCOME_SCORE
+            ).inc()
             prom_metrics.classifier_score.labels(classifier=classifier_id, kind=kind).observe(score)
         except Exception:
             _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
@@ -227,11 +235,13 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
             numeric_duration = _coerce_finite_score(duration)
             if numeric_duration is not None and numeric_duration >= 0:
                 try:
-                    prom_metrics.classifier_inference_duration_seconds.labels(classifier=classifier_id).observe(
-                        numeric_duration
-                    )
+                    prom_metrics.classifier_inference_duration_seconds.labels(
+                        classifier=classifier_id
+                    ).observe(numeric_duration)
                 except Exception:
-                    _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
+                    _safe_log(
+                        logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id
+                    )
         if is_local:
             try:
                 prom_metrics.classifier_model_loaded.labels(classifier=classifier_id).set(1)

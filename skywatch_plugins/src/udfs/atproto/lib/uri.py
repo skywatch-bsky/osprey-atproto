@@ -7,7 +7,9 @@ from urllib.parse import urlencode
 
 from udfs.atproto.lib.exceptions import InvalidAtUriError
 
-_ATP_URI_REGEX = r'^(at:\/\/)?((?:did:[a-z0-9:%-]+)|(?:[a-z0-9][a-z0-9.:-]*))(\/[^?#\s]*)?(\?[^#\s]+)?(#[^\s]+)?$'
+_ATP_URI_REGEX = (
+    r'^(at:\/\/)?((?:did:[a-z0-9:%-]+)|(?:[a-z0-9][a-z0-9.:-]*))(\/[^?#\s]*)?(\?[^#\s]+)?(#[^\s]+)?$'
+)
 _ATP_RELATIVE_URI_REGEX = r'^(\/[^?#\s]*)?\?([^#\s]+)?(#[^\s]+)?$'
 
 
@@ -95,7 +97,9 @@ class AtUri:
         return urlencode(self.search_params)
 
     @classmethod
-    def make(cls, handle_or_did: str, collection: t.Optional[str] = None, rkey: t.Optional[str] = None) -> 'AtUri':
+    def make(
+        cls, handle_or_did: str, collection: t.Optional[str] = None, rkey: t.Optional[str] = None
+    ) -> 'AtUri':
         """Create `AtUri` instance from handle or DID."""
         uri = handle_or_did
 
@@ -115,7 +119,12 @@ class AtUri:
 
         group = groups[0]
         search_params = urlparse.parse_qsl((group[3] or '').removeprefix('?'))
-        return cls(host=group[1] or '', pathname=group[2] or '', hash_=group[4] or '', search_params=search_params)
+        return cls(
+            host=group[1] or '',
+            pathname=group[2] or '',
+            hash_=group[4] or '',
+            search_params=search_params,
+        )
 
     @classmethod
     def from_relative_str(cls, base: str, uri: str) -> 'AtUri':

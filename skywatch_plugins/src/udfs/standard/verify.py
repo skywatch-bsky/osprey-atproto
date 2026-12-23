@@ -295,7 +295,9 @@ def _rewrite_ports(addr_infos: list, port) -> list:
     rewritten = []
     for af, socktype, proto, canonname, sockaddr in addr_infos:
         if af == socket.AF_INET6:
-            rewritten.append((af, socktype, proto, canonname, (sockaddr[0], port or 0, sockaddr[2], sockaddr[3])))
+            rewritten.append(
+                (af, socktype, proto, canonname, (sockaddr[0], port or 0, sockaddr[2], sockaddr[3]))
+            )
         else:
             rewritten.append((af, socktype, proto, canonname, (sockaddr[0], port or 0)))
     return rewritten

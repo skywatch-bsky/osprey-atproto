@@ -91,7 +91,9 @@ def test_detects_byte_drift(tmp_path: Path) -> None:
     _write_files(gen_root, generated)
     _write_files(committed_root, committed)
 
-    drift = checker.compare_trees(checker.collect_generated(gen_root), checker.collect_committed(committed_root))
+    drift = checker.compare_trees(
+        checker.collect_generated(gen_root), checker.collect_committed(committed_root)
+    )
     assert drift['modified'] == ['pkg/a_pb2.py']
     assert drift['missing'] == []
     assert drift['unexpected'] == []
@@ -112,7 +114,9 @@ def test_detects_missing_and_unexpected_files(tmp_path: Path) -> None:
     _write_files(gen_root, generated)
     _write_files(committed_root, committed)
 
-    drift = checker.compare_trees(checker.collect_generated(gen_root), checker.collect_committed(committed_root))
+    drift = checker.compare_trees(
+        checker.collect_generated(gen_root), checker.collect_committed(committed_root)
+    )
     assert drift['modified'] == []
     assert drift['missing'] == ['pkg/b_pb2.py']
     assert drift['unexpected'] == ['pkg/stale_pb2.py']
@@ -127,7 +131,8 @@ def test_proto_inventory() -> None:
     actual_src = sorted(
         p.relative_to(src_root).as_posix()
         for p in src_root.rglob('*')
-        if p.is_file() and not any(part in ARTIFACT_PARTS or part.endswith(ARTIFACT_SUFFIXES) for part in p.parts)
+        if p.is_file()
+        and not any(part in ARTIFACT_PARTS or part.endswith(ARTIFACT_SUFFIXES) for part in p.parts)
     )
     assert actual_src == sorted(KEPT_GENERATED + KEPT_HAND_MAINTAINED), (
         f'osprey_rpc/src inventory regressed: {actual_src}'

@@ -70,7 +70,13 @@ class Node:
         self.id: int = id
         self.children: Dict[int, Any] = {}
         self.parents: Set[int] = set()
-        self.data: NodeData = {'id': id, 'name': name, 'type': type, 'file_path': file_path, 'value': value}
+        self.data: NodeData = {
+            'id': id,
+            'name': name,
+            'type': type,
+            'file_path': file_path,
+            'value': value,
+        }
         self.type: NodeType = type
 
     def put_values(self, values: NodeData) -> None:
@@ -220,7 +226,9 @@ class GraphData:
         else:
             return hash((type, value, span))
 
-    def create_edge(self, source_id: int, target_id: int, edge_data: Optional[Dict[str, Any]] = None) -> None:
+    def create_edge(
+        self, source_id: int, target_id: int, edge_data: Optional[Dict[str, Any]] = None
+    ) -> None:
         """
         Attach the provided source node to the provided target node
         """
@@ -292,7 +300,9 @@ class GraphData:
             for child_id in children:
                 if child_id == parent_id:
                     continue
-                new_color = get_average_hex(parents[parent_id].get('color'), children[child_id].get('color'))
+                new_color = get_average_hex(
+                    parents[parent_id].get('color'), children[child_id].get('color')
+                )
                 if new_color:
                     self.create_edge(parent_id, child_id, {'color': new_color})
                 else:
@@ -366,4 +376,6 @@ class GraphData:
                     missing_target = False
             if missing_source or missing_target:
                 del edges[i]
-                print(f'Edge ({edge_data["source"]}, {edge_data["target"]}) had a missing node! Removing...')
+                print(
+                    f'Edge ({edge_data["source"]}, {edge_data["target"]}) had a missing node! Removing...'
+                )

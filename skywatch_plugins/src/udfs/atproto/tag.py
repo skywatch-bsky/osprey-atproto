@@ -52,7 +52,9 @@ class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[List[str]]):
         return f'{self.entity}|{prefix}{self.tag}|{self.comment}'
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
         return AtprotoTagEffectsExtractedFeature(effects=cast(List[AtprotoTagEffect], values))
 
 
@@ -82,5 +84,7 @@ def synthesize_effect(arguments: AtprotoTagArguments) -> AtprotoTagEffect:
 
 
 class AtprotoTag(UDFBase[AtprotoTagArguments, AtprotoTagEffect]):
-    def execute(self, execution_context: ExecutionContext, arguments: AtprotoTagArguments) -> AtprotoTagEffect:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: AtprotoTagArguments
+    ) -> AtprotoTagEffect:
         return synthesize_effect(arguments)

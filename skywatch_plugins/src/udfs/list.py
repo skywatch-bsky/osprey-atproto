@@ -49,7 +49,9 @@ class ListCache:
                     logger.info(f'Loaded {list_name} from etcd sources')
                     return data
             except Exception as e:
-                logger.warning(f'Failed to load {list_name} from etcd sources: {e}, falling back to disk')
+                logger.warning(
+                    f'Failed to load {list_name} from etcd sources: {e}, falling back to disk'
+                )
 
         try:
             file_path = f'{RULES_PATH}lists/{list_name}.yaml'
@@ -144,7 +146,9 @@ class ListCache:
 
         return self._regex_cache[cache_key]
 
-    def get_censorized_regex_list(self, list_name: str, plurals: bool, substrings: bool) -> List[re.Pattern[str]]:
+    def get_censorized_regex_list(
+        self, list_name: str, plurals: bool, substrings: bool
+    ) -> List[re.Pattern[str]]:
         cache_key = f'{list_name}-cen'
         if plurals:
             cache_key = f'{cache_key}-yp'
@@ -160,7 +164,9 @@ class ListCache:
             if isinstance(data, list):
                 items = cast(List[str], data)
                 for item in items:
-                    pattern = censor_cache.get_censorized_regex(item, plurals=plurals, substrings=substrings)
+                    pattern = censor_cache.get_censorized_regex(
+                        item, plurals=plurals, substrings=substrings
+                    )
                     compiled_patterns.append(pattern)
 
             self._regex_cache[cache_key] = compiled_patterns
@@ -208,7 +214,9 @@ class ListContains(UDFBase[ListContainsArguments, Optional[str]]):
     Checks if a list (YAML-based) contains any of the given input strings.
     """
 
-    def execute(self, execution_context: ExecutionContext, arguments: ListContainsArguments) -> Optional[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ListContainsArguments
+    ) -> Optional[str]:
         list_items = list_cache.get_list(arguments.list, case_sensitive=arguments.case_sensitive)
 
         for phrase in arguments.phrases:
@@ -266,8 +274,12 @@ class SimpleListContains(UDFBase[SimpleListContainsArguments, Optional[str]]):
     Similar to ListContains, but allows you to supply the list of strings in an SML rule instead of in a YAML file.
     """
 
-    def execute(self, execution_context: ExecutionContext, arguments: SimpleListContainsArguments) -> Optional[str]:
-        list_items = list_cache.get_simple_list(arguments.cache_name, arguments.list, arguments.case_sensitive)
+    def execute(
+        self, execution_context: ExecutionContext, arguments: SimpleListContainsArguments
+    ) -> Optional[str]:
+        list_items = list_cache.get_simple_list(
+            arguments.cache_name, arguments.list, arguments.case_sensitive
+        )
 
         for phrase in arguments.phrases:
             if phrase is None:
@@ -305,7 +317,9 @@ class RegexListContains(UDFBase[RegexListContainsArguments, Optional[str]]):
     The input string is checked against each compiled regex.
     """
 
-    def execute(self, execution_context: ExecutionContext, arguments: RegexListContainsArguments) -> Optional[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: RegexListContainsArguments
+    ) -> Optional[str]:
         patterns = list_cache.get_regex_list(arguments.list, case_sensitive=arguments.case_sensitive)
 
         for phrase in arguments.phrases:
@@ -332,7 +346,9 @@ class CensorizedListContains(UDFBase[CensorizedListContainsArguments, Optional[s
     when given the word "cat" in the list, variations like c@t or <4t will also be matched.
     """
 
-    def execute(self, execution_context: ExecutionContext, arguments: CensorizedListContainsArguments) -> Optional[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: CensorizedListContainsArguments
+    ) -> Optional[str]:
         patterns = list_cache.get_censorized_regex_list(
             list_name=arguments.list,
             plurals=arguments.plurals,
@@ -370,7 +386,9 @@ class ConcatStringLists(UDFBase[ConcatStringListsArguments, List[str]]):
     Combines the given lists of strings into a single list, which can then be passed as the `phrases` argument of a ListContains-family UDF.
     """
 
-    def execute(self, execution_context: ExecutionContext, arguments: ConcatStringListsArguments) -> List[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ConcatStringListsArguments
+    ) -> List[str]:
         final: List[str] = []
 
         for list in arguments.lists:

@@ -226,7 +226,10 @@ class concurrency(contextlib.ContextDecorator):
         self._emit_metric()
 
     def __exit__(
-        self, type: Optional[Type[BaseException]], value: Optional[BaseException], traceback: Optional[TracebackType]
+        self,
+        type: Optional[Type[BaseException]],
+        value: Optional[BaseException],
+        traceback: Optional[TracebackType],
     ) -> None:
         self._count -= 1
         self._emit_metric()

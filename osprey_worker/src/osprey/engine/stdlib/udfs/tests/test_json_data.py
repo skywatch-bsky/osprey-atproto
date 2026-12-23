@@ -16,7 +16,9 @@ from osprey.engine.stdlib.udfs.json_data import JsonData
 from osprey.engine.udf.registry import UDFRegistry
 
 pytestmark: List[Callable[[Any], Any]] = [
-    pytest.mark.use_validators([ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]),
+    pytest.mark.use_validators(
+        [ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
+    ),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(JsonData)),
 ]
 
@@ -38,7 +40,9 @@ def test_execute(execute: ExecuteFunction) -> None:
     assert data == {'Foo': 'hello'}
 
 
-def test_execute_value_not_present(execute: ExecuteFunction, execute_with_result: ExecuteWithResultFunction) -> None:
+def test_execute_value_not_present(
+    execute: ExecuteFunction, execute_with_result: ExecuteWithResultFunction
+) -> None:
     result = execute_with_result("Foo: str = JsonData(path='$.foo', required=False)", data={})
     assert not result.error_infos
     assert result.extracted_features['Foo'] is None

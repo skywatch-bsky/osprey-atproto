@@ -19,7 +19,9 @@ class BaseNodeExecutor(ABC, Generic[T, V]):
     node_type: ClassVar[Type[T]]  # type: ignore[misc]
 
     def __init__(self, node: T, sources: 'ValidatedSources'):
-        assert node.__class__ == self.node_type, 'Attempted to construct a node executor with the wrong type.'
+        assert node.__class__ == self.node_type, (
+            'Attempted to construct a node executor with the wrong type.'
+        )
         self._node = node
 
     def get_dependent_nodes(self) -> Sequence[ASTNode]:

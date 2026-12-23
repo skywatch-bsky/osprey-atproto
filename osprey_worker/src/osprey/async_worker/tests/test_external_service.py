@@ -130,7 +130,9 @@ class CountErrorOnceBatchService(AsyncExternalService[str, str | None]):
     async def get_from_service(self, key: str) -> str | None:
         raise ValueError('single read fails')
 
-    async def batch_get_from_service(self, keys: Sequence[str]) -> Sequence[Result[str | None, Exception]]:
+    async def batch_get_from_service(
+        self, keys: Sequence[str]
+    ) -> Sequence[Result[str | None, Exception]]:
         return [Err(ValueError('batch read fails')) for _ in keys]
 
 
@@ -485,7 +487,9 @@ async def test_cancelled_failed_batch_consumes_future_exceptions():
     finally:
         loop.set_exception_handler(previous_handler)
 
-    assert not any(context.get('message') == 'Future exception was never retrieved' for context in contexts)
+    assert not any(
+        context.get('message') == 'Future exception was never retrieved' for context in contexts
+    )
 
 
 @pytest.mark.asyncio

@@ -1,5 +1,9 @@
 from osprey.engine.ast.sources import SOURCE_ENTRY_POINT_PATH, Sources
-from osprey.engine.ast_validator.validation_context import ValidatedSources, ValidationContext, ValidationFailed
+from osprey.engine.ast_validator.validation_context import (
+    ValidatedSources,
+    ValidationContext,
+    ValidationFailed,
+)
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 from osprey.engine.ast_validator.validators.variables_must_be_defined import VariablesMustBeDefined
@@ -24,7 +28,9 @@ def parse_query_to_validated_ast(query: str, rules_sources: ValidatedSources) ->
             )
             .set_validator_input(
                 ValidateStaticTypes,
-                ValidateStaticTypes.to_post_execution_types(rules_sources.get_validator_result(ValidateStaticTypes)),
+                ValidateStaticTypes.to_post_execution_types(
+                    rules_sources.get_validator_result(ValidateStaticTypes)
+                ),
             )
         )
         validated_sources = validation_context.run()

@@ -15,7 +15,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.1: Sink applies AtprotoLabelEffect when dependent_rule.value is True"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -48,7 +49,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.2: Sink applies AtprotoListEffect when dependent_rule.value is True"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -78,7 +80,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.3: Sink skips AtprotoLabelEffect when dependent_rule.value is False"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -111,7 +114,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.4: Sink skips AtprotoListEffect when dependent_rule.value is False"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -141,7 +145,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.5: Sink skips any effect with suppressed=True"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -188,7 +193,8 @@ class TestOzoneLabelSinkApplyIfAC4:
         """atproto-apply-if.AC4.6: Sink applies effects with no apply_if (backward compatibility)"""
         mock_client = MagicMock()
         with patch(
-            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client
+            'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+            return_value=mock_client,
         ):
             sink = OzoneLabelSink(config=MagicMock())
 
@@ -245,7 +251,10 @@ class TestAsyncOzoneLabelSinkApplyIf:
         from output_sinks.async_ozone_label_sink import AsyncOzoneLabelSink
 
         monkeypatch.setattr(
-            mod.AsyncOzoneClient, 'get_instance', classmethod(lambda cls, config: MagicMock()), raising=False
+            mod.AsyncOzoneClient,
+            'get_instance',
+            classmethod(lambda cls, config: MagicMock()),
+            raising=False,
         )
         monkeypatch.setattr(AsyncLocalDbLabelsService, '_async_instance', None)
         config = MagicMock()
@@ -263,7 +272,9 @@ class TestAsyncOzoneLabelSinkApplyIf:
 
         mock_result = MagicMock()
         mock_result.action.action_id = 123
-        mock_result.effects = {AtprotoLabelEffect: [self._effect(rule_value=True), self._effect(rule_value=False)]}
+        mock_result.effects = {
+            AtprotoLabelEffect: [self._effect(rule_value=True), self._effect(rule_value=False)]
+        }
         await sink.push(mock_result)
         assert len(applied) == 1
 

@@ -128,7 +128,12 @@ _TOKENIZER_PAYLOAD_WORDPIECE = ('vocab.txt',)
 _WEIGHT_FILES = ('model.safetensors', 'pytorch_model.bin')
 
 _REQUIRED_CHECKPOINT_FILES = ('best.pt', 'calibration.json', 'manifest.json')
-_REQUIRED_ENCODER_FILES = ('config.json', 'tokenizer_config.json', 'special_tokens_map.json', 'tokenizer.json')
+_REQUIRED_ENCODER_FILES = (
+    'config.json',
+    'tokenizer_config.json',
+    'special_tokens_map.json',
+    'tokenizer.json',
+)
 _ENCODER_WEIGHT_FILES = ('pytorch_model.bin', 'model.safetensors')
 
 
@@ -151,7 +156,9 @@ def _parse_torch_threads(value: Any, classifier_id: str, default: int = _DEFAULT
     return max(1, min(value, cpu_count))
 
 
-def _parse_score_timeout(value: Any, classifier_id: str, default: float = _DEFAULT_SCORE_TIMEOUT) -> float:
+def _parse_score_timeout(
+    value: Any, classifier_id: str, default: float = _DEFAULT_SCORE_TIMEOUT
+) -> float:
     """Validate the raw ``score_timeout`` tuning value.
 
     Must be a finite number with ``0 < value < _MAX_SCORE_TIMEOUT`` — anything
@@ -204,7 +211,9 @@ def _parse_max_in_flight(value: Any, classifier_id: str, default: int = _DEFAULT
     return value
 
 
-def _parse_truncation_max_length(value: Any, classifier_id: str, default: int = _DEFAULT_TRUNCATION_MAX_LENGTH) -> int:
+def _parse_truncation_max_length(
+    value: Any, classifier_id: str, default: int = _DEFAULT_TRUNCATION_MAX_LENGTH
+) -> int:
     """Validate the raw ``truncation_max_length`` tuning value; absent
     (None) → default 128 silently, invalid → default with a warning (posts
     are short; longer caps only add CPU latency)."""
@@ -260,7 +269,9 @@ def _sequence_artifacts_present(model_dir: str) -> bool:
         if not os.path.isfile(os.path.join(model_dir, name)):
             return False
     payload_shapes = (_TOKENIZER_PAYLOAD_FAST, _TOKENIZER_PAYLOAD_LEGACY, _TOKENIZER_PAYLOAD_WORDPIECE)
-    if not any(all(os.path.isfile(os.path.join(model_dir, name)) for name in shape) for shape in payload_shapes):
+    if not any(
+        all(os.path.isfile(os.path.join(model_dir, name)) for name in shape) for shape in payload_shapes
+    ):
         return False
     present_weights = [name for name in _WEIGHT_FILES if os.path.isfile(os.path.join(model_dir, name))]
     return len(present_weights) == 1
@@ -310,8 +321,12 @@ def _read_sequence_identity(
             raise _ModelLoadError(f'model file missing: {name}')
 
     payload_shapes = (_TOKENIZER_PAYLOAD_FAST, _TOKENIZER_PAYLOAD_LEGACY, _TOKENIZER_PAYLOAD_WORDPIECE)
-    if not any(all(os.path.isfile(os.path.join(model_dir, name)) for name in shape) for shape in payload_shapes):
-        raise _ModelLoadError('tokenizer payload missing (tokenizer.json, vocab.json+merges.txt, or vocab.txt)')
+    if not any(
+        all(os.path.isfile(os.path.join(model_dir, name)) for name in shape) for shape in payload_shapes
+    ):
+        raise _ModelLoadError(
+            'tokenizer payload missing (tokenizer.json, vocab.json+merges.txt, or vocab.txt)'
+        )
 
     present_weights = [name for name in _WEIGHT_FILES if os.path.isfile(os.path.join(model_dir, name))]
     if len(present_weights) != 1:
@@ -349,19 +364,27 @@ def _read_sequence_identity(
 
     label_count = len(indexed)
     if sorted(indexed) != list(range(label_count)):
-        raise _ModelLoadError(f'id2label keys must be contiguous 0..{label_count - 1}, got {sorted(indexed)}')
+        raise _ModelLoadError(
+            f'id2label keys must be contiguous 0..{label_count - 1}, got {sorted(indexed)}'
+        )
 
     label_names = tuple(indexed[i] for i in range(label_count))
     if len(set(label_names)) != label_count:
-        raise _ModelLoadError('id2label label names must be unique; a repeated name would make score_kind ambiguous')
+        raise _ModelLoadError(
+            'id2label label names must be unique; a repeated name would make score_kind ambiguous'
+        )
 
     if primary_label not in label_names:
-        raise _ModelLoadError(f'primary_label {primary_label!r} is not among id2label labels {list(label_names)}')
+        raise _ModelLoadError(
+            f'primary_label {primary_label!r} is not among id2label labels {list(label_names)}'
+        )
 
     if expected_sha256:
         actual = _sha256_file(os.path.join(model_dir, weight_name))
         if actual != expected_sha256:
-            raise _ModelLoadError(f'{weight_name} sha256 mismatch (expected {expected_sha256}, got {actual})')
+            raise _ModelLoadError(
+                f'{weight_name} sha256 mismatch (expected {expected_sha256}, got {actual})'
+            )
 
     return _SequenceIdentity(
         label_names=label_names,
@@ -380,7 +403,9 @@ class _StudentIdentity:
         self.model_id = model_id
 
 
-def _read_student_identity(checkpoint_dir: str, expected_sha256: Optional[str] = None) -> _StudentIdentity:
+def _read_student_identity(
+    checkpoint_dir: str, expected_sha256: Optional[str] = None
+) -> _StudentIdentity:
     """Validate the checkpoint's identity card before any heavy work.
 
     Required files present, temperature finite/positive and identical in
@@ -415,7 +440,9 @@ def _read_student_identity(checkpoint_dir: str, expected_sha256: Optional[str] =
         raise _ModelLoadError('manifest.json is not a JSON object')
 
     manifest_calibration = manifest.get('calibration')
-    manifest_temperature = manifest_calibration.get('temperature') if isinstance(manifest_calibration, dict) else None
+    manifest_temperature = (
+        manifest_calibration.get('temperature') if isinstance(manifest_calibration, dict) else None
+    )
     if isinstance(manifest_temperature, bool) or not isinstance(manifest_temperature, (int, float)):
         raise _ModelLoadError('manifest.json calibration.temperature is missing or non-finite')
     if not _is_finite_number(manifest_temperature):
@@ -429,7 +456,9 @@ def _read_student_identity(checkpoint_dir: str, expected_sha256: Optional[str] =
             raise _ModelLoadError(f'best.pt sha256 mismatch (expected {expected_sha256}, got {actual})')
 
     model_id = manifest.get('model_id')
-    return _StudentIdentity(temperature=float(temperature), model_id=model_id if isinstance(model_id, str) else None)
+    return _StudentIdentity(
+        temperature=float(temperature), model_id=model_id if isinstance(model_id, str) else None
+    )
 
 
 def _is_finite_number(value: Any) -> bool:
@@ -471,7 +500,15 @@ class _SequenceModel:
     label kinds + the primary index + the truncation cap. Constructed only
     by ``_build_sequence_model`` (torch present)."""
 
-    __slots__ = ('_tokenizer', '_model', '_torch', 'label_names', 'label_indices', 'primary_index', 'max_length')
+    __slots__ = (
+        '_tokenizer',
+        '_model',
+        '_torch',
+        'label_names',
+        'label_indices',
+        'primary_index',
+        'max_length',
+    )
 
     def __init__(
         self,
@@ -527,7 +564,9 @@ class _StudentModel:
 
     __slots__ = ('_tokenizer', '_model', '_torch', 'temperature', 'model_id')
 
-    def __init__(self, tokenizer: Any, model: Any, torch_mod: Any, temperature: float, model_id: Optional[str]):
+    def __init__(
+        self, tokenizer: Any, model: Any, torch_mod: Any, temperature: float, model_id: Optional[str]
+    ):
         self._tokenizer = tokenizer
         self._model = model
         self._torch = torch_mod
@@ -577,7 +616,9 @@ def _build_sequence_model(
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(model_dir)
-    model, loading_info = AutoModelForSequenceClassification.from_pretrained(model_dir, output_loading_info=True)
+    model, loading_info = AutoModelForSequenceClassification.from_pretrained(
+        model_dir, output_loading_info=True
+    )
     missing_keys = loading_info.get('missing_keys') or []
     if missing_keys:
         raise _ModelLoadError(
@@ -588,9 +629,13 @@ def _build_sequence_model(
 
     num_labels = int(getattr(model.config, 'num_labels', len(identity.label_names)))
     if not 0 <= identity.primary_index < num_labels:
-        raise _ModelLoadError(f'primary index {identity.primary_index} out of range for {num_labels} model labels')
+        raise _ModelLoadError(
+            f'primary index {identity.primary_index} out of range for {num_labels} model labels'
+        )
 
-    return _SequenceModel(tokenizer=tokenizer, model=model, torch_mod=torch, identity=identity, max_length=max_length)
+    return _SequenceModel(
+        tokenizer=tokenizer, model=model, torch_mod=torch, identity=identity, max_length=max_length
+    )
 
 
 def _build_student_model(
@@ -625,7 +670,9 @@ def _build_student_model(
             self.head = torch.nn.Linear(hidden, 1)
 
         def forward(self, input_ids: Any, attention_mask: Any) -> Any:
-            hidden_states = self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state
+            hidden_states = self.encoder(
+                input_ids=input_ids, attention_mask=attention_mask
+            ).last_hidden_state
             mask = attention_mask.unsqueeze(-1).to(hidden_states.dtype)
             pooled = (hidden_states * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-6)
             return self.head(pooled).squeeze(-1)
@@ -633,7 +680,9 @@ def _build_student_model(
     tokenizer = AutoTokenizer.from_pretrained(encoder_dir)
     encoder = AutoModel.from_pretrained(encoder_dir)
     model = StudentClassifier(encoder, int(encoder.config.hidden_size))
-    model.load_state_dict(torch.load(os.path.join(checkpoint_dir, 'best.pt'), weights_only=True, map_location='cpu'))
+    model.load_state_dict(
+        torch.load(os.path.join(checkpoint_dir, 'best.pt'), weights_only=True, map_location='cpu')
+    )
     model.eval()
     torch.set_num_threads(threads)
 
@@ -813,13 +862,17 @@ class LocalBackend:
         names only — never document content, paths, or credentials)."""
         return type(model).__name__
 
-    def _resolve_and_score(self, model: Any, text: str, kind: Optional[str]) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(
+        self, model: Any, text: str, kind: Optional[str]
+    ) -> Tuple[str, Optional[float]]:
         """Resolve ``kind`` against the loaded model and score. Returns
         ``(OUTCOME_SKIPPED_INVALID_KIND, None)`` for a kind the loaded model
         cannot answer; any exception propagates for the wrapper to classify."""
         raise NotImplementedError
 
-    def _worker_execute(self, text: str, kind: Optional[str]) -> Tuple[str, Optional[float], Optional[float]]:
+    def _worker_execute(
+        self, text: str, kind: Optional[str]
+    ) -> Tuple[str, Optional[float], Optional[float]]:
         """Thread-side worker wrapper: load (single-flight) + score.
 
         Returns a structured ``(outcome, score, duration)`` result and
@@ -858,8 +911,16 @@ class LocalBackend:
                 return (outcome, None, None)
 
             duration = _now() - started
-            if not _is_finite_number(score) or not isinstance(score, float) or not 0.0 <= float(score) <= 1.0:
-                _safe_log(logging.WARNING, 'classifier %r: non-finite model output, failing open', self.classifier_id)
+            if (
+                not _is_finite_number(score)
+                or not isinstance(score, float)
+                or not 0.0 <= float(score) <= 1.0
+            ):
+                _safe_log(
+                    logging.WARNING,
+                    'classifier %r: non-finite model output, failing open',
+                    self.classifier_id,
+                )
                 return (OUTCOME_INFERENCE_ERROR, None, None)
 
             return (OUTCOME_SCORE, score, duration)
@@ -905,7 +966,9 @@ class LocalBackend:
             return LocalScoreResult(OUTCOME_INFERENCE_ERROR)
 
         try:
-            outcome, score, duration = await asyncio.wait_for(asyncio.shield(inner), timeout=self.score_timeout)
+            outcome, score, duration = await asyncio.wait_for(
+                asyncio.shield(inner), timeout=self.score_timeout
+            )
         except asyncio.TimeoutError:
             return LocalScoreResult(OUTCOME_INFERENCE_TIMEOUT)
         except asyncio.CancelledError:
@@ -943,7 +1006,9 @@ class SequenceClassificationBackend(LocalBackend):
         self.model_dir = spec.model_dir
         self.expected_sha256 = spec.sha256
         self.primary_label = spec.primary_label
-        self.max_length_tokens = _parse_truncation_max_length(spec.truncation_max_length, spec.classifier_id)
+        self.max_length_tokens = _parse_truncation_max_length(
+            spec.truncation_max_length, spec.classifier_id
+        )
         if model_factory is None:
             self._model_factory = lambda: _build_sequence_model(
                 self.model_dir,
@@ -963,7 +1028,9 @@ class SequenceClassificationBackend(LocalBackend):
             return None
         return model.label_names
 
-    def _resolve_and_score(self, model: Any, text: str, kind: Optional[str]) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(
+        self, model: Any, text: str, kind: Optional[str]
+    ) -> Tuple[str, Optional[float]]:
         index = model.primary_index if kind is None else model.label_index(kind)
         if index is None:
             return OUTCOME_SKIPPED_INVALID_KIND, None
@@ -1011,7 +1078,9 @@ class PooledStudentBackend(LocalBackend):
     def kinds(self) -> Optional[Tuple[str, ...]]:
         return (POOLED_STUDENT_KIND,)
 
-    def _resolve_and_score(self, model: Any, text: str, kind: Optional[str]) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(
+        self, model: Any, text: str, kind: Optional[str]
+    ) -> Tuple[str, Optional[float]]:
         if kind is not None and kind != POOLED_STUDENT_KIND:
             return OUTCOME_SKIPPED_INVALID_KIND, None
         return OUTCOME_SCORE, model.score(text)

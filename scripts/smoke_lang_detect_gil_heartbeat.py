@@ -186,27 +186,38 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
         await asyncio.sleep(BASELINE_SECONDS)
         baseline_ms = round(hb.max_gap_seconds(start, hb.mark()) * 1000.0, 2)
         phases.append(
-            {'phase': 'baseline_5ms_heartbeat', 'wall_seconds': BASELINE_SECONDS, 'max_stall_ms': baseline_ms}
+            {
+                'phase': 'baseline_5ms_heartbeat',
+                'wall_seconds': BASELINE_SECONDS,
+                'max_stall_ms': baseline_ms,
+            }
         )
 
         if scenario == 'eager':
 
             def build_eager() -> Any:
-                return LanguageDetectorBuilder.from_all_languages().with_preloaded_language_models().build()
+                return (
+                    LanguageDetectorBuilder.from_all_languages().with_preloaded_language_models().build()
+                )
 
             phase = await _phase(
-                hb, 'eager_cold_build_with_preloaded_models', lambda: loop.run_in_executor(executor, build_eager)
+                hb,
+                'eager_cold_build_with_preloaded_models',
+                lambda: loop.run_in_executor(executor, build_eager),
             )
         else:
 
             def build_lazy() -> Any:
                 return LanguageDetectorBuilder.from_all_languages().build()
 
-            phase = await _phase(hb, 'lazy_build_no_preload', lambda: loop.run_in_executor(executor, build_lazy))
+            phase = await _phase(
+                hb, 'lazy_build_no_preload', lambda: loop.run_in_executor(executor, build_lazy)
+            )
         detector = phase.pop('outcome')
         phases.append(phase)
 
         if scenario == 'lazy':
+
             async def first_encounters() -> None:
                 for text in WARM_TEXTS:
                     await loop.run_in_executor(executor, _detect_one, detector, text, cold_latencies)
@@ -309,7 +320,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--scenario', choices=('eager', 'lazy'), default=None, help=argparse.SUPPRESS)
     parser.add_argument(
-        '--budget-ms', type=float, default=DEFAULT_BUDGET_MS, help='max allowed event-loop stall (default 50)'
+        '--budget-ms',
+        type=float,
+        default=DEFAULT_BUDGET_MS,
+        help='max allowed event-loop stall (default 50)',
     )
     args = parser.parse_args()
     if args.scenario is None:

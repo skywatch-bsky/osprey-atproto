@@ -52,7 +52,9 @@ def bootstrap_stdlib_engine(rules_path: str) -> tuple[AsyncOspreyEngine, UDFHelp
     """
     from osprey.engine.ast_validator import ValidatorRegistry
     from osprey.worker._stdlibplugin.udf_register import register_udfs as stdlib_register_udfs
-    from osprey.worker._stdlibplugin.validator_regsiter import register_ast_validators as stdlib_register_validators
+    from osprey.worker._stdlibplugin.validator_regsiter import (
+        register_ast_validators as stdlib_register_validators,
+    )
 
     udf_helpers = UDFHelpers()
     udfs = stdlib_register_udfs()
@@ -73,7 +75,9 @@ def bootstrap_stdlib_engine(rules_path: str) -> tuple[AsyncOspreyEngine, UDFHelp
     return engine, udf_helpers
 
 
-def bootstrap_plugin_engine(rules_path: str) -> tuple[AsyncOspreyEngine, UDFHelpers, AsyncBaseOutputSink]:
+def bootstrap_plugin_engine(
+    rules_path: str,
+) -> tuple[AsyncOspreyEngine, UDFHelpers, AsyncBaseOutputSink]:
     """Bootstrap the async engine with all async plugins loaded.
 
     Loads UDFs, AST validators, and output sinks from the ``osprey_async_plugin``
@@ -155,17 +159,27 @@ def cli() -> None:
 
 
 @cli.command()
-@click.option('--rules-path', type=click.Path(exists=True), required=True, help='Path to rules directory')
-@click.option('--input-file', type=click.Path(exists=True), default=None, help='Path to JSONL input file')
+@click.option(
+    '--rules-path', type=click.Path(exists=True), required=True, help='Path to rules directory'
+)
+@click.option(
+    '--input-file', type=click.Path(exists=True), default=None, help='Path to JSONL input file'
+)
 @click.option('--max-concurrent', type=int, default=12, help='Max concurrent async UDF executions')
-@click.option('--with-plugins', is_flag=True, default=False, help='Load all plugins (requires external services)')
+@click.option(
+    '--with-plugins', is_flag=True, default=False, help='Load all plugins (requires external services)'
+)
 @click.option(
     '--input-source',
     type=click.Choice(['file', 'kafka']),
     default='file',
     help='Where actions come from: a JSONL file or a Kafka topic.',
 )
-@click.option('--kafka-topic', default='osprey.actions_input', help='Kafka topic to consume (--input-source kafka).')
+@click.option(
+    '--kafka-topic',
+    default='osprey.actions_input',
+    help='Kafka topic to consume (--input-source kafka).',
+)
 @click.option(
     '--kafka-bootstrap-servers',
     default='localhost:9092',
@@ -251,6 +265,7 @@ def run(
             sink_error = sink_task.exception()
             await rules_sink.stop()
         else:
+
             async def _stop_and_drain() -> None:
                 await rules_sink.stop()
                 await sink_task

@@ -10,7 +10,11 @@ from hypothesis import strategies as st
 from osprey.engine.ast.grammar import Source
 from osprey.engine.executor.dependency_chain import DependencyChain
 from osprey.engine.executor.execution_graph import ExecutionGraph
-from osprey.engine.executor.execution_plan import ExecutionPlan, ExecutionPlanState, LateDependencyActivationError
+from osprey.engine.executor.execution_plan import (
+    ExecutionPlan,
+    ExecutionPlanState,
+    LateDependencyActivationError,
+)
 
 
 @dataclass(frozen=True)
@@ -42,17 +46,23 @@ def build_plan(dag: Dag) -> tuple[ExecutionPlan, tuple[Source, ...], tuple[Depen
     node = sources[0].ast_root.statements[0]
     chains: list[DependencyChain] = []
     for predecessors in dag.predecessors:
-        chains.append(DependencyChain(SimpleNamespace(node=node), tuple(chains[p] for p in sorted(predecessors))))
+        chains.append(
+            DependencyChain(SimpleNamespace(node=node), tuple(chains[p] for p in sorted(predecessors)))
+        )
     graph = SimpleNamespace(
         validated_sources=SimpleNamespace(sources=sources),
-        get_sorted_dependency_chain=lambda source: tuple(chains[i] for i in dag.sources[sources.index(source)]),
+        get_sorted_dependency_chain=lambda source: tuple(
+            chains[i] for i in dag.sources[sources.index(source)]
+        ),
     )
     return ExecutionPlan.from_graph(cast(ExecutionGraph, graph)), sources, tuple(chains)
 
 
 @given(dags())
 @example(Dag((), ((),)))
-@example(Dag((frozenset(), frozenset({0}), frozenset({0}), frozenset({1, 2})), ((0, 1), (0, 2), (0, 1, 2, 3))))
+@example(
+    Dag((frozenset(), frozenset({0}), frozenset({0}), frozenset({1, 2})), ((0, 1), (0, 2), (0, 1, 2, 3)))
+)
 def test_plan_edges_source_membership_and_identity(dag: Dag) -> None:
     plan, sources, chains = build_plan(dag)
     logical_ids = {id(chain): index for index, chain in enumerate(chains)}
@@ -61,9 +71,13 @@ def test_plan_edges_source_membership_and_identity(dag: Dag) -> None:
     for index, chain in enumerate(plan.chains):
         logical = logical_ids[id(chain)]
         assert plan.index_by_chain_id[id(chain)] == index
-        assert {logical_ids[id(plan.chains[p])] for p in plan.predecessors[index]} == dag.predecessors[logical]
+        assert {logical_ids[id(plan.chains[p])] for p in plan.predecessors[index]} == dag.predecessors[
+            logical
+        ]
         assert {logical_ids[id(plan.chains[s])] for s in plan.successors[index]} == {
-            successor for successor, dependencies in enumerate(dag.predecessors) if logical in dependencies
+            successor
+            for successor, dependencies in enumerate(dag.predecessors)
+            if logical in dependencies
         }
     for source, members in zip(sources, dag.sources):
         assert tuple(logical_ids[id(plan.chains[i])] for i in plan.source_indices[source]) == members
@@ -154,7 +168,9 @@ def test_late_activation_rejection_is_atomic(width: int, finish_successor: bool)
 def test_closure_validator_detects_a_removed_predecessor(dag: Dag) -> None:
     plan, sources, _ = build_plan(dag)
     edges = [
-        (index, predecessor) for index, predecessors in enumerate(plan.predecessors) for predecessor in predecessors
+        (index, predecessor)
+        for index, predecessors in enumerate(plan.predecessors)
+        for predecessor in predecessors
     ]
     if not edges:
         assert plan.find_unclosed_source() is None
@@ -165,7 +181,9 @@ def test_closure_validator_detects_a_removed_predecessor(dag: Dag) -> None:
         index_by_chain_id=plan.index_by_chain_id,
         predecessors=plan.predecessors,
         successors=plan.successors,
-        source_indices=MappingProxyType({sources[-1]: tuple(i for i in range(len(plan.chains)) if i != predecessor)}),
+        source_indices=MappingProxyType(
+            {sources[-1]: tuple(i for i in range(len(plan.chains)) if i != predecessor)}
+        ),
     )
     diagnostic = corrupted.find_unclosed_source()
     assert diagnostic is not None

@@ -43,7 +43,9 @@ def test_multiple_defined_interspersed_store_and_load(run_validation: RunValidat
     )
 
 
-def test_no_unused_locals(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_no_unused_locals(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             """

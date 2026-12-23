@@ -275,7 +275,9 @@ class CircuitBreaker:
                 if was_open:
                     self._generation += 1
             if was_open:
-                _safe_log(logging.INFO, '%s: circuit breaker closed (endpoint recovered)', self._log_name)
+                _safe_log(
+                    logging.INFO, '%s: circuit breaker closed (endpoint recovered)', self._log_name
+                )
         except Exception:
             _safe_log(logging.WARNING, '%s: circuit breaker internal fault', self._log_name)
 

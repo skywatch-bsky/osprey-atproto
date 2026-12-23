@@ -77,7 +77,10 @@ def _single_message(logger_mock, method_name: str) -> str:
 
 def _sync_sink(monkeypatch):
     mock_client = MagicMock()
-    with patch('skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance', return_value=mock_client):
+    with patch(
+        'skywatch_plugins.src.output_sinks.ozone_label_sink.OzoneClient.get_instance',
+        return_value=mock_client,
+    ):
         sink = sync_sink_mod.OzoneLabelSink(config=MagicMock())
     logger_mock = MagicMock()
     monkeypatch.setattr(sync_sink_mod, 'logger', logger_mock)
@@ -88,7 +91,9 @@ def _async_sink(monkeypatch):
     import output_sinks.async_ozone_label_sink as mod
 
     client = AsyncMock()  # sink awaits client emit methods; success paths need awaitable returns
-    monkeypatch.setattr(mod.AsyncOzoneClient, 'get_instance', classmethod(lambda cls, config: client), raising=False)
+    monkeypatch.setattr(
+        mod.AsyncOzoneClient, 'get_instance', classmethod(lambda cls, config: client), raising=False
+    )
     monkeypatch.setattr(AsyncLocalDbLabelsService, '_async_instance', None)
     config = MagicMock()
     config.get_str.return_value = ''

@@ -52,7 +52,9 @@ class LabelsServiceBase(ABC):
         """
         raise NotImplementedError()
 
-    def batch_read_labels(self, entities: Sequence[EntityT[Any]]) -> Sequence[Result[EntityLabels, Exception]]:
+    def batch_read_labels(
+        self, entities: Sequence[EntityT[Any]]
+    ) -> Sequence[Result[EntityLabels, Exception]]:
         """
         Batching can optimize the number of RPCs that are sent out during executions,
         which has been observed to provide noticeable performance benefits.
@@ -77,7 +79,9 @@ class LabelsServiceBase(ABC):
 
     @abstractmethod
     @contextmanager
-    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(
+        self, entity: EntityT[Any]
+    ) -> Generator[EntityLabels, None, None]:
         """
         Context manager for atomic read-modify-write operations. This generator should yield EntityLabels upon reading
         and should write the EntityLabels post-yield.
@@ -117,7 +121,9 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             label_name = mutation.label_name
             if label_name == '':
                 dropped_mutations.append(
-                    DroppedEntityLabelMutation(mutation=mutation, reason=MutationDropReason.INVALID_LABEL_NAME)
+                    DroppedEntityLabelMutation(
+                        mutation=mutation, reason=MutationDropReason.INVALID_LABEL_NAME
+                    )
                 )
                 continue
             if label_name in mutations_by_label_name:
@@ -125,13 +131,17 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
                 if mutation.status.value > other_mutation.status.value:
                     for mut in mutations_by_label_name[label_name]:
                         dropped_mutations.append(
-                            DroppedEntityLabelMutation(mutation=mut, reason=MutationDropReason.CONFLICTING_MUTATION)
+                            DroppedEntityLabelMutation(
+                                mutation=mut, reason=MutationDropReason.CONFLICTING_MUTATION
+                            )
                         )
                     mutations_by_label_name[label_name] = [mutation]
                     continue
                 elif mutation.status.value < other_mutation.status.value:
                     dropped_mutations.append(
-                        DroppedEntityLabelMutation(mutation=mutation, reason=MutationDropReason.CONFLICTING_MUTATION)
+                        DroppedEntityLabelMutation(
+                            mutation=mutation, reason=MutationDropReason.CONFLICTING_MUTATION
+                        )
                     )
                     continue
             mutations_by_label_name[label_name].append(mutation)
@@ -169,9 +179,11 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
         it will also return the pre-modification labels in EntityLabelMutationsResult.old_labels
         """
 
-        (mutations_by_label_name, dropped_mutations) = self._get_mutations_by_label_name_and_drop_conflicts(mutations)
-        desired_states_by_label_name: dict[str, LabelStateInner] = self._get_desired_states_by_label_name(
-            mutations_by_label_name
+        (mutations_by_label_name, dropped_mutations) = (
+            self._get_mutations_by_label_name_and_drop_conflicts(mutations)
+        )
+        desired_states_by_label_name: dict[str, LabelStateInner] = (
+            self._get_desired_states_by_label_name(mutations_by_label_name)
         )
 
         added: list[str] = []
@@ -197,7 +209,9 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             drop_reason = current_state.try_apply_desired_state(desired_state)
             if drop_reason:
                 for mutation in mutations_by_label_name[label_name]:
-                    dropped_mutations.append(DroppedEntityLabelMutation(mutation=mutation, reason=drop_reason))
+                    dropped_mutations.append(
+                        DroppedEntityLabelMutation(mutation=mutation, reason=drop_reason)
+                    )
                 continue
             new_status = current_state.status
             if prev_status == new_status:
@@ -265,7 +279,9 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
         return self._labels_service.read_labels(entity=key)
 
-    def batch_get_from_service(self, keys: Sequence[EntityT[Any]]) -> Sequence[Result[EntityLabels, Exception]]:
+    def batch_get_from_service(
+        self, keys: Sequence[EntityT[Any]]
+    ) -> Sequence[Result[EntityLabels, Exception]]:
         """
         Note: By default, the labels service batch_read_labels calls read_labels in a for loop.
               This is because the HasLabel UDF is batchable and requires batch support on the

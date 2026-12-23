@@ -61,7 +61,9 @@ class StaticLabelProvider(LabelsProvider):
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
         return self._entity_labels[key]
 
-    def batch_get_from_service(self, keys: Sequence[EntityT[Any]]) -> Sequence[Result[EntityLabels, Exception]]:
+    def batch_get_from_service(
+        self, keys: Sequence[EntityT[Any]]
+    ) -> Sequence[Result[EntityLabels, Exception]]:
         return [Result.Ok(self.get_from_service(key)) for key in keys]
 
     def apply_entity_mutation(
@@ -100,7 +102,13 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             'added',
             None,
             LabelStatus.ADDED,
-            LabelReasons({'ExpiredReason': LabelReason(expires_at=(datetime.now(timezone.utc) - timedelta(hours=1)))}),
+            LabelReasons(
+                {
+                    'ExpiredReason': LabelReason(
+                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
+                    )
+                }
+            ),
             False,
         ),
         (
@@ -109,7 +117,9 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             LabelStatus.ADDED,
             LabelReasons(
                 {
-                    'ExpiredReason': LabelReason(expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))),
+                    'ExpiredReason': LabelReason(
+                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
+                    ),
                     'TestReason': LabelReason(),
                 }
             ),
@@ -121,8 +131,12 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             LabelStatus.ADDED,
             LabelReasons(
                 {
-                    'ExpiredReason': LabelReason(expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))),
-                    'ExpiringReason': LabelReason(expires_at=(datetime.now(timezone.utc) + timedelta(hours=1))),
+                    'ExpiredReason': LabelReason(
+                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
+                    ),
+                    'ExpiringReason': LabelReason(
+                        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1))
+                    ),
                 }
             ),
             True,
@@ -131,7 +145,13 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             'added',
             None,
             LabelStatus.ADDED,
-            LabelReasons({'ExpiringReason': LabelReason(expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)))}),
+            LabelReasons(
+                {
+                    'ExpiringReason': LabelReason(
+                        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1))
+                    )
+                }
+            ),
             True,
         ),
         (
@@ -139,38 +159,96 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             None,
             LabelStatus.ADDED,
             LabelReasons(
-                {'ExpiredReason': LabelReason(expires_at=datetime(2020, 1, 1, 12, 30, 0, tzinfo=timezone.utc))}
+                {
+                    'ExpiredReason': LabelReason(
+                        expires_at=datetime(2020, 1, 1, 12, 30, 0, tzinfo=timezone.utc)
+                    )
+                }
             ),
             False,
         ),
         ('added', None, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), True),
         ('added', None, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('added', None, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'added',
+            None,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('added', None, None, LabelReasons({'TestReason': LabelReason()}), False),
         ('added', True, LabelStatus.ADDED, LabelReasons({'TestReason': LabelReason()}), False),
         ('added', True, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), True),
         ('added', True, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('added', True, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'added',
+            True,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('added', True, None, LabelReasons({'TestReason': LabelReason()}), False),
         ('added', False, LabelStatus.ADDED, LabelReasons({'TestReason': LabelReason()}), True),
         ('added', False, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), False),
         ('added', False, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('added', False, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'added',
+            False,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('added', False, None, LabelReasons({'TestReason': LabelReason()}), False),
         ('removed', None, LabelStatus.ADDED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('removed', None, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'removed',
+            None,
+            LabelStatus.MANUALLY_ADDED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('removed', None, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), True),
-        ('removed', None, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), True),
+        (
+            'removed',
+            None,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            True,
+        ),
         ('removed', None, None, LabelReasons({'TestReason': LabelReason()}), True),
         ('removed', True, LabelStatus.ADDED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('removed', True, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'removed',
+            True,
+            LabelStatus.MANUALLY_ADDED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('removed', True, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('removed', True, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), True),
+        (
+            'removed',
+            True,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            True,
+        ),
         ('removed', True, None, LabelReasons({'TestReason': LabelReason()}), False),
         ('removed', False, LabelStatus.ADDED, LabelReasons({'TestReason': LabelReason()}), False),
-        ('removed', False, LabelStatus.MANUALLY_ADDED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'removed',
+            False,
+            LabelStatus.MANUALLY_ADDED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('removed', False, LabelStatus.REMOVED, LabelReasons({'TestReason': LabelReason()}), True),
-        ('removed', False, LabelStatus.MANUALLY_REMOVED, LabelReasons({'TestReason': LabelReason()}), False),
+        (
+            'removed',
+            False,
+            LabelStatus.MANUALLY_REMOVED,
+            LabelReasons({'TestReason': LabelReason()}),
+            False,
+        ),
         ('removed', False, None, LabelReasons({'TestReason': LabelReason()}), True),
     ),
 )
@@ -211,7 +289,9 @@ def test_get_labels_retrieves_data(
             'added',
             None,
             LabelStatus.ADDED,
-            LabelReasons({'TestReason': LabelReason(created_at=(datetime.now(timezone.utc) - timedelta(days=1)))}),
+            LabelReasons(
+                {'TestReason': LabelReason(created_at=(datetime.now(timezone.utc) - timedelta(days=1)))}
+            ),
             timedelta(days=1),
             True,
         ),
@@ -295,7 +375,9 @@ def test_accepts_optional_labeler(run_validation: RunValidationFunction, labeler
     )
 
 
-@pytest.mark.parametrize('labeler', ['', 'label.haus', 'did:plc:', 'did:PLC:abc', 'did:plc:abc/def', 'did:plc:abc\n'])
+@pytest.mark.parametrize(
+    'labeler', ['', 'label.haus', 'did:plc:', 'did:PLC:abc', 'did:plc:abc/def', 'did:plc:abc\n']
+)
 def test_rejects_invalid_labeler(run_validation: RunValidationFunction, labeler: str) -> None:
     from osprey.engine.ast_validator.validation_context import ValidationFailed
 
@@ -311,7 +393,9 @@ def test_rejects_invalid_labeler(run_validation: RunValidationFunction, labeler:
     assert 'expected did:<method>:<id>' in rendered
 
 
-def test_checks_for_valid_status(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_checks_for_valid_status(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             source_with_labels_config(
@@ -327,7 +411,9 @@ def test_checks_for_valid_status(run_validation: RunValidationFunction, check_fa
         )
 
 
-def test_checks_for_valid_label(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_checks_for_valid_label(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             source_with_labels_config(
@@ -390,7 +476,9 @@ def test_validates_labels_are_valid_for_entity(
         )
 
 
-def test_suggests_similar_labels(check_failure: CheckFailureFunction, run_validation: RunValidationFunction) -> None:
+def test_suggests_similar_labels(
+    check_failure: CheckFailureFunction, run_validation: RunValidationFunction
+) -> None:
     with check_failure():
         run_validation(
             {
@@ -486,12 +574,18 @@ def test_label_effects_are_exported_to_extracted_features_multi_rule(
         (
             'EntityA',
             'label_a',
-            [f'EntityA/label_a/{LabelStatus.ADDED.value}', f'EntityA/label_a/{LabelStatus.REMOVED.value}'],
+            [
+                f'EntityA/label_a/{LabelStatus.ADDED.value}',
+                f'EntityA/label_a/{LabelStatus.REMOVED.value}',
+            ],
         ),
         (
             'EntityB',
             'label_b',
-            [f'EntityB/label_b/{LabelStatus.ADDED.value}', f'EntityB/label_b/{LabelStatus.REMOVED.value}'],
+            [
+                f'EntityB/label_b/{LabelStatus.ADDED.value}',
+                f'EntityB/label_b/{LabelStatus.REMOVED.value}',
+            ],
         ),
     ),
 )
@@ -532,12 +626,18 @@ def test_label_effects_are_exported_to_extracted_features_multi_rule_add_and_rem
         (
             'EntityA',
             'label_a',
-            [f'EntityA/label_a/{LabelStatus.ADDED.value}', f'EntityA/other_label/{LabelStatus.ADDED.value}'],
+            [
+                f'EntityA/label_a/{LabelStatus.ADDED.value}',
+                f'EntityA/other_label/{LabelStatus.ADDED.value}',
+            ],
         ),
         (
             'EntityB',
             'label_b',
-            [f'EntityB/label_b/{LabelStatus.ADDED.value}', f'EntityB/other_label/{LabelStatus.ADDED.value}'],
+            [
+                f'EntityB/label_b/{LabelStatus.ADDED.value}',
+                f'EntityB/other_label/{LabelStatus.ADDED.value}',
+            ],
         ),
     ),
 )
@@ -567,14 +667,21 @@ def test_label_effects_are_exported_to_extracted_features_multi_add(
                 )
             """,
             'config.yaml': json.dumps(
-                {'labels': {label_name: {'valid_for': [entity_type]}, 'other_label': {'valid_for': [entity_type]}}}
+                {
+                    'labels': {
+                        label_name: {'valid_for': [entity_type]},
+                        'other_label': {'valid_for': [entity_type]},
+                    }
+                }
             ),
         }
     )
     assert set(result.extracted_features['__entity_label_mutations']) == set(entity_label_mutation)
 
 
-def test_error_on_empty_raises_when_entity_has_no_labels(execute_with_result: ExecuteWithResultFunction) -> None:
+def test_error_on_empty_raises_when_entity_has_no_labels(
+    execute_with_result: ExecuteWithResultFunction,
+) -> None:
     """error_on_empty=True should raise EmptyEntityError when entity has no labels at all."""
     empty_labels = EntityLabels(labels={})
     label_provider = StaticLabelProvider({EntityT('MyEntity', 'my_id'): empty_labels})
@@ -603,7 +710,11 @@ def test_error_on_empty_raises_when_entity_has_no_labels(execute_with_result: Ex
 def test_error_on_empty_returns_true_when_label_exists(execute: ExecuteFunction) -> None:
     """error_on_empty=True should return True when the entity has labels and the requested label exists."""
     labels = EntityLabels(
-        labels={'my_label': LabelState(status=LabelStatus.ADDED, reasons=LabelReasons({'TestReason': LabelReason()}))}
+        labels={
+            'my_label': LabelState(
+                status=LabelStatus.ADDED, reasons=LabelReasons({'TestReason': LabelReason()})
+            )
+        }
     )
     label_provider = StaticLabelProvider({EntityT('MyEntity', 'my_id'): labels})
 
@@ -630,7 +741,9 @@ def test_error_on_empty_returns_false_when_label_missing_but_entity_has_other_la
     """error_on_empty=True should return False when entity has labels but not the requested one."""
     labels = EntityLabels(
         labels={
-            'other_label': LabelState(status=LabelStatus.ADDED, reasons=LabelReasons({'TestReason': LabelReason()}))
+            'other_label': LabelState(
+                status=LabelStatus.ADDED, reasons=LabelReasons({'TestReason': LabelReason()})
+            )
         }
     )
     label_provider = StaticLabelProvider({EntityT('MyEntity', 'my_id'): labels})

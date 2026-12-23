@@ -54,7 +54,9 @@ async def test_every_ported_udf_overrides_the_executor_default():
 
 async def test_every_ported_udf_meets_its_documented_budget():
     for udf_cls, budget in _BUDGETS.items():
-        assert udf_cls.timeout >= budget, f'{udf_cls.__name__}.timeout={udf_cls.timeout} < documented budget {budget}'
+        assert udf_cls.timeout >= budget, (
+            f'{udf_cls.__name__}.timeout={udf_cls.timeout} < documented budget {budget}'
+        )
 
 
 async def test_async_udf_base_default_is_two_seconds():

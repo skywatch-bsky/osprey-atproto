@@ -108,7 +108,9 @@ async def test_optional_labeler_is_forwarded_to_provider(
 
 
 @pytest.mark.asyncio
-async def test_batches_are_separated_by_labeler(async_execute_with_result, async_udf_registry: UDFRegistry) -> None:
+async def test_batches_are_separated_by_labeler(
+    async_execute_with_result, async_udf_registry: UDFRegistry
+) -> None:
     service = FakeLabelsService()
     source = '\n'.join(
         f'Label{i} = HasLabel(entity=Entity(type="User", id="u1"), label="trusted", labeler={labeler})'

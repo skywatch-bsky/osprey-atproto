@@ -347,7 +347,9 @@ class HttpBackend:
         self._breaker.record_failure(kind, permit)
         cell['outcome'] = outcome.value
         if kind in BREAKER_WORTHY_KINDS:
-            _safe_log(logging.WARNING, '%s: inference failed open (outcome=%s)', self._log_name, outcome.value)
+            _safe_log(
+                logging.WARNING, '%s: inference failed open (outcome=%s)', self._log_name, outcome.value
+            )
         else:
             _safe_log(
                 logging.INFO,
@@ -437,11 +439,15 @@ class HttpBackend:
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
-            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            transport_outcome = (
+                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            )
         except asyncio.TimeoutError:
             transport_outcome = Outcome.READ_TIMEOUT
         except aiohttp.ClientConnectionError as exc:
-            transport_outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            transport_outcome = (
+                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            )
         except aiohttp.ClientError:
             transport_outcome = Outcome.CONNECTION_ERROR
 
@@ -463,7 +469,7 @@ class HttpBackend:
 
             try:
                 data = await response.json()
-            except (ValueError, aiohttp.ContentTypeError):
+            except ValueError, aiohttp.ContentTypeError:
                 return self._fail(Outcome.INVALID_JSON, permit, cell)
             except asyncio.TimeoutError:
                 return self._fail(Outcome.READ_TIMEOUT, permit, cell)

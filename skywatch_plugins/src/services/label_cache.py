@@ -145,20 +145,29 @@ class LabelCache:
         if not self.enabled():
             return None
         try:
-            deadline = await self._client.eval(READ_DEADLINE_SCRIPT, self._keys(uri), [self._ttl_seconds * 1000])
+            deadline = await self._client.eval(
+                READ_DEADLINE_SCRIPT, self._keys(uri), [self._ttl_seconds * 1000]
+            )
             return deadline if type(deadline) is int else None
         except Exception:
             logger.warning('failed to acquire label cache deadline', exc_info=True)
             return None
 
     async def fill(
-        self, uri: str, rows: Sequence[CachedLabelRow], expected_generation: bytes, *, deadline: int | None
+        self,
+        uri: str,
+        rows: Sequence[CachedLabelRow],
+        expected_generation: bytes,
+        *,
+        deadline: int | None,
     ) -> None:
         if not self.enabled() or deadline is None:
             return
         try:
             payload = _encode_rows(rows)
-            await self._client.eval(FILL_SCRIPT, self._keys(uri), [expected_generation, payload, deadline])
+            await self._client.eval(
+                FILL_SCRIPT, self._keys(uri), [expected_generation, payload, deadline]
+            )
         except Exception:
             logger.warning('failed to fill label cache', exc_info=True)
 
@@ -172,4 +181,6 @@ class LabelCache:
             if result is None:
                 logger.warning('failed to invalidate label cache; payload TTL is the freshness backstop')
         except Exception:
-            logger.warning('failed to invalidate label cache; payload TTL is the freshness backstop', exc_info=True)
+            logger.warning(
+                'failed to invalidate label cache; payload TTL is the freshness backstop', exc_info=True
+            )

@@ -308,7 +308,9 @@ def test_invalid_registered_udf_timeout_override_fails_bootstrap(
         ('-inf', ValueError),
     ],
 )
-def test_invalid_timeout_config_fails_before_mutation(config_value: str, expected_exception: type) -> None:
+def test_invalid_timeout_config_fails_before_mutation(
+    config_value: str, expected_exception: type
+) -> None:
     """malformed, zero, negative, nan, inf, and -inf values fail bootstrap with appropriate errors."""
     config = Config({'OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT': config_value})
     with pytest.raises(expected_exception, match='OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT'):

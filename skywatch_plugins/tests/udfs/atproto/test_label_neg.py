@@ -74,7 +74,12 @@ def test_effect_neg_defaults_to_false() -> None:
 @pytest.mark.parametrize('neg', [False, True])
 def test_to_str_format_unchanged(neg: bool) -> None:
     effect = AtprotoLabelEffect(
-        entity='did:plc:author', cid='', label='spam', comment='rule hit', expiration_in_hours=24, neg=neg
+        entity='did:plc:author',
+        cid='',
+        label='spam',
+        comment='rule hit',
+        expiration_in_hours=24,
+        neg=neg,
     )
 
     assert effect.to_str() == 'did:plc:author|spam|rule hit|24'

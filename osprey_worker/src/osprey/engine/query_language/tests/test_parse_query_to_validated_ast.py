@@ -29,7 +29,9 @@ pytestmark: List[Callable[[Any], Any]] = [
 ]
 
 
-def test_only_one_statement(make_rules_sources: MakeRulesSourcesFunction, check_failure: CheckFailureFunction) -> None:
+def test_only_one_statement(
+    make_rules_sources: MakeRulesSourcesFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         parse_query_to_validated_ast(
             'A == B or (C == D and F >= 2); Foo = Bar', make_rules_sources(['A', 'B', 'C', 'D', 'F'])
@@ -54,7 +56,9 @@ def test_validates_names_with_wildly_invalid_name(
     make_rules_sources: MakeRulesSourcesFunction, check_failure: CheckFailureFunction
 ) -> None:
     with check_failure():
-        parse_query_to_validated_ast("KLJHaflLasfkL == 'jake'", make_rules_sources(['UserName', 'UserEmail']))
+        parse_query_to_validated_ast(
+            "KLJHaflLasfkL == 'jake'", make_rules_sources(['UserName', 'UserEmail'])
+        )
 
 
 def test_disallows_unknown_call_nodes(
@@ -64,7 +68,9 @@ def test_disallows_unknown_call_nodes(
         parse_query_to_validated_ast('Foo()', make_rules_sources(['Foo']))
 
 
-def test_validates_static_types(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_validates_static_types(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     rules_source = run_validation(
         """
         Foo = 1

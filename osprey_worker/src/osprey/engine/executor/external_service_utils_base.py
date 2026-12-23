@@ -104,7 +104,9 @@ class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
         return result.get()
 
     def batch_get(self, keys: Sequence[KeyT]) -> Sequence[Result[ValueT, Exception]]:
-        non_cached = [k for k in keys if self._cache.get(k) is None or self._is_expired(self._cache[k][1])]
+        non_cached = [
+            k for k in keys if self._cache.get(k) is None or self._is_expired(self._cache[k][1])
+        ]
         if non_cached:
             for k in non_cached:
                 self._cache[k] = (_CacheEntry(), self._expiration())

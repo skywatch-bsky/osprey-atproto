@@ -39,7 +39,9 @@ async def test_invalidation_prevents_pending_stale_fill(fake_async_cache, monkey
     monkeypatch.setattr(fake_async_cache, 'eval', gated_eval)
     cache = LabelCache(fake_async_cache, 60)
     generation = await cache.acquire_generation(URI)
-    pending = asyncio.create_task(cache.fill(URI, ROWS, generation, deadline=await cache.read_deadline(URI)))
+    pending = asyncio.create_task(
+        cache.fill(URI, ROWS, generation, deadline=await cache.read_deadline(URI))
+    )
     await asyncio.wait_for(started.wait(), 2)
     try:
         await cache.invalidate(URI)
@@ -54,7 +56,9 @@ async def test_invalidation_prevents_pending_stale_fill(fake_async_cache, monkey
 
 
 @pytest.mark.parametrize('release_at', [59.0, 60.0, 61.0])
-async def test_queued_eval_cannot_extend_read_deadline(fake_async_cache, monkeypatch, release_at) -> None:
+async def test_queued_eval_cannot_extend_read_deadline(
+    fake_async_cache, monkeypatch, release_at
+) -> None:
     now = [0.0]
     fake_async_cache._now = lambda: now[0]
     cache = LabelCache(fake_async_cache, 60)
@@ -124,7 +128,9 @@ async def test_rows_expire_and_empty_rows_roundtrip(fake_async_cache) -> None:
     assert await cache.get_rows(URI) is None
 
 
-async def test_later_snapshot_replacement_preserves_earlier_expiry(fake_async_cache, monkeypatch) -> None:
+async def test_later_snapshot_replacement_preserves_earlier_expiry(
+    fake_async_cache, monkeypatch
+) -> None:
     now = [0.0]
     fake_async_cache._now = lambda: now[0]
     cache = LabelCache(fake_async_cache, 60)
@@ -192,7 +198,9 @@ async def test_losing_nx_uses_winner_token() -> None:
         b'{"v":2,"rows":[]}',
         b'{"v":1,"rows":{}}',
         b'{"v":1,"rows":[{}]}',
-        json.dumps({'v': 1, 'rows': [{'src': 'a', 'val': 'b', 'cid': None, 'cts': 'bad', 'exp': None}]}).encode(),
+        json.dumps(
+            {'v': 1, 'rows': [{'src': 'a', 'val': 'b', 'cid': None, 'cts': 'bad', 'exp': None}]}
+        ).encode(),
     ],
 )
 async def test_malformed_payload_is_miss_and_can_be_replaced(fake_async_cache, payload) -> None:

@@ -265,7 +265,8 @@ class TestExclusions:
         _set_dns_answers(mock_resolver)
         exclude = ['*.bsky.network']
         result = _exec(
-            _make_udf(host='aidgaza.site', exclude=exclude), _mock_args(host='aidgaza.site', exclude=exclude)
+            _make_udf(host='aidgaza.site', exclude=exclude),
+            _mock_args(host='aidgaza.site', exclude=exclude),
         )
         assert result == SORTED_IPS
         mock_cache.set.assert_called_once_with('host-ip:aidgaza.site', JOINED_IPS, 30 * rhi.DAY)
@@ -426,7 +427,9 @@ class TestIpLiteral:
     def test_ip_literal_respects_exclusions(self, mock_cache, mock_resolver):
         """The literal check runs after exclusions, so globs can veto literals."""
         exclude = ['62.169.*']
-        result = _exec(_make_udf(host=A_ADDRESS, exclude=exclude), _mock_args(host=A_ADDRESS, exclude=exclude))
+        result = _exec(
+            _make_udf(host=A_ADDRESS, exclude=exclude), _mock_args(host=A_ADDRESS, exclude=exclude)
+        )
         assert result == []
         mock_cache.get_str.assert_not_called()
         mock_resolver.query.assert_not_called()

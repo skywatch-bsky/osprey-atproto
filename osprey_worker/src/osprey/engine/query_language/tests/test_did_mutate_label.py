@@ -10,13 +10,18 @@ from osprey.engine.stdlib import get_config_registry
 from osprey.engine.udf.registry import UDFRegistry
 
 pytestmark: List[Callable[[Any], Any]] = [
-    pytest.mark.use_validators([ValidateCallKwargs, UniqueStoredNames, get_config_registry().get_validator()]),
+    pytest.mark.use_validators(
+        [ValidateCallKwargs, UniqueStoredNames, get_config_registry().get_validator()]
+    ),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(DidAddLabel, DidRemoveLabel)),
 ]
 
 
 def source_with_config(source: str) -> Dict[str, str]:
-    return {'main.sml': source, 'config.yaml': json.dumps({'labels': {'my_label': {'valid_for': ['MyEntity']}}})}
+    return {
+        'main.sml': source,
+        'config.yaml': json.dumps({'labels': {'my_label': {'valid_for': ['MyEntity']}}}),
+    }
 
 
 @pytest.mark.parametrize(

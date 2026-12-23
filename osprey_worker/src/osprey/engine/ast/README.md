@@ -13,7 +13,7 @@ At it's core, we're looking at something quite simple:
 ```python
 Foo = 1 + 1
 Baz = 1 < 2
-Qux = Foo(bar=Baz, ban=Baz, dah="hello")
+Qux = Foo(bar=Baz, ban=Baz, dah='hello')
 ```
 
 ## `py_ast` transformations

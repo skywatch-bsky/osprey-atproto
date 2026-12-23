@@ -58,7 +58,9 @@ class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
         return f'{self.entity}|{self.label}|{self.comment}|{self.expiration_in_hours}'
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
         return AtprotoLabelEffectsExtractedFeature(effects=cast(List[AtprotoLabelEffect], values))
 
 
@@ -89,5 +91,7 @@ def synthesize_effect(arguments: AtprotoLabelArguments) -> AtprotoLabelEffect:
 
 
 class AtprotoLabel(UDFBase[AtprotoLabelArguments, AtprotoLabelEffect]):
-    def execute(self, execution_context: ExecutionContext, arguments: AtprotoLabelArguments) -> AtprotoLabelEffect:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: AtprotoLabelArguments
+    ) -> AtprotoLabelEffect:
         return synthesize_effect(arguments)

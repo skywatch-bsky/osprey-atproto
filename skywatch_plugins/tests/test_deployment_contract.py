@@ -28,7 +28,9 @@ def test_label_consumer_ingests_configured_labelers() -> None:
 
 def test_worker_read_trust_matches_ingestion_without_changing_emission_identity() -> None:
     compose = yaml.safe_load((_REPO_ROOT / 'docker-compose.yaml.example').read_text())
-    environment = dict(entry.split('=', 1) for entry in compose['services']['osprey-worker']['environment'])
+    environment = dict(
+        entry.split('=', 1) for entry in compose['services']['osprey-worker']['environment']
+    )
     labelers = yaml.safe_load((_REPO_ROOT / 'labelers.yaml').read_text())
 
     assert environment['LABEL_VALUE_SOURCE_DIDS'] == '${LABEL_VALUE_SOURCE_DIDS}'

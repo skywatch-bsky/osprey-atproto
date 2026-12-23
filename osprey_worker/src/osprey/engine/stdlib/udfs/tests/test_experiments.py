@@ -5,9 +5,17 @@ import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
 from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
-from osprey.engine.language_types.experiments import NOT_IN_EXPERIMENT_BUCKET, NOT_IN_EXPERIMENT_BUCKET_INDEX
+from osprey.engine.language_types.experiments import (
+    NOT_IN_EXPERIMENT_BUCKET,
+    NOT_IN_EXPERIMENT_BUCKET_INDEX,
+)
 from osprey.engine.stdlib.udfs.entity import Entity
-from osprey.engine.stdlib.udfs.experiments import CONTROL_BUCKET, EXPERIMENT_GRANULARITY, Experiment, ExperimentWhen
+from osprey.engine.stdlib.udfs.experiments import (
+    CONTROL_BUCKET,
+    EXPERIMENT_GRANULARITY,
+    Experiment,
+    ExperimentWhen,
+)
 from osprey.engine.stdlib.udfs.rules import Rule
 from osprey.engine.udf.registry import UDFRegistry
 
@@ -195,7 +203,9 @@ def test_experiment_bucket_size_precision_too_high(
         )
 
 
-def test_experiment_version_error(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_experiment_version_error(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             f"""
@@ -205,7 +215,9 @@ def test_experiment_version_error(run_validation: RunValidationFunction, check_f
         )
 
 
-def test_experiment_revision_error(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_experiment_revision_error(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation(
             f"""
@@ -219,12 +231,30 @@ def test_experiment_revision_error(run_validation: RunValidationFunction, check_
     'buckets, bucket_sizes, mock_hash_value, expected_bucket, expected_bucket_index',
     (
         ([CONTROL_BUCKET, 'b'], [2.5, 2.5], 0, CONTROL_BUCKET, 0),
-        ([CONTROL_BUCKET, 'b'], [2.5, 2.5], 250, NOT_IN_EXPERIMENT_BUCKET, NOT_IN_EXPERIMENT_BUCKET_INDEX),
+        (
+            [CONTROL_BUCKET, 'b'],
+            [2.5, 2.5],
+            250,
+            NOT_IN_EXPERIMENT_BUCKET,
+            NOT_IN_EXPERIMENT_BUCKET_INDEX,
+        ),
         ([CONTROL_BUCKET, 'b'], [2.5, 2.5], 5000, 'b', 1),
-        ([CONTROL_BUCKET, 'b'], [2.5, 2.5], 9999, NOT_IN_EXPERIMENT_BUCKET, NOT_IN_EXPERIMENT_BUCKET_INDEX),
+        (
+            [CONTROL_BUCKET, 'b'],
+            [2.5, 2.5],
+            9999,
+            NOT_IN_EXPERIMENT_BUCKET,
+            NOT_IN_EXPERIMENT_BUCKET_INDEX,
+        ),
         ([CONTROL_BUCKET, 'b', 'c'], [5.55, 10.0, 20.0], 0, CONTROL_BUCKET, 0),
         ([CONTROL_BUCKET, 'b', 'c'], [5.55, 10.0, 20.0], 554, CONTROL_BUCKET, 0),
-        ([CONTROL_BUCKET, 'b', 'c'], [5.55, 10.0, 20.0], 555, NOT_IN_EXPERIMENT_BUCKET, NOT_IN_EXPERIMENT_BUCKET_INDEX),
+        (
+            [CONTROL_BUCKET, 'b', 'c'],
+            [5.55, 10.0, 20.0],
+            555,
+            NOT_IN_EXPERIMENT_BUCKET,
+            NOT_IN_EXPERIMENT_BUCKET_INDEX,
+        ),
         (
             [CONTROL_BUCKET, 'b', 'c'],
             [5.55, 10.0, 20.0],

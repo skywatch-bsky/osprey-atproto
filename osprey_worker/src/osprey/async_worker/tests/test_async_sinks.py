@@ -27,7 +27,6 @@ def _make_result(action_id: int = 1, action_name: str = 'test') -> ExecutionResu
     )
 
 
-
 @pytest.mark.asyncio
 async def test_static_input_stream_yields_all_items():
     items = ['a', 'b', 'c']

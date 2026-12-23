@@ -174,7 +174,10 @@ async def test_unknown_classifier_id_skips_and_warns_once_per_id(caplog):
         assert await _make_udf('ghost').async_execute(None, _make_args('ghost')) is None
 
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'ghost', 'outcome': 'skipped_unknown_classifier'})
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'ghost', 'outcome': 'skipped_unknown_classifier'},
+        )
         == 2
     )
     warnings = [r for r in caplog.records if 'ghost' in r.getMessage()]
@@ -206,12 +209,16 @@ async def test_unknown_id_guard_precedes_empty_text():
         assert result is None
         assert (
             _sample(
-                'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_unknown_classifier'}
+                'osprey_classifier_evaluations_total',
+                {'classifier': 'probe', 'outcome': 'skipped_unknown_classifier'},
             )
             == 1
         )
         assert (
-            _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_empty_text'})
+            _sample(
+                'osprey_classifier_evaluations_total',
+                {'classifier': 'probe', 'outcome': 'skipped_empty_text'},
+            )
             == 0
         )
     finally:
@@ -227,7 +234,13 @@ async def test_empty_text_skips_without_backend_dispatch(tmp_path, monkeypatch):
 
     assert result is None
     assert backend.calls == []
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_empty_text'}) == 1
+    assert (
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'probe', 'outcome': 'skipped_empty_text'},
+        )
+        == 1
+    )
 
 
 async def test_when_all_false_skips_without_backend_dispatch(tmp_path, monkeypatch):
@@ -240,7 +253,10 @@ async def test_when_all_false_skips_without_backend_dispatch(tmp_path, monkeypat
     assert result is None
     assert backend.calls == []
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_when_all_false'})
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'probe', 'outcome': 'skipped_when_all_false'},
+        )
         == 1
     )
 
@@ -253,12 +269,18 @@ async def test_unknown_kind_outcome_is_skipped_invalid_kind(tmp_path, monkeypatc
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'probe': dict(HTTP_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('probe', score_kind='nope').async_execute(None, _make_args('probe', score_kind='nope'))
+    result = await _make_udf('probe', score_kind='nope').async_execute(
+        None, _make_args('probe', score_kind='nope')
+    )
 
     assert result is None
     assert backend.calls == [('some post text', 'nope')]
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'skipped_invalid_kind'}) == 1
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'probe', 'outcome': 'skipped_invalid_kind'},
+        )
+        == 1
     )
     assert _sample('osprey_classifier_score_count', {'classifier': 'probe', 'kind': 'nope'}) == 0
 
@@ -271,7 +293,10 @@ async def test_primary_kind_dispatch_via_real_registry_parsing(tmp_path, monkeyp
 
     assert result == 0.7
     assert backend.calls == [('some post text', 'asking')]
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'score'}) == 1
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'score'})
+        == 1
+    )
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 1
     assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 1
 
@@ -298,12 +323,17 @@ async def test_explicit_empty_score_kind_passes_through_and_skips_invalid_kind(t
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'http-c1': dict(HTTP_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
+    result = await _make_udf('http-c1', score_kind='').async_execute(
+        None, _make_args('http-c1', score_kind='')
+    )
 
     assert result is None
     assert backend.calls == [('some post text', '')]
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'},
+        )
         == 1
     )
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
@@ -338,15 +368,23 @@ async def test_empty_score_kind_real_http_backend_skips_without_any_request(tmp_
         },
     )
 
-    result = await _make_udf('http-c1', score_kind='').async_execute(None, _make_args('http-c1', score_kind=''))
+    result = await _make_udf('http-c1', score_kind='').async_execute(
+        None, _make_args('http-c1', score_kind='')
+    )
 
     assert result is None
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'})
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'http-c1', 'outcome': 'skipped_invalid_kind'},
+        )
         == 1
     )
     for outcome in ('connection_error', 'connect_timeout', 'read_timeout'):
-        assert _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': outcome}) == 0
+        assert (
+            _sample('osprey_classifier_evaluations_total', {'classifier': 'http-c1', 'outcome': outcome})
+            == 0
+        )
     assert _sample('osprey_classifier_inference_duration_seconds_count', {'classifier': 'http-c1'}) == 0
     assert _sample('osprey_classifier_score_count', {'classifier': 'http-c1', 'kind': 'asking'}) == 0
     assert (
@@ -367,12 +405,17 @@ async def test_explicit_empty_score_kind_on_local_classifier_passes_through_and_
     _write_classifiers_yaml(tmp_path, monkeypatch, {'classifiers': {'local-c1': dict(LOCAL_SEQ_SPEC)}})
     backend = _install_backend(monkeypatch, _FakeBackend(LocalScoreResult('skipped_invalid_kind')))
 
-    result = await _make_udf('local-c1', score_kind='').async_execute(None, _make_args('local-c1', score_kind=''))
+    result = await _make_udf('local-c1', score_kind='').async_execute(
+        None, _make_args('local-c1', score_kind='')
+    )
 
     assert result is None
     assert backend.calls == [('some post text', '')]
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'local-c1', 'outcome': 'skipped_invalid_kind'})
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'local-c1', 'outcome': 'skipped_invalid_kind'},
+        )
         == 1
     )
     assert _sample('osprey_classifier_score_count', {'classifier': 'local-c1', 'kind': 'hate'}) == 0
@@ -411,7 +454,12 @@ async def test_backend_exception_fails_open_and_logs_type_only(tmp_path, monkeyp
         result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result is None
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 1
+    assert (
+        _sample(
+            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}
+        )
+        == 1
+    )
     assert any('RuntimeError' in r.getMessage() for r in caplog.records)
     assert 'secret-pii-endpoint' not in caplog.text
     assert '<post text>' not in caplog.text
@@ -425,7 +473,12 @@ async def test_nonfinite_or_malformed_backend_score_fails_open(tmp_path, monkeyp
     result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result is None
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 1
+    assert (
+        _sample(
+            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}
+        )
+        == 1
+    )
     assert _sample('osprey_classifier_score_count', {'classifier': 'probe', 'kind': 'asking'}) == 0
 
 
@@ -439,11 +492,23 @@ async def test_registry_read_failure_fails_open(monkeypatch):
 
     assert result is None
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'probe', 'outcome': 'construction_failed'},
+        )
+        == 1
     )
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 0
     assert (
-        _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
+        _sample(
+            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}
+        )
+        == 0
+    )
+    assert (
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'probe', 'outcome': 'inference_error'},
+        )
         == 0
     )
 
@@ -456,11 +521,23 @@ async def test_backend_construction_failure_fails_open(tmp_path, monkeypatch):
 
     assert result is None
     assert (
-        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'construction_failed'}) == 1
+        _sample(
+            'osprey_classifier_evaluations_total',
+            {'classifier': 'probe', 'outcome': 'construction_failed'},
+        )
+        == 1
     )
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}) == 0
     assert (
-        _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
+        _sample(
+            'osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': 'inference_error'}
+        )
+        == 0
+    )
+    assert (
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'probe', 'outcome': 'inference_error'},
+        )
         == 0
     )
 
@@ -498,13 +575,18 @@ async def test_outcome_metric_mapping(tmp_path, monkeypatch, outcome, in_inferen
     result = await _make_udf('probe').async_execute(None, _make_args('probe'))
 
     assert result is None
-    assert _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': outcome}) == 1
-    expected_inference = 1 if in_inference else 0
-    assert _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': outcome}) == (
-        expected_inference
+    assert (
+        _sample('osprey_classifier_evaluations_total', {'classifier': 'probe', 'outcome': outcome}) == 1
     )
+    expected_inference = 1 if in_inference else 0
+    assert _sample(
+        'osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': outcome}
+    ) == (expected_inference)
     expected_loaded = 0 if loaded_zero else None
-    assert REGISTRY.get_sample_value('osprey_classifier_model_loaded', {'classifier': 'probe'}) == expected_loaded
+    assert (
+        REGISTRY.get_sample_value('osprey_classifier_model_loaded', {'classifier': 'probe'})
+        == expected_loaded
+    )
 
 
 async def test_local_score_sets_model_loaded_remote_score_does_not(tmp_path, monkeypatch):
@@ -612,7 +694,10 @@ async def test_cancellation_propagates_and_publishes_nothing(tmp_path, monkeypat
 
     assert _evaluations_total('probe') == 0
     assert (
-        _sample('osprey_classifier_inference_outcomes_total', {'classifier': 'probe', 'outcome': 'inference_error'})
+        _sample(
+            'osprey_classifier_inference_outcomes_total',
+            {'classifier': 'probe', 'outcome': 'inference_error'},
+        )
         == 0
     )
 
@@ -648,7 +733,9 @@ def _spec_of(spec_dataclass, **kwargs):
 def test_build_backend_dispatches_by_spec_type():
     assert isinstance(
         backends_mod.build_backend(
-            SequenceClassificationSpec(classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate')
+            SequenceClassificationSpec(
+                classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate'
+            )
         ),
         SequenceClassificationBackend,
     )
@@ -659,13 +746,19 @@ def test_build_backend_dispatches_by_spec_type():
         PooledStudentBackend,
     )
     assert isinstance(
-        backends_mod.build_backend(HttpClassifierSpec(classifier_id='h', url='', kinds={'k': 'f'}, primary='k')),
+        backends_mod.build_backend(
+            HttpClassifierSpec(classifier_id='h', url='', kinds={'k': 'f'}, primary='k')
+        ),
         HttpBackend,
     )
     assert isinstance(
         backends_mod.build_backend(
             SystemOneClassifierSpec(
-                classifier_id='sy', base_url='', model='m', kinds={'k': {'instructions': 'i'}}, primary='k'
+                classifier_id='sy',
+                base_url='',
+                model='m',
+                kinds={'k': {'instructions': 'i'}},
+                primary='k',
             )
         ),
         SystemOneBackend,
@@ -673,7 +766,12 @@ def test_build_backend_dispatches_by_spec_type():
     assert isinstance(
         backends_mod.build_backend(
             LlmClassifierSpec(
-                classifier_id='l', base_url='', model='m', instruct='i', kinds={'k': {'query': 'q?'}}, primary='k'
+                classifier_id='l',
+                base_url='',
+                model='m',
+                instruct='i',
+                kinds={'k': {'query': 'q?'}},
+                primary='k',
             )
         ),
         LlmBackend,
@@ -681,7 +779,9 @@ def test_build_backend_dispatches_by_spec_type():
 
 
 def test_primary_kind_resolution_per_spec():
-    seq = SequenceClassificationSpec(classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate')
+    seq = SequenceClassificationSpec(
+        classifier_id='s', model_dir='/m', sha256='a' * 64, primary_label='hate'
+    )
     pooled = PooledStudentSpec(classifier_id='p', checkpoint_dir='/c', encoder_dir='/e', sha256='a' * 64)
     http = HttpClassifierSpec(classifier_id='h', url='', kinds={'b': 'f', 'a': 'g'}, primary='b')
     assert backends_mod.primary_kind(seq) == 'hate'
@@ -694,7 +794,9 @@ def test_get_backend_caches_and_returns_none_for_unknown(tmp_path, monkeypatch):
 
     first = backends_mod.get_backend('http-c1')
     assert isinstance(first, HttpBackend)
-    assert backends_mod.get_backend('http-c1') is first, 'one process, one backend instance per classifier'
+    assert backends_mod.get_backend('http-c1') is first, (
+        'one process, one backend instance per classifier'
+    )
     assert backends_mod.get_backend('never-declared') is None
 
 
@@ -783,9 +885,13 @@ def test_sml_classifier_score_rule_validates_against_the_engine():
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}
     )
-    udf_registry = UDFRegistry.with_udfs(*register_stdlib_udfs(), *register_async_plugins.register_udfs())
+    udf_registry = UDFRegistry.with_udfs(
+        *register_stdlib_udfs(), *register_async_plugins.register_udfs()
+    )
 
-    validated = validate_sources(sources, udf_registry=udf_registry, validator_registry=validator_registry)
+    validated = validate_sources(
+        sources, udf_registry=udf_registry, validator_registry=validator_registry
+    )
     assert validated is not None
 
 
@@ -807,7 +913,9 @@ def test_migrated_example_rules_validate_inert():
     }
     joined = '\n'.join(rule_texts.values())
     if not classifiers_yaml.is_file():
-        pytest.skip('phase 5 rule migration has not landed yet (no example_rules/config/classifiers.yaml)')
+        pytest.skip(
+            'phase 5 rule migration has not landed yet (no example_rules/config/classifiers.yaml)'
+        )
 
     import re
 
@@ -825,7 +933,9 @@ def test_migrated_example_rules_validate_inert():
     assert 'ClassifierScore(' in joined, 'the migrated ruleset must reference ClassifierScore'
 
     declared = _declared_example_classifier_ids(classifiers_yaml)
-    referenced = set(re.findall(r"ClassifierScore\((?:[^()]|\n)*?classifier_id='([^']+)'", joined, re.DOTALL))
+    referenced = set(
+        re.findall(r"ClassifierScore\((?:[^()]|\n)*?classifier_id='([^']+)'", joined, re.DOTALL)
+    )
     assert referenced, 'the migrated ruleset must reference ClassifierScore with a classifier_id'
     undeclared = referenced - declared
     assert not undeclared, f'rules reference undeclared classifier ids: {sorted(undeclared)}'
@@ -834,8 +944,12 @@ def test_migrated_example_rules_validate_inert():
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}
     )
-    udf_registry = UDFRegistry.with_udfs(*register_stdlib_udfs(), *register_async_plugins.register_udfs())
-    validated = validate_sources(sources, udf_registry=udf_registry, validator_registry=validator_registry)
+    udf_registry = UDFRegistry.with_udfs(
+        *register_stdlib_udfs(), *register_async_plugins.register_udfs()
+    )
+    validated = validate_sources(
+        sources, udf_registry=udf_registry, validator_registry=validator_registry
+    )
     assert validated is not None
 
 
@@ -845,7 +959,9 @@ def _declared_example_classifier_ids(classifiers_yaml) -> set[str]:
     return set(classifiers) if isinstance(classifiers, dict) else set()
 
 
-def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(tmp_path, monkeypatch, caplog):
+def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
+    tmp_path, monkeypatch, caplog
+):
     """Production-shaped engine validation of a ``config/classifiers.yaml``
     that mixes a healthy entry with malformed ones (null, scalar, list).
 
@@ -905,9 +1021,13 @@ def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
     validator_registry = ValidatorRegistry.from_validator_classes(
         {*register_ast_validators(), get_config_registry().get_validator()}
     )
-    udf_registry = UDFRegistry.with_udfs(*register_stdlib_udfs(), *register_async_plugins.register_udfs())
+    udf_registry = UDFRegistry.with_udfs(
+        *register_stdlib_udfs(), *register_async_plugins.register_udfs()
+    )
 
-    validated = validate_sources(sources, udf_registry=udf_registry, validator_registry=validator_registry)
+    validated = validate_sources(
+        sources, udf_registry=udf_registry, validator_registry=validator_registry
+    )
     assert validated is not None
 
     with caplog.at_level(logging.ERROR, logger='udfs.classifiers.registry'):
@@ -917,7 +1037,9 @@ def test_engine_admits_malformed_classifier_entries_and_parser_makes_them_inert(
 
     rejected_ids = set()
     for record in caplog.records:
-        match = re.search(r"classifiers\.yaml entry '([^']+)' rejected and left inert", record.getMessage())
+        match = re.search(
+            r"classifiers\.yaml entry '([^']+)' rejected and left inert", record.getMessage()
+        )
         if match:
             rejected_ids.add(match.group(1))
     assert rejected_ids == {'engine-null-entry', 'engine-scalar-entry', 'engine-list-entry'}

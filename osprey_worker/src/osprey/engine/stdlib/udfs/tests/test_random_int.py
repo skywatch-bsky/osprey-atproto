@@ -20,11 +20,15 @@ def test_random_int(execute: ExecuteFunction) -> None:
     assert execute('r: bool = RandomInt(start=48,end=143) > 143') == {'r': False}
 
 
-def test_random_int_validation(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_random_int_validation(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('r = RandomInt(start=10,end=0)')
 
 
-def test_random_int_validation_0(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_random_int_validation_0(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('r = RandomInt(start=0,end=0)')

@@ -41,7 +41,9 @@ class GenericTypeChecker(RValueTypeChecker, ABC):
 
     @classmethod
     @abstractmethod
-    def parse(cls: Type[_Self], node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> _Self:
+    def parse(
+        cls: Type[_Self], node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> _Self:
         pass
 
 
@@ -118,7 +120,9 @@ class UnionTypeChecker(GenericTypeChecker):
         return Annotations.Union.value
 
     @classmethod
-    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'UnionTypeChecker':
+    def parse(
+        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> 'UnionTypeChecker':
         if len(node.variants) == 1:
             variant = node.variants[0]
             parent = node.parent
@@ -149,7 +153,9 @@ class UnionTypeChecker(GenericTypeChecker):
         return UnionTypeChecker(tuple(inner_types))
 
     def __init__(self, inner_types: Tuple[RValueTypeChecker, ...]):
-        assert len(inner_types) > 1, f'Tried to create union with {len(inner_types)} inner types: {inner_types}'
+        assert len(inner_types) > 1, (
+            f'Tried to create union with {len(inner_types)} inner types: {inner_types}'
+        )
         self.inner_types = inner_types
 
     def _find_working_inner_type(self, obj: object) -> Optional[RValueTypeChecker]:
@@ -187,7 +193,9 @@ class OptionalTypeChecker(UnionTypeChecker):
         return Annotations.Optional.value
 
     @classmethod
-    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'OptionalTypeChecker':
+    def parse(
+        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> 'OptionalTypeChecker':
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message='`Optional` must have exactly one argument',
@@ -209,7 +217,9 @@ class BaseWrapperTypeChecker(GenericTypeChecker):
         return cls.wrapped_type.value
 
     @classmethod
-    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'BaseWrapperTypeChecker':
+    def parse(
+        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> 'BaseWrapperTypeChecker':
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message=f'`{cls.name()}` must have exactly one argument',
@@ -260,7 +270,9 @@ class ListTypeChecker(GenericTypeChecker):
         return 'List'
 
     @classmethod
-    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'ListTypeChecker':
+    def parse(
+        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> 'ListTypeChecker':
         [first_variant, *unexpected_variants] = node.variants
         if unexpected_variants:
             [first, *rest] = [n.span for n in unexpected_variants]
@@ -304,7 +316,9 @@ class EntityTypeChecker(GenericTypeChecker):
         return EntityT.__name__
 
     @classmethod
-    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> 'EntityTypeChecker':
+    def parse(
+        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
+    ) -> 'EntityTypeChecker':
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message=f'`{cls.name()}` must have exactly one argument',

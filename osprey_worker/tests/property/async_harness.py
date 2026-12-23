@@ -43,5 +43,9 @@ async def release_and_drain(
 async def assert_no_live_tasks(baseline: set[asyncio.Task[object]]) -> None:
     """Fail when a trace leaves a task it created alive."""
     current = asyncio.current_task()
-    leaked = [task for task in asyncio.all_tasks() if task is not current and task not in baseline and not task.done()]
+    leaked = [
+        task
+        for task in asyncio.all_tasks()
+        if task is not current and task not in baseline and not task.done()
+    ]
     assert not leaked, f'async trace leaked tasks: {leaked!r}'

@@ -95,7 +95,9 @@ class Generic2(OspreyInvariantGeneric[_T]):
     ],
     ids=lambda arg: arg if isinstance(arg, bool) else to_display_str(arg, include_quotes=False),  # type: ignore
 )
-def test_is_compatible_type_supported_types(type_t: type, accepted_type_t: type, is_compatible: bool) -> None:
+def test_is_compatible_type_supported_types(
+    type_t: type, accepted_type_t: type, is_compatible: bool
+) -> None:
     is_compatible_result = is_compatible_type(type_t, accepted_type_t)
     if is_compatible_result.is_err():
         raise is_compatible_result.unwrap_err()

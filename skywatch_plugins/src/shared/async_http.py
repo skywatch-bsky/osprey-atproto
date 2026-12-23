@@ -21,8 +21,12 @@ import aiohttp
 
 _SESSION_TIMEOUT_SAFETY_NET = 60.0
 
-_sessions: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, aiohttp.ClientSession]' = weakref.WeakKeyDictionary()
-_locks: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]' = weakref.WeakKeyDictionary()
+_sessions: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, aiohttp.ClientSession]' = (
+    weakref.WeakKeyDictionary()
+)
+_locks: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]' = (
+    weakref.WeakKeyDictionary()
+)
 
 
 def _lock_for(loop: asyncio.AbstractEventLoop) -> asyncio.Lock:

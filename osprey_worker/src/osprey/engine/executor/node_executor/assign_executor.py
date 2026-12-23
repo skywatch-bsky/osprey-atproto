@@ -14,12 +14,16 @@ class AssignExecutor(BaseNodeExecutor[Assign, Any]):
     node_type = Assign
 
     def execute(self, execution_context: 'ExecutionContext') -> Any:
-        resolved_maybe_error = execution_context.resolved(self._node.value, return_none_for_failed_values=True)
+        resolved_maybe_error = execution_context.resolved(
+            self._node.value, return_none_for_failed_values=True
+        )
 
         if self._node.should_extract:
             execution_context.set_output_value(self._node.target.identifier, resolved_maybe_error)
 
-        resolved_not_error = execution_context.resolved(self._node.value, return_none_for_failed_values=False)
+        resolved_not_error = execution_context.resolved(
+            self._node.value, return_none_for_failed_values=False
+        )
         return resolved_not_error
 
     def get_dependent_nodes(self) -> List[ASTNode]:

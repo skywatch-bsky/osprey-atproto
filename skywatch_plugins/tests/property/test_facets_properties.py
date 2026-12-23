@@ -25,9 +25,13 @@ def assert_extraction_matches(actual: list[str], expected: list[str]) -> None:
 @given(FACETS)
 @example(())
 @example((FacetModel(()), FacetModel((FeatureModel('link', 'HTTPS://EXAMPLE.TEST/Case'),))))
-@example((FacetModel(None), FacetModel((FeatureModel('mention', 'did:plc:ABC'), FeatureModel('tag', 'ÉΣ')))))
+@example(
+    (FacetModel(None), FacetModel((FeatureModel('mention', 'did:plc:ABC'), FeatureModel('tag', 'ÉΣ'))))
+)
 @example((FacetModel((FeatureModel('tag', 'Repeat'), FeatureModel('tag', 'Repeat'))),))
-def test_all_features_preserve_order_duplicates_and_normalization(facets: tuple[FacetModel, ...]) -> None:
+def test_all_features_preserve_order_duplicates_and_normalization(
+    facets: tuple[FacetModel, ...],
+) -> None:
     for kind in EXTRACTORS:
         assert_extraction_matches(extract(facets, kind), expected_values(facets, kind))
 

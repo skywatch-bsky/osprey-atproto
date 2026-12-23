@@ -53,7 +53,9 @@ def collect_files(root: Path, predicate: Callable[[str], bool] | None = None) ->
 
 
 def compare_trees(generated: dict[str, bytes], committed: dict[str, bytes]) -> dict[str, list[str]]:
-    modified = sorted(rel for rel, content in generated.items() if rel in committed and committed[rel] != content)
+    modified = sorted(
+        rel for rel, content in generated.items() if rel in committed and committed[rel] != content
+    )
     missing = sorted(rel for rel in generated if rel not in committed)
     unexpected = sorted(rel for rel in committed if rel not in generated)
     return {'modified': modified, 'missing': missing, 'unexpected': unexpected}
@@ -79,7 +81,9 @@ def main() -> None:
         drift = compare_trees(generated, collect_committed(COMMITTED_SRC))
 
     if not any(drift.values()):
-        print(f'proto codegen is fresh: {len(generated)} generated file(s) match osprey_rpc/src byte-for-byte.')
+        print(
+            f'proto codegen is fresh: {len(generated)} generated file(s) match osprey_rpc/src byte-for-byte.'
+        )
         return
 
     print('proto codegen drift detected:', file=sys.stderr)
@@ -94,7 +98,9 @@ def main() -> None:
             print(f'  {key} ({len(entries)}) — {label}:', file=sys.stderr)
             for rel in entries:
                 print(f'    {rel}', file=sys.stderr)
-    print('regenerate with: ./gen-protos.sh (then commit sources and bindings together)', file=sys.stderr)
+    print(
+        'regenerate with: ./gen-protos.sh (then commit sources and bindings together)', file=sys.stderr
+    )
     sys.exit(1)
 
 

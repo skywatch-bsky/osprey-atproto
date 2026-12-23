@@ -23,7 +23,10 @@ def test_pretty_log_formatter_ddtrace():
     record = logging.LogRecord('recordy', logging.INFO, 'nopath', 44, 'i am a message', [], None)
     record.created = 0
     setattr(record, 'dd.service', 'osprey')
-    assert formatter.format(record) == '[I 700101 00:00:00.000000 nopath:44] [dd.service=osprey] i am a message'
+    assert (
+        formatter.format(record)
+        == '[I 700101 00:00:00.000000 nopath:44] [dd.service=osprey] i am a message'
+    )
 
 
 def test_json_log_formatter_dtrace():

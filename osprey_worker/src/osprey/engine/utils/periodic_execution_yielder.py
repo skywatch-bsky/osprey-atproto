@@ -36,7 +36,9 @@ def maybe_periodic_yield() -> None:
 
 
 @contextmanager
-def periodic_execution_yield(on: bool = False, execution_time_ms: int = 5, yield_time_ms: int = 10) -> Iterator[None]:
+def periodic_execution_yield(
+    on: bool = False, execution_time_ms: int = 5, yield_time_ms: int = 10
+) -> Iterator[None]:
     if _get_active_execution_yielder():
         raise Exception('Context periodic_execution_yield is already active')
 

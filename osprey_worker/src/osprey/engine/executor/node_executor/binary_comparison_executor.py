@@ -49,8 +49,12 @@ class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
         )
 
     def execute(self, execution_context: 'ExecutionContext') -> bool:
-        left = execution_context.resolved(self._node.left, return_none_for_failed_values=self.left_can_be_none)
-        right = execution_context.resolved(self._node.right, return_none_for_failed_values=self.right_can_be_none)
+        left = execution_context.resolved(
+            self._node.left, return_none_for_failed_values=self.left_can_be_none
+        )
+        right = execution_context.resolved(
+            self._node.right, return_none_for_failed_values=self.right_can_be_none
+        )
 
         if self.handles_none_comparison and (left is None or right is None):
             return False

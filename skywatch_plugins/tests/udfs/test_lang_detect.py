@@ -57,7 +57,9 @@ MIXED_URL_FRENCH = (
     'https://example.com/cop31'
 )
 
-LONG_TEXT_640 = ('SkyWatch processes every post on the public firehose and classifies language in place. ' * 8)[:640]
+LONG_TEXT_640 = (
+    'SkyWatch processes every post on the public firehose and classifies language in place. ' * 8
+)[:640]
 
 
 def _mock_args(text='Some post text', when_all=None):
@@ -332,7 +334,9 @@ class TestContentGuardUnit:
         started = time.perf_counter()
         assert lang_detect._has_language_content(hostile) is True
         elapsed_ms = (time.perf_counter() - started) * 1000.0
-        assert elapsed_ms < 100.0, f'guard cost {elapsed_ms:.1f} ms on hostile input — quadratic backtracking is back'
+        assert elapsed_ms < 100.0, (
+            f'guard cost {elapsed_ms:.1f} ms on hostile input — quadratic backtracking is back'
+        )
 
 
 class TestInputBound:
@@ -354,7 +358,9 @@ class TestInputBound:
         assert await udf.async_execute(MagicMock(), _mock_args(text=first)) == 'fr'
         assert await udf.async_execute(MagicMock(), _mock_args(text=second)) == 'fr'
 
-        assert detector.calls == [first[:_MAX_TEXT_CHARS]], 'the worker must only ever see the truncated prefix'
+        assert detector.calls == [first[:_MAX_TEXT_CHARS]], (
+            'the worker must only ever see the truncated prefix'
+        )
         assert list(lang_detect._MEMO.keys()) == [lang_detect._memo_key(first[:_MAX_TEXT_CHARS])], (
             'the memo must key on the bounded prefix (digest keys bound the memo footprint)'
         )
@@ -365,7 +371,9 @@ class TestInputBound:
         udf = _make_udf()
         prose = 'La conférence sur le climat touche à sa fin sans aucun accord entre les pays. ' * 120
         assert len(prose) > _MAX_TEXT_CHARS
-        result = await udf.async_execute(MagicMock(), _mock_args(text=prose + 'https://example.com/' * 500))
+        result = await udf.async_execute(
+            MagicMock(), _mock_args(text=prose + 'https://example.com/' * 500)
+        )
         assert result == 'fr'
 
 
@@ -429,7 +437,9 @@ class TestConfigIndependence:
             udf = SkywatchDetectLanguage(MagicMock(), _mock_args())
 
         assert udf.enabled is False, 'configured kill switch must survive the confidence failure'
-        assert udf.min_confidence == _DEFAULT_MIN_CONFIDENCE, 'malformed confidence must fall back to the default'
+        assert udf.min_confidence == _DEFAULT_MIN_CONFIDENCE, (
+            'malformed confidence must fall back to the default'
+        )
         assert udf.lang_timeout == 45.0, 'configured timeout must survive the confidence failure'
 
     async def test_config_instance_failure_leaves_safe_defaults(self):
@@ -633,7 +643,9 @@ class _EmptyRankingDetector:
 class TestFailurePaths:
     async def test_score_path_raising_fails_open_type_only(self, monkeypatch, caplog):
         monkeypatch.setattr(
-            lang_detect, '_build_detector', lambda: _RaisingDetector(RuntimeError('secret post content boom'))
+            lang_detect,
+            '_build_detector',
+            lambda: _RaisingDetector(RuntimeError('secret post content boom')),
         )
         before = _evaluations('inference_error')
         udf = _make_udf()
@@ -643,7 +655,9 @@ class TestFailurePaths:
         assert _evaluations('inference_error') - before == 1
         messages = [r.message for r in caplog.records]
         assert any('exception=RuntimeError' in m for m in messages)
-        assert all('secret' not in m and 'boom' not in m for m in messages), 'exception text must not reach logs'
+        assert all('secret' not in m and 'boom' not in m for m in messages), (
+            'exception text must not reach logs'
+        )
 
     async def test_non_finite_confidence_fails_open(self, monkeypatch):
         monkeypatch.setattr(lang_detect, '_build_detector', lambda: _NaNConfidenceDetector())
@@ -681,7 +695,9 @@ class TestFailurePaths:
         assert not detector.calls, 'a guard failure must never reach the classifier'
         messages = [r.message for r in caplog.records]
         assert any('exception=RuntimeError' in m for m in messages)
-        assert all('secret' not in m and 'boom' not in m for m in messages), 'exception text must not reach logs'
+        assert all('secret' not in m and 'boom' not in m for m in messages), (
+            'exception text must not reach logs'
+        )
 
     async def test_non_str_text_fails_open(self, monkeypatch):
         """Reviewer finding: the truncating subscript is the first operation
@@ -748,7 +764,9 @@ class TestFailurePaths:
         broken_metrics.lang_detect_evaluations.labels.side_effect = RuntimeError('metrics endpoint down')
         broken_metrics.lang_detect_confidence.observe.side_effect = RuntimeError('metrics endpoint down')
         broken_metrics.lang_detect_results.labels.side_effect = RuntimeError('metrics endpoint down')
-        broken_metrics.lang_detect_inference_duration_seconds.observe.side_effect = RuntimeError('metrics down')
+        broken_metrics.lang_detect_inference_duration_seconds.observe.side_effect = RuntimeError(
+            'metrics down'
+        )
         monkeypatch.setattr(lang_detect, 'prom_metrics', broken_metrics)
 
         udf = _make_udf()
@@ -790,7 +808,9 @@ class TestMemo:
         await udf.async_execute(MagicMock(), _mock_args(text='bonjour le monde'))
         await udf.async_execute(MagicMock(), _mock_args(text='bonjour le monde'))
         assert _evaluations('detected') - detected_before == 2, 'one outcome per call, memo hit included'
-        assert _duration_histogram_count() - duration_before == 1, 'only the fresh inference observes duration'
+        assert _duration_histogram_count() - duration_before == 1, (
+            'only the fresh inference observes duration'
+        )
 
     async def test_differently_configured_instance_re_decides_from_raw_values(self, monkeypatch):
         """The memo stores RAW (code, confidence): a differently-configured
@@ -841,7 +861,9 @@ class TestMemo:
             lang_detect._memo_put(f'key-{i}', 'fr', 0.9)
         assert lang_detect._memo_get('key-0') == ('fr', 0.9)
         lang_detect._memo_put('key-new', 'fr', 0.9)
-        assert lang_detect._memo_get('key-0') == ('fr', 0.9), 'a hit must protect the entry from eviction'
+        assert lang_detect._memo_get('key-0') == ('fr', 0.9), (
+            'a hit must protect the entry from eviction'
+        )
         assert lang_detect._memo_get('key-1') is None, 'the front (LRU) entry must be evicted instead'
         assert lang_detect._memo_get('key-new') == ('fr', 0.9)
         assert len(lang_detect._MEMO) == cap
@@ -914,8 +936,12 @@ class TestLoader:
             assert _gauge() == 0.0
 
             messages = [r.message for r in caplog.records]
-            assert sum('lingua unavailable' in m for m in messages) == 1, 'dependency warning must fire exactly once'
-            assert all('blocked for test' not in m for m in messages), 'log must not quote exception text'
+            assert sum('lingua unavailable' in m for m in messages) == 1, (
+                'dependency warning must fire exactly once'
+            )
+            assert all('blocked for test' not in m for m in messages), (
+                'log must not quote exception text'
+            )
 
             caplog.clear()
             assert lang_detect._get_loaded_detector() == (None, 'dependency_missing')
@@ -964,9 +990,9 @@ class TestAdmission:
         with _own_executor(monkeypatch, 'lang-adm') as executor:
             try:
                 tasks = [asyncio.create_task(call(f'text-{i}')) for i in range(_MAX_IN_FLIGHT)]
-                assert await _wait_until(lambda: lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT and gate.started.is_set()), (
-                    'never reached full admission'
-                )
+                assert await _wait_until(
+                    lambda: lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT and gate.started.is_set()
+                ), 'never reached full admission'
 
                 before_overload = _evaluations('skipped_overloaded')
                 assert await call('overflow') is None
@@ -1003,9 +1029,9 @@ class TestAdmissionLifecycle:
 
         async def run():
             tasks = [asyncio.create_task(call(f'text-{i}')) for i in range(_MAX_IN_FLIGHT)]
-            assert await _wait_until(lambda: lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT and gate.started.is_set()), (
-                'never reached full admission'
-            )
+            assert await _wait_until(
+                lambda: lang_detect._IN_FLIGHT == _MAX_IN_FLIGHT and gate.started.is_set()
+            ), 'never reached full admission'
             return tasks, gate, call
 
         return run()
@@ -1121,7 +1147,9 @@ class TestAdmissionLifecycle:
                 live = [t for i, t in enumerate(tasks) if i != 3]
                 results = await asyncio.wait_for(asyncio.gather(*live), timeout=15)
                 assert results == ['fr'] * (_MAX_IN_FLIGHT - 1)
-                assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), 'queued work never drained'
+                assert await _wait_until(lambda: lang_detect._IN_FLIGHT == 0), (
+                    'queued work never drained'
+                )
                 assert len(gate.calls) == _MAX_IN_FLIGHT, 'the cancelled wrapper must still have run'
 
                 assert _evaluations('detected') - detected_before == _MAX_IN_FLIGHT - 1
@@ -1139,7 +1167,9 @@ async def test_release_slot_underflow_is_visible_not_silent(monkeypatch, caplog)
     with caplog.at_level('WARNING', logger='udfs.lang_detect'):
         lang_detect._release_slot()
     assert lang_detect._IN_FLIGHT == 0, 'release must never take the counter negative'
-    assert any('underflow' in r.message for r in caplog.records), 'over-release must be logged, not absorbed'
+    assert any('underflow' in r.message for r in caplog.records), (
+        'over-release must be logged, not absorbed'
+    )
 
 
 async def test_inference_timeout_fails_open(monkeypatch):
@@ -1188,7 +1218,9 @@ class TestImportInvariants:
             else:
                 continue
             for name in names:
-                assert name.split('.')[0] != 'lingua', f'top-level import of {name!r} breaks the registration invariant'
+                assert name.split('.')[0] != 'lingua', (
+                    f'top-level import of {name!r} breaks the registration invariant'
+                )
 
     async def test_udf_module_imports_with_lingua_blocked(self):
         """Subprocess check: import udfs.lang_detect with lingua
@@ -1402,7 +1434,9 @@ class TestHeartbeat:
             elif line.startswith('HEARTBEAT_DETECTED'):
                 detected = int(line.split()[1])
         assert max_gap_ms is not None, f'child printed no heartbeat result: {result.stdout}'
-        assert max_gap_ms < 50.0, f'event-loop heartbeat gap {max_gap_ms:.2f} ms exceeds the 50 ms budget'
+        assert max_gap_ms < 50.0, (
+            f'event-loop heartbeat gap {max_gap_ms:.2f} ms exceeds the 50 ms budget'
+        )
         assert detected is not None and detected >= 40, (
             f'only {detected} detections ran — inference was masked (memo or guard); distinct texts are required'
         )

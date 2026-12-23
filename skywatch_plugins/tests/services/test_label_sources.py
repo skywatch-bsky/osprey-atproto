@@ -14,7 +14,8 @@ _TRUST_NOTHING_WARNING = 'No trusted label read source'
 
 def _warned_no_trusted_source(caplog: pytest.LogCaptureFixture) -> bool:
     return any(
-        record.levelno == logging.WARNING and _TRUST_NOTHING_WARNING in record.getMessage() for record in caplog.records
+        record.levelno == logging.WARNING and _TRUST_NOTHING_WARNING in record.getMessage()
+        for record in caplog.records
     )
 
 
@@ -29,7 +30,9 @@ def unsampled_resolver_logger(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_env_sources_preserve_both_dids(caplog: pytest.LogCaptureFixture) -> None:
     env = {
-        'LABEL_VALUE_SOURCE_DIDS': json.dumps(['did:web:label.test', 'did:plc:second', 'did:web:label.test']),
+        'LABEL_VALUE_SOURCE_DIDS': json.dumps(
+            ['did:web:label.test', 'did:plc:second', 'did:web:label.test']
+        ),
         'OSPREY_BLUESKY_LABELER_DID': _EMITTER,
     }
     assert resolve_labeler_dids(Config(config_from_env(env))) == ['did:web:label.test', 'did:plc:second']
@@ -44,8 +47,12 @@ def test_explicit_sources_are_deduplicated_in_order() -> None:
     assert resolve_labeler_dids(Config(values)) == ['did:web:label.test', _EMITTER]
 
 
-@pytest.mark.parametrize('sources', [{}, {'LABEL_VALUE_SOURCE_DIDS': ''}, {'LABEL_VALUE_SOURCE_DIDS': '  '}])
-def test_missing_sources_use_emitter_quietly(sources: dict[str, str], caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize(
+    'sources', [{}, {'LABEL_VALUE_SOURCE_DIDS': ''}, {'LABEL_VALUE_SOURCE_DIDS': '  '}]
+)
+def test_missing_sources_use_emitter_quietly(
+    sources: dict[str, str], caplog: pytest.LogCaptureFixture
+) -> None:
     config = Config({'OSPREY_BLUESKY_LABELER_DID': _EMITTER, **sources})
     assert resolve_labeler_dids(config) == [_EMITTER]
     assert 'LABEL_VALUE_SOURCE_DIDS' not in caplog.text
@@ -82,7 +89,10 @@ def test_invalid_sources_fall_back_to_emitter(raw: object, caplog: pytest.LogCap
 def test_precedence_sources_then_emitter(caplog: pytest.LogCaptureFixture) -> None:
     """Resolve in order: the source array, then a valid emitter, else nothing;
     the ignored OSPREY_LABELER_DIDS setting never takes part."""
-    sources = {'LABEL_VALUE_SOURCE_DIDS': json.dumps(['did:web:label.test']), 'OSPREY_BLUESKY_LABELER_DID': _EMITTER}
+    sources = {
+        'LABEL_VALUE_SOURCE_DIDS': json.dumps(['did:web:label.test']),
+        'OSPREY_BLUESKY_LABELER_DID': _EMITTER,
+    }
     assert resolve_labeler_dids(Config(sources)) == ['did:web:label.test']
 
     emitter = {'OSPREY_BLUESKY_LABELER_DID': _EMITTER, 'OSPREY_LABELER_DIDS': '["did:plc:old"]'}

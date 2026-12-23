@@ -71,7 +71,9 @@ class ConfigRegistry:
                 self._parsed_config: Optional[Dict[Type[BaseModel], BaseModel]] = None
 
             def get_result(self) -> Dict[Type[BaseModel], BaseModel]:
-                assert self._parsed_config is not None, 'Should not call get_result if we had a validation failure'
+                assert self._parsed_config is not None, (
+                    'Should not call get_result if we had a validation failure'
+                )
                 return self._parsed_config
 
             def run(self) -> None:
@@ -104,7 +106,9 @@ class ConfigRegistry:
                     if top_level_key not in registered_subkey_names:
                         self.context.add_error(
                             message=f'invalid top-level config key `{top_level_key}`',
-                            span=self.context.sources.config.closest_span_for_location([top_level_key], key_only=True),
+                            span=self.context.sources.config.closest_span_for_location(
+                                [top_level_key], key_only=True
+                            ),
                             hint=f'make sure there is a config model registered for the `{top_level_key}` key',
                         )
 

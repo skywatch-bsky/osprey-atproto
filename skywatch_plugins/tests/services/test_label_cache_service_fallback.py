@@ -69,7 +69,9 @@ def read_key() -> tuple[EntityT[Any], None]:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('payload', [b'not-json', b'{"v":1,"rows":{}}', b'{"v":1,"rows":[{"val":"forged"}]}'])
+@pytest.mark.parametrize(
+    'payload', [b'not-json', b'{"v":1,"rows":{}}', b'{"v":1,"rows":[{"val":"forged"}]}']
+)
 async def test_malformed_payload_reads_sql_and_repairs_cache(
     labels_db: tuple[AsyncEngine, list[str]], fake_async_cache: Any, payload: bytes
 ) -> None:
@@ -88,7 +90,15 @@ async def test_malformed_payload_reads_sql_and_repairs_cache(
     assert repaired != payload
     assert json.loads(repaired) == {
         'v': 1,
-        'rows': [{'src': SOURCE, 'val': 'spam', 'cid': 'bafyexample', 'cts': '2026-01-01T00:00:00', 'exp': None}],
+        'rows': [
+            {
+                'src': SOURCE,
+                'val': 'spam',
+                'cid': 'bafyexample',
+                'cts': '2026-01-01T00:00:00',
+                'exp': None,
+            }
+        ],
     }
     assert any(op[0] == 'eval' for op in fake_async_cache.ops)
 
@@ -164,7 +174,9 @@ async def test_delayed_select_cannot_extend_external_ingestion_staleness(
 
 
 @pytest.mark.asyncio
-async def test_generation_acquisition_consumes_freshness_budget(labels_db, fake_async_cache, monkeypatch) -> None:
+async def test_generation_acquisition_consumes_freshness_budget(
+    labels_db, fake_async_cache, monkeypatch
+) -> None:
     engine, _ = labels_db
     now = [0.0]
     fake_async_cache._now = lambda: now[0]

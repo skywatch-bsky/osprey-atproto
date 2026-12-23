@@ -203,15 +203,22 @@ def test_public_ip_literals_skip_all_io(address: str, scheme: bool, port: bool) 
 @given(label=HOST_LABEL, pattern=st.sampled_from(('*.EXAMPLE', '*.*', '*')))
 def test_public_exclusions_skip_all_io(label: str, pattern: str) -> None:
     with resolver_environment() as environment:
-        assert asyncio.run(environment.resolve(f'https://{label.upper()}.EXAMPLE.:443/path', (pattern,))) == []
+        assert (
+            asyncio.run(environment.resolve(f'https://{label.upper()}.EXAMPLE.:443/path', (pattern,)))
+            == []
+        )
         environment.assert_no_io()
 
 
-IP_LISTS = st.lists(st.ip_addresses().map(str), max_size=6).map(lambda values: tuple(sorted(set(values))))
+IP_LISTS = st.lists(st.ip_addresses().map(str), max_size=6).map(
+    lambda values: tuple(sorted(set(values)))
+)
 
 
 @given(label=HOST_LABEL, addresses=IP_LISTS, negative=st.booleans())
-def test_public_redis_hits_populate_memo_without_dns(label: str, addresses: tuple[str, ...], negative: bool) -> None:
+def test_public_redis_hits_populate_memo_without_dns(
+    label: str, addresses: tuple[str, ...], negative: bool
+) -> None:
     expected = [] if negative else list(addresses or ('192.0.2.1',))
     key = f'host-ip:{label}.example'
     with resolver_environment() as environment:

@@ -95,7 +95,9 @@ def render_span_context_with_message(
                     marker = '|'
                     gutter = ' '
 
-                parts.append(f'{left_padding}{gutter}{offset_padding}{marker} {_assert_valid_message(line)}')
+                parts.append(
+                    f'{left_padding}{gutter}{offset_padding}{marker} {_assert_valid_message(line)}'
+                )
 
     append_span(span, hint)
 

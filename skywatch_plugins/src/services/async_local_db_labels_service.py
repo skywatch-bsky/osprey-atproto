@@ -144,7 +144,10 @@ class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | N
         async with self._session_factory() as session:
             stmt = select(AsyncLabelsModel).where(AsyncLabelsModel.uri == uri)
             rows = (await session.scalars(stmt)).all()
-            return [CachedLabelRow(src=row.src, val=row.val, cid=row.cid, cts=row.cts, exp=row.exp) for row in rows]
+            return [
+                CachedLabelRow(src=row.src, val=row.val, cid=row.cid, cts=row.cts, exp=row.exp)
+                for row in rows
+            ]
 
     async def _read_rows(self, uri: str) -> list[CachedLabelRow]:
         if not self._cache.enabled():

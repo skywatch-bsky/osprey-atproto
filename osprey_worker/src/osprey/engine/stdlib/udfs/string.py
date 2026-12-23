@@ -356,7 +356,9 @@ class StringExtractDomains(UDFBase[StringArguments, List[str]]):
             return netloc.split(':')[0]
 
         valid_domains: Set[str] = set(
-            extract_host(url.netloc) for url in potential_urls if url is not None and url.scheme and url.netloc
+            extract_host(url.netloc)
+            for url in potential_urls
+            if url is not None and url.scheme and url.netloc
         )
 
         return list(valid_domains)

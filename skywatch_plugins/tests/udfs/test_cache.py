@@ -46,34 +46,52 @@ def _patch_cache(fake_async_cache, monkeypatch):
 
 async def test_get_set_str_roundtrip(fake_async_cache, responsive_runner):
     args = _args(cache_mod.CacheGetStrArguments, key='k', when_all=[True], default='')
-    await _exec(CacheSetStr, _args(cache_mod.CacheSetStrArguments, key='k', value='v', when_all=[True], ttl_seconds=60))
+    await _exec(
+        CacheSetStr,
+        _args(cache_mod.CacheSetStrArguments, key='k', value='v', when_all=[True], ttl_seconds=60),
+    )
     udf = CacheGetStr(MagicMock(), args)
     got = await responsive_runner(udf.async_execute(MagicMock(), args), timeout=1.0)
     assert got == 'v'
 
 
 async def test_set_gates_on_when_all(fake_async_cache):
-    await _exec(CacheSetStr, _args(cache_mod.CacheSetStrArguments, key='k', value='v', when_all=[True, False]))
+    await _exec(
+        CacheSetStr, _args(cache_mod.CacheSetStrArguments, key='k', value='v', when_all=[True, False])
+    )
     assert 'k' not in fake_async_cache.values
 
 
 async def test_get_returns_default_on_miss(fake_async_cache):
     assert (
-        await _exec(CacheGetStr, _args(cache_mod.CacheGetStrArguments, key='missing', when_all=[True], default='dflt'))
+        await _exec(
+            CacheGetStr,
+            _args(cache_mod.CacheGetStrArguments, key='missing', when_all=[True], default='dflt'),
+        )
         == 'dflt'
     )
 
 
 async def test_get_gates_on_when_all(fake_async_cache):
     fake_async_cache.values['k'] = '42'
-    assert await _exec(CacheGetInt, _args(cache_mod.CacheGetIntArguments, key='k', when_all=[False], default=7)) == 7
+    assert (
+        await _exec(
+            CacheGetInt, _args(cache_mod.CacheGetIntArguments, key='k', when_all=[False], default=7)
+        )
+        == 7
+    )
 
 
 async def test_get_int_and_float_parse(fake_async_cache):
     fake_async_cache.values['i'] = '42'
     fake_async_cache.values['f'] = '0.5'
-    assert await _exec(CacheGetInt, _args(cache_mod.CacheGetIntArguments, key='i', when_all=[True])) == 42
-    assert await _exec(CacheGetFloat, _args(cache_mod.CacheGetFloatArguments, key='f', when_all=[True])) == 0.5
+    assert (
+        await _exec(CacheGetInt, _args(cache_mod.CacheGetIntArguments, key='i', when_all=[True])) == 42
+    )
+    assert (
+        await _exec(CacheGetFloat, _args(cache_mod.CacheGetFloatArguments, key='f', when_all=[True]))
+        == 0.5
+    )
 
 
 async def test_redis_down_degrades_to_defaults():
@@ -97,13 +115,24 @@ async def test_redis_down_degrades_to_defaults():
 
 async def test_uninitialized_client_no_ops(fake_async_cache):
     fake_async_cache.initialized = False
-    assert await _exec(CacheGetStr, _args(cache_mod.CacheGetStrArguments, key='k', when_all=[True], default='d')) == 'd'
+    assert (
+        await _exec(
+            CacheGetStr, _args(cache_mod.CacheGetStrArguments, key='k', when_all=[True], default='d')
+        )
+        == 'd'
+    )
     await _exec(CacheSetStr, _args(cache_mod.CacheSetStrArguments, key='k', value='v', when_all=[True]))
     assert 'k' not in fake_async_cache.values
 
 
 async def test_increment_window_counts_and_gates(fake_async_cache, responsive_runner):
-    args = _args(cache_mod.IncrementWindowArguments, key='w', window_seconds=60, when_all=[True], max_ttl_seconds=None)
+    args = _args(
+        cache_mod.IncrementWindowArguments,
+        key='w',
+        window_seconds=60,
+        when_all=[True],
+        max_ttl_seconds=None,
+    )
     first = await responsive_runner(_exec(IncrementWindow, args), timeout=1.0)
     second = await _exec(IncrementWindow, args)
     assert (first, second) == (1, 2)
@@ -113,10 +142,14 @@ async def test_increment_window_counts_and_gates(fake_async_cache, responsive_ru
 
 
 async def test_get_window_count(fake_async_cache):
-    await _exec(IncrementWindow, _args(cache_mod.IncrementWindowArguments, key='w', window_seconds=60, when_all=[True]))
+    await _exec(
+        IncrementWindow,
+        _args(cache_mod.IncrementWindowArguments, key='w', window_seconds=60, when_all=[True]),
+    )
     assert (
         await _exec(
-            GetWindowCount, _args(cache_mod.CacheWindowArgumentsBase, key='w', window_seconds=60, when_all=[True])
+            GetWindowCount,
+            _args(cache_mod.CacheWindowArgumentsBase, key='w', window_seconds=60, when_all=[True]),
         )
         == 1
     )

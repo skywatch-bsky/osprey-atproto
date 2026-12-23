@@ -27,7 +27,11 @@ class RollingCounter:
         if self.index_timestamp < datetime.now():
             num_indexes_elapsed = min(
                 self.buffer_capacity,
-                int((datetime.now() - self.index_timestamp) / timedelta(milliseconds=self.milliseconds_per_index)) + 1,
+                int(
+                    (datetime.now() - self.index_timestamp)
+                    / timedelta(milliseconds=self.milliseconds_per_index)
+                )
+                + 1,
             )
             for _ in range(num_indexes_elapsed):
                 self.index = (self.index + 1) % self.buffer_capacity
@@ -47,7 +51,9 @@ class DynamicLogSampler(logging.Filter):
     random_generator = SystemRandom()
     num_increments_per_recalculation = 25
 
-    def __init__(self, target_max_logs_per_minute: int, target_max_errors_per_minute: int, name: str = '') -> None:
+    def __init__(
+        self, target_max_logs_per_minute: int, target_max_errors_per_minute: int, name: str = ''
+    ) -> None:
         """
         Filters logs based on the number of logs per minute.
         At less than half the `target_max_logs_per_minute` target, the probability of logging is 100%.
@@ -90,7 +96,9 @@ class DynamicLogSampler(logging.Filter):
         self.num_increments_since_log_recalculation = 0
         current_logs_per_min = self.rolling_log_counter.get_count()
         if current_logs_per_min > self.target_max_logs_per_minute / 2:
-            self.probability = max(0, min(1, 1 - int(current_logs_per_min / max(self.target_max_logs_per_minute, 1))))
+            self.probability = max(
+                0, min(1, 1 - int(current_logs_per_min / max(self.target_max_logs_per_minute, 1)))
+            )
         else:
             self.probability = 1.0
 
@@ -119,11 +127,14 @@ class DynamicLogSampler(logging.Filter):
         return self._should_log(record)
 
 
-DEFAULT_DYNAMIC_LOG_SAMPLER = DynamicLogSampler(target_max_logs_per_minute=30, target_max_errors_per_minute=120)
+DEFAULT_DYNAMIC_LOG_SAMPLER = DynamicLogSampler(
+    target_max_logs_per_minute=30, target_max_errors_per_minute=120
+)
 
 
 def get_logger(
-    name: Optional[str] = None, dynamic_log_sampler: Optional[DynamicLogSampler] = DEFAULT_DYNAMIC_LOG_SAMPLER
+    name: Optional[str] = None,
+    dynamic_log_sampler: Optional[DynamicLogSampler] = DEFAULT_DYNAMIC_LOG_SAMPLER,
 ) -> logging.Logger:
     """
     Gets a dynamically sampled logger with a shared log rate limit across all loggers

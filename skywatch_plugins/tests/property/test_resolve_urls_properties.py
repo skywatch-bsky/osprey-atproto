@@ -35,7 +35,10 @@ class UrlCase:
 
 CASES = (
     UrlCase(
-        'short.example/A', 'https://short.example/A', 'resolved-url:https://short.example/A', 'https://final.example/A'
+        'short.example/A',
+        'https://short.example/A',
+        'resolved-url:https://short.example/A',
+        'https://final.example/A',
     ),
     UrlCase(
         'https://SHORT.EXAMPLE/A',
@@ -62,7 +65,12 @@ CASES = (
         'https://final.example/B',
     ),
     UrlCase('plain.example/A', 'https://plain.example/A', None, 'https://plain.example/A'),
-    UrlCase('https://short.example.evil/A', 'https://short.example.evil/A', None, 'https://short.example.evil/A'),
+    UrlCase(
+        'https://short.example.evil/A',
+        'https://short.example.evil/A',
+        None,
+        'https://short.example.evil/A',
+    ),
     UrlCase('https://[', 'https://[', None, 'https://['),
 )
 
@@ -117,7 +125,13 @@ def test_url_batches_preserve_positions_and_cache_only_changes(indices: list[int
     assert observed_requests == requests
 
 
-@given(path=st.text(alphabet='aAzZ09/_-', max_size=30).map(lambda value: '/' + value + ';Params?Key=Value#Fragment'))
+@given(
+    path=st.text(alphabet='aAzZ09/_-', max_size=30).map(
+        lambda value: '/' + value + ';Params?Key=Value#Fragment'
+    )
+)
 @example(path='/AbC;Params?Key=Value#Fragment')
 def test_cache_normalization_preserves_case_sensitive_suffix(path: str) -> None:
-    assert urls._normalize_url_for_cache('HTTPS://SHORT.EXAMPLE' + path) == 'https://short.example' + path
+    assert (
+        urls._normalize_url_for_cache('HTTPS://SHORT.EXAMPLE' + path) == 'https://short.example' + path
+    )

@@ -40,7 +40,10 @@ def test_scalar_const_expr(ty: Type[_T], lit: Type[grammar.Literal]) -> None:
     ],
 )
 def test_list_const_expr(
-    ty: Type[List[_T]], lit: Type[grammar.Literal], inner_ty: Type[_T], inner_lit_ty: Type[grammar.Literal]
+    ty: Type[List[_T]],
+    lit: Type[grammar.Literal],
+    inner_ty: Type[_T],
+    inner_lit_ty: Type[grammar.Literal],
 ) -> None:
     ConstExprT: Type[ConstExpr[List[_T]]] = ConstExpr[ty]  # type: ignore # Can't use runtime variable in a generic
 

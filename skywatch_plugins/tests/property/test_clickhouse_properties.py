@@ -77,7 +77,9 @@ class ScriptedClient:
         assert all(len(row) == len(column_names) for row in data)
         task = asyncio.current_task()
         assert task is not None
-        attempt = Attempt([dict(zip(column_names, row, strict=True)) for row in data], self.outcome, task)
+        attempt = Attempt(
+            [dict(zip(column_names, row, strict=True)) for row in data], self.outcome, task
+        )
         self.attempts.append(attempt)
         self.entered.set()
         if attempt.outcome.startswith('defer') or attempt.outcome == 'cancel':

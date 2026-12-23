@@ -87,7 +87,7 @@ Import(
     rules=['models/base.sml'],
 )
 
-_NameContainsSam = TextContains(needle="Sam", haystack=DisplayName)
+_NameContainsSam = TextContains(needle='Sam', haystack=DisplayName)
 
 NameHasSamRule = Rule(
     when_all=[_NameContainsSam],
@@ -156,7 +156,7 @@ Import(
 )
 
 _NameContainsSam = TextContains(
-    needle="Sam",
+    needle='Sam',
     haystack=DisplayName,
     case_insensitive=True,
     # We do not need to supply the find_substrings argument since it was given a default value!
@@ -192,8 +192,7 @@ class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, List[str]
         self,
         execution_context: ExecutionContext,
         arguments: ResolveShortenedUrlsArguments,
-    ) -> List[str]:
-        ...
+    ) -> List[str]: ...
 ```
 
 For I/O UDFs in this repository, prefer `AsyncUDFBase`. `skywatch_plugins/src/udfs/resolve_urls.py` is the reference implementation, and `skywatch_plugins/src/udfs/AGENTS.md` documents the timeout budget contract and the per-UDF executor strategies.

@@ -105,7 +105,9 @@ def _seed(session: Session, uri: str, val: str, *, src: str = _LABELER_DID, exp:
 
 
 def _query(session: Session, uri: str, val: str) -> LabelsModel | None:
-    return session.scalars(select(LabelsModel).where(LabelsModel.uri == uri, LabelsModel.val == val)).first()
+    return session.scalars(
+        select(LabelsModel).where(LabelsModel.uri == uri, LabelsModel.val == val)
+    ).first()
 
 
 def _empty_trust_config() -> Config:
@@ -118,7 +120,9 @@ def _empty_trust_config() -> Config:
     return config
 
 
-def test_ac4_1_active_labels_are_found(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
+def test_ac4_1_active_labels_are_found(
+    sqlite_session: Session, labels_service: LocalDbLabelsService
+) -> None:
     """AC4.1: labels present in the local table read back with ADDED status."""
     uri = 'did:plc:testuser1'
     _seed(sqlite_session, uri, 'spam')
@@ -132,7 +136,9 @@ def test_ac4_1_active_labels_are_found(sqlite_session: Session, labels_service: 
     assert result.labels['nsfw'].status == LabelStatus.ADDED
 
 
-def test_ac4_2_expired_labels_are_excluded(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
+def test_ac4_2_expired_labels_are_excluded(
+    sqlite_session: Session, labels_service: LocalDbLabelsService
+) -> None:
     """AC4.2: labels with exp in the past are excluded."""
     uri = 'did:plc:testuser2'
     _seed(sqlite_session, uri, 'expired-label', exp=datetime.now(timezone.utc) - timedelta(hours=1))
@@ -143,7 +149,9 @@ def test_ac4_2_expired_labels_are_excluded(sqlite_session: Session, labels_servi
     assert len(result.labels) == 0
 
 
-def test_ac4_3_deleted_labels_not_found(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
+def test_ac4_3_deleted_labels_not_found(
+    sqlite_session: Session, labels_service: LocalDbLabelsService
+) -> None:
     """AC4.3: negated (deleted) labels stop being returned."""
     uri = 'did:plc:testuser3'
     _seed(sqlite_session, uri, 'spam')
@@ -173,7 +181,9 @@ def test_filters_by_labeler_did(sqlite_session: Session, labels_service: LocalDb
     assert set(result.labels) == {'allowed'}
 
 
-def test_sync_trusted_union_survives_ozone_initialization_failure(mock_config, sqlite_session, monkeypatch) -> None:
+def test_sync_trusted_union_survives_ozone_initialization_failure(
+    mock_config, sqlite_session, monkeypatch
+) -> None:
     mock_config.get_str.side_effect = lambda key, default='': {
         'LABEL_VALUE_SOURCE_DIDS': f'["{_LABELER_DID}","did:plc:second"]',
         'OSPREY_BLUESKY_LABELER_DID': _LABELER_DID,
@@ -203,7 +213,9 @@ def test_empty_trust_never_reads_back_populated_rows(sqlite_session: Session) ->
     assert len(batch[0].unwrap().labels) == 0
 
 
-def test_future_expiration_labels_are_included(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
+def test_future_expiration_labels_are_included(
+    sqlite_session: Session, labels_service: LocalDbLabelsService
+) -> None:
     uri = 'did:plc:testuser_future'
     _seed(sqlite_session, uri, 'future-expiring', exp=datetime.now(timezone.utc) + timedelta(hours=1))
 
@@ -212,7 +224,9 @@ def test_future_expiration_labels_are_included(sqlite_session: Session, labels_s
     assert result.labels['future-expiring'].status == LabelStatus.ADDED
 
 
-def test_null_expiration_labels_are_included(sqlite_session: Session, labels_service: LocalDbLabelsService) -> None:
+def test_null_expiration_labels_are_included(
+    sqlite_session: Session, labels_service: LocalDbLabelsService
+) -> None:
     uri = 'did:plc:testuser_null_exp'
     _seed(sqlite_session, uri, 'no-expiry', exp=None)
 
@@ -288,7 +302,9 @@ async def _async_seed(engine, uri: str, val: str, *, src: str = _LABELER_DID, ex
         )
 
 
-async def test_async_service_reads_active_labels(async_service: AsyncLocalDbLabelsService, async_engine) -> None:
+async def test_async_service_reads_active_labels(
+    async_service: AsyncLocalDbLabelsService, async_engine
+) -> None:
     await _async_seed(async_engine, 'did:plc:asyncuser', 'spam')
 
     labels = await async_service.get_from_service((_entity('did:plc:asyncuser'), None))
@@ -301,7 +317,10 @@ async def test_async_service_excludes_expired_and_untrusted(
     async_service: AsyncLocalDbLabelsService, async_engine
 ) -> None:
     await _async_seed(
-        async_engine, 'did:plc:asyncuser2', 'expired', exp=datetime.now(timezone.utc) - timedelta(hours=1)
+        async_engine,
+        'did:plc:asyncuser2',
+        'expired',
+        exp=datetime.now(timezone.utc) - timedelta(hours=1),
     )
     await _async_seed(async_engine, 'did:plc:asyncuser2', 'untrusted', src='did:plc:untrusted')
     await _async_seed(async_engine, 'did:plc:asyncuser2', 'live')
@@ -317,12 +336,18 @@ async def test_async_service_empty_read(async_service: AsyncLocalDbLabelsService
     assert len(labels.labels) == 0
 
 
-async def test_async_service_batch_read_labels(async_service: AsyncLocalDbLabelsService, async_engine) -> None:
+async def test_async_service_batch_read_labels(
+    async_service: AsyncLocalDbLabelsService, async_engine
+) -> None:
     await _async_seed(async_engine, 'did:plc:batch1', 'spam')
     await _async_seed(async_engine, 'did:plc:batch2', 'nsfw')
 
     results = await async_service.batch_get_from_service(
-        [(_entity('did:plc:batch1'), None), (_entity('did:plc:batch2'), None), (_entity('did:plc:batch3'), None)]
+        [
+            (_entity('did:plc:batch1'), None),
+            (_entity('did:plc:batch2'), None),
+            (_entity('did:plc:batch3'), None),
+        ]
     )
 
     assert len(results) == 3
@@ -345,7 +370,9 @@ async def test_async_service_cache_ttl_is_none(async_service: AsyncLocalDbLabels
     assert async_service.cache_ttl() is None
 
 
-async def test_async_write_through_label_upserts(async_service: AsyncLocalDbLabelsService, async_engine) -> None:
+async def test_async_write_through_label_upserts(
+    async_service: AsyncLocalDbLabelsService, async_engine
+) -> None:
     now = datetime.now(timezone.utc)
     await async_service.write_through_label(
         src=_LABELER_DID, uri='did:plc:wt', val='spam', cid='bafy', cts=now, exp=None
@@ -389,7 +416,9 @@ async def test_shared_cache_filters_each_services_trust_set(
     select_rows.assert_not_awaited()
 
 
-async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fake_async_cache, monkeypatch) -> None:
+async def test_async_empty_trust_ignores_populated_cache_and_db(
+    async_engine, fake_async_cache, monkeypatch
+) -> None:
     """No configured trust source: rows present in both the cache and the
     database stay unread. The populated cache serves the read without SQL and
     the trust filter drops every row, and an explicit untrusted DID skips
@@ -417,7 +446,9 @@ async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fa
     await fake_async_cache.set_raw(rows_key, payload, 60)
 
     service = AsyncLocalDbLabelsService(_empty_trust_config(), async_engine, cache)
-    select_rows = AsyncMock(side_effect=AssertionError('populated cache must serve the read without SQL'))
+    select_rows = AsyncMock(
+        side_effect=AssertionError('populated cache must serve the read without SQL')
+    )
     monkeypatch.setattr(service, '_select_rows', select_rows)
 
     assert not (await service.get_from_service((_entity(uri), None))).labels
@@ -429,12 +460,16 @@ async def test_async_empty_trust_ignores_populated_cache_and_db(async_engine, fa
     await fake_async_cache.delete(rows_key)
     db_service = AsyncLocalDbLabelsService(_empty_trust_config(), async_engine, cache)
     assert not (await db_service.get_from_service((_entity(uri), None))).labels
-    results = await db_service.batch_get_from_service([(_entity(uri), None), (_entity(uri), 'did:plc:untrusted')])
+    results = await db_service.batch_get_from_service(
+        [(_entity(uri), None), (_entity(uri), 'did:plc:untrusted')]
+    )
     assert results[0].is_ok() and not results[0].unwrap().labels
     assert results[1].is_ok() and not results[1].unwrap().labels
 
 
-async def test_batch_scopes_sources_and_reads_each_uri_once(async_service, async_engine, monkeypatch) -> None:
+async def test_batch_scopes_sources_and_reads_each_uri_once(
+    async_service, async_engine, monkeypatch
+) -> None:
     async_service._labeler_dids.append(_SECOND_LABELER)
     uri = 'did:plc:scoped'
     await _async_seed(async_engine, uri, 'first')
@@ -465,12 +500,16 @@ def service_warning_log(monkeypatch, caplog) -> None:
     monkeypatch.setattr(async_ldb, 'logger', logger)
 
 
-async def test_untrusted_labeler_skips_all_reads(async_service, monkeypatch, caplog, service_warning_log) -> None:
+async def test_untrusted_labeler_skips_all_reads(
+    async_service, monkeypatch, caplog, service_warning_log
+) -> None:
     monkeypatch.setattr(async_ldb, '_WARNED_UNTRUSTED_LABELERS', set())
     select_rows = AsyncMock(side_effect=AssertionError('untrusted source must not read'))
     monkeypatch.setattr(async_service, '_read_rows', select_rows)
     for _ in range(2):
-        assert not (await async_service.get_from_service((_entity('did:plc:x'), 'did:plc:rejected-once'))).labels
+        assert not (
+            await async_service.get_from_service((_entity('did:plc:x'), 'did:plc:rejected-once'))
+        ).labels
     select_rows.assert_not_awaited()
     assert caplog.text.count('Ignoring untrusted labeler DID: did:plc:rejected-once') == 1
 
@@ -484,11 +523,15 @@ async def test_tokenless_generation_reads_without_fill(async_service, async_engi
     cache.read_deadline = AsyncMock(return_value=None)
     cache.fill = AsyncMock()
     async_service._cache = cache
-    assert set((await async_service.get_from_service((_entity('did:plc:tokenless'), None))).labels) == {'live'}
+    assert set((await async_service.get_from_service((_entity('did:plc:tokenless'), None))).labels) == {
+        'live'
+    }
     cache.fill.assert_not_awaited()
 
 
-async def test_cached_empty_read_is_invalidated_by_write_and_delete(cached_service, async_engine) -> None:
+async def test_cached_empty_read_is_invalidated_by_write_and_delete(
+    cached_service, async_engine
+) -> None:
     uri = 'did:plc:ownwrite'
     key = (_entity(uri), None)
     assert not (await cached_service.get_from_service(key)).labels
@@ -544,7 +587,9 @@ async def test_batch_sql_errors_are_per_uri(async_service, monkeypatch) -> None:
     select_rows.assert_awaited_once()
 
 
-async def test_cached_expiry_is_rechecked_on_each_read(cached_service, async_engine, monkeypatch) -> None:
+async def test_cached_expiry_is_rechecked_on_each_read(
+    cached_service, async_engine, monkeypatch
+) -> None:
     now = datetime.now(timezone.utc)
     uri = 'did:plc:expiresincache'
     await _async_seed(async_engine, uri, 'temporary', exp=now + timedelta(minutes=1))

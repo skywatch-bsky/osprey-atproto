@@ -72,7 +72,10 @@ def test_builders_and_clients_preserve_wire_semantics(
         == label
     )
     assert (
-        tag_event_payload(subject=subject, created_by='did:plc:moderator', tag=value, neg=neg, comment=comment) == tag
+        tag_event_payload(
+            subject=subject, created_by='did:plc:moderator', tag=value, neg=neg, comment=comment
+        )
+        == tag
     )
 
     async def check() -> None:
@@ -81,7 +84,8 @@ def test_builders_and_clients_preserve_wire_semantics(
             asynchronous = AsyncOzoneClient.__new__(AsyncOzoneClient)
             sync._pds_url = asynchronous._pds_url = 'https://ozone.invalid'
             sync._session = SimpleNamespace(
-                get_did=lambda: 'did:plc:moderator', get_headers_with_moderation=lambda: {'authorization': 'test'}
+                get_did=lambda: 'did:plc:moderator',
+                get_headers_with_moderation=lambda: {'authorization': 'test'},
             )
             asynchronous._session = SimpleNamespace(
                 get_did=lambda: 'did:plc:moderator',
@@ -91,10 +95,13 @@ def test_builders_and_clients_preserve_wire_semantics(
             async_post = AsyncMock(return_value=SimpleNamespace(raise_for_status=lambda: None))
             patch.setattr('services.ozone_client.requests.post', sync_post)
             patch.setattr(
-                'services.ozone_client.get_shared_session', AsyncMock(return_value=SimpleNamespace(post=async_post))
+                'services.ozone_client.get_shared_session',
+                AsyncMock(return_value=SimpleNamespace(post=async_post)),
             )
             kwargs = dict(entity_id=entity, neg=neg, comment=comment, cid=cid)
-            sync.add_or_remove_label(**kwargs, action_id=action, label=value, expiration_in_hours=duration)
+            sync.add_or_remove_label(
+                **kwargs, action_id=action, label=value, expiration_in_hours=duration
+            )
             await asynchronous.add_or_remove_label(
                 **kwargs, action_id=action, label=value, expiration_in_hours=duration
             )
@@ -103,7 +110,8 @@ def test_builders_and_clients_preserve_wire_semantics(
             for calls in (sync_post.call_args_list, async_post.call_args_list):
                 assert [call.kwargs['json'] for call in calls] == [label, tag]
                 assert all(
-                    call.args == ('https://ozone.invalid/xrpc/tools.ozone.moderation.emitEvent',) for call in calls
+                    call.args == ('https://ozone.invalid/xrpc/tools.ozone.moderation.emitEvent',)
+                    for call in calls
                 )
                 assert all(call.kwargs['headers'] == {'authorization': 'test'} for call in calls)
 

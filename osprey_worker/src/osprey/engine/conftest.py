@@ -28,7 +28,11 @@ from osprey.engine import shared_constants
 from osprey.engine.ast.sources import SOURCE_ENTRY_POINT_PATH, Sources
 from osprey.engine.ast_validator import validate_sources
 from osprey.engine.ast_validator.base_validator import BaseValidator
-from osprey.engine.ast_validator.validation_context import ValidatedSources, ValidationContext, ValidationFailed
+from osprey.engine.ast_validator.validation_context import (
+    ValidatedSources,
+    ValidationContext,
+    ValidationFailed,
+)
 from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
 from osprey.engine.executor.execution_context import Action, ExecutionResult
 from osprey.engine.executor.execution_graph import compile_execution_graph
@@ -302,7 +306,9 @@ def execute_with_result(udf_registry: UDFRegistry) -> ExecuteWithResultFunction:
                 pass
 
         config_validator = get_config_registry().get_validator()
-        validator_registry = ValidatorRegistry.get_instance().instance_with_additional_validators(config_validator)
+        validator_registry = ValidatorRegistry.get_instance().instance_with_additional_validators(
+            config_validator
+        )
         try:
             validated_sources = validate_sources(sources, udf_registry, validator_registry)
         except ValidationFailed as e:
@@ -401,7 +407,9 @@ def check_failure(check_output: CheckOutputFunction) -> CheckFailureFunction:
 
 def pytest_addoption(parser: 'Parser') -> None:
     parser.addoption(
-        '--write-outputs', action='store_true', help='write checked validator outputs instead of checking them'
+        '--write-outputs',
+        action='store_true',
+        help='write checked validator outputs instead of checking them',
     )
 
 
@@ -421,10 +429,12 @@ def pytest_configure(config: 'Config') -> None:
         'to mock requisite validator results.',
     )
     config.addinivalue_line(
-        'markers', 'use_udf_registry(UDFRegistry()): use a given udf registry during validation/execution'
+        'markers',
+        'use_udf_registry(UDFRegistry()): use a given udf registry during validation/execution',
     )
     config.addinivalue_line(
-        'markers', 'use_osprey_stdlib(): uses the osprey udf stdlib registry during validation/execution.'
+        'markers',
+        'use_osprey_stdlib(): uses the osprey udf stdlib registry during validation/execution.',
     )
     config.addinivalue_line(
         'markers',

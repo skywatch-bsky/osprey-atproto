@@ -7,12 +7,16 @@ from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotate
 from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
 
 pytestmark = [
-    pytest.mark.use_validators([ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]),
+    pytest.mark.use_validators(
+        [ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
+    ),
     pytest.mark.use_osprey_stdlib,
 ]
 
 
-def test_missing_annotation(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_missing_annotation(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation("Foo = JsonData(path='$.foo')")
 

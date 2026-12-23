@@ -43,7 +43,9 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
         self._schema_lock = RLock()
 
         self._known_columns: Set[str] = self._get_schema()
-        logger.info(f'Initialized Clickhouse sink with {len(self._known_columns)} known columns in the schema')
+        logger.info(
+            f'Initialized Clickhouse sink with {len(self._known_columns)} known columns in the schema'
+        )
 
     def will_do_work(self, result: ExecutionResult) -> bool:
         return True
@@ -98,7 +100,11 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
                 val = row.get(col)
                 if val is None and col in self._array_columns:
                     val = []
-                elif val is not None and self._column_types.get(col) == 'Nullable(String)' and not isinstance(val, str):
+                elif (
+                    val is not None
+                    and self._column_types.get(col) == 'Nullable(String)'
+                    and not isinstance(val, str)
+                ):
                     val = str(val)
                 data_row.append(val)
             data_rows.append(data_row)

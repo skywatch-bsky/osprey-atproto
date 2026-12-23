@@ -71,7 +71,9 @@ class CacheGetFloatArguments(CacheArgumentsBase):
 class CacheSetStr(AsyncUDFBase[CacheSetStrArguments, None]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheSetStrArguments) -> None:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheSetStrArguments
+    ) -> None:
         if all(arguments.when_all) is not True:
             return
         await async_cache_client.set(arguments.key, arguments.value, arguments.ttl_seconds)
@@ -80,7 +82,9 @@ class CacheSetStr(AsyncUDFBase[CacheSetStrArguments, None]):
 class CacheSetInt(AsyncUDFBase[CacheSetIntArguments, None]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheSetIntArguments) -> None:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheSetIntArguments
+    ) -> None:
         if all(arguments.when_all) is not True:
             return
         await async_cache_client.set(arguments.key, arguments.value, arguments.ttl_seconds)
@@ -89,7 +93,9 @@ class CacheSetInt(AsyncUDFBase[CacheSetIntArguments, None]):
 class CacheSetFloat(AsyncUDFBase[CacheSetFloatArguments, None]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheSetFloatArguments) -> None:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheSetFloatArguments
+    ) -> None:
         if all(arguments.when_all) is not True:
             return
         await async_cache_client.set(arguments.key, arguments.value, arguments.ttl_seconds)
@@ -98,7 +104,9 @@ class CacheSetFloat(AsyncUDFBase[CacheSetFloatArguments, None]):
 class CacheGetStr(AsyncUDFBase[CacheGetStrArguments, str]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheGetStrArguments) -> str:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheGetStrArguments
+    ) -> str:
         if all(arguments.when_all) is not True:
             return arguments.default
         return await async_cache_client.get_str(arguments.key, arguments.default)
@@ -107,7 +115,9 @@ class CacheGetStr(AsyncUDFBase[CacheGetStrArguments, str]):
 class CacheGetInt(AsyncUDFBase[CacheGetIntArguments, int]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheGetIntArguments) -> int:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheGetIntArguments
+    ) -> int:
         if all(arguments.when_all) is not True:
             return arguments.default
         return await async_cache_client.get_int(arguments.key, arguments.default)
@@ -116,7 +126,9 @@ class CacheGetInt(AsyncUDFBase[CacheGetIntArguments, int]):
 class CacheGetFloat(AsyncUDFBase[CacheGetFloatArguments, float]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheGetFloatArguments) -> float:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheGetFloatArguments
+    ) -> float:
         if all(arguments.when_all) is not True:
             return arguments.default
         return await async_cache_client.get_float(arguments.key, arguments.default)
@@ -125,7 +137,9 @@ class CacheGetFloat(AsyncUDFBase[CacheGetFloatArguments, float]):
 class IncrementWindow(AsyncUDFBase[IncrementWindowArguments, int]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: IncrementWindowArguments) -> int:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: IncrementWindowArguments
+    ) -> int:
         if all(arguments.when_all) is False:
             return 0
         return await async_cache_client.increment_window(
@@ -136,7 +150,9 @@ class IncrementWindow(AsyncUDFBase[IncrementWindowArguments, int]):
 class GetWindowCount(AsyncUDFBase[CacheWindowArgumentsBase, int]):
     timeout = 5.0
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: CacheWindowArgumentsBase) -> int:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: CacheWindowArgumentsBase
+    ) -> int:
         if all(arguments.when_all) is False:
             return 0
         return await async_cache_client.get_window_count(arguments.key, arguments.window_seconds)

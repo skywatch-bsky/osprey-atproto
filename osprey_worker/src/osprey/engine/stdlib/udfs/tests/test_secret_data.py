@@ -45,7 +45,9 @@ def test_secret_read(
         **input_data,
     )
     if is_secret:
-        assert data == {'FoundFoo': True, 'FoundFooIsNone': False}, 'foo should be extracted but not exported'
+        assert data == {'FoundFoo': True, 'FoundFooIsNone': False}, (
+            'foo should be extracted but not exported'
+        )
     else:
         assert data == {
             'FoundFoo': False,

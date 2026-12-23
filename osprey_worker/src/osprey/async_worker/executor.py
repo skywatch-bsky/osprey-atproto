@@ -112,7 +112,6 @@ def _record_udf_metric(
         sentry_sdk.capture_exception(caught_exception)
 
 
-
 def _execute_sync(
     chain: DependencyChain,
     context: ExecutionContext,
@@ -127,7 +126,6 @@ def _execute_sync(
             error_info_.append(NodeErrorInfo(e, chain.executor.node))
         execution_result = Err(None)
     return execution_result
-
 
 
 def _execute_legacy_sync(
@@ -215,7 +213,6 @@ def _execute_legacy_batch_sync(
             type_checked_results.append(Err(None))
 
     return type_checked_results
-
 
 
 async def _execute_async_udf(
@@ -311,7 +308,11 @@ async def _execute_async_batch(
                     metrics.increment(
                         'udf_execution',
                         tags=metric_tags
-                        + [f'udf:{udf.__class__.__name__}', f'exc_name:{exc_name}', 'result:unexpected_failure'],
+                        + [
+                            f'udf:{udf.__class__.__name__}',
+                            f'exc_name:{exc_name}',
+                            'result:unexpected_failure',
+                        ],
                     )
                 type_checked_results.append(Err(None))
                 continue
@@ -319,7 +320,8 @@ async def _execute_async_batch(
                 type_checked_results.append(Ok(udf.check_result_type(result.value)))
                 metrics.increment(
                     'udf_execution',
-                    tags=metric_tags + [f'udf:{udf.__class__.__name__}', 'exc_name:none', 'result:success'],
+                    tags=metric_tags
+                    + [f'udf:{udf.__class__.__name__}', 'exc_name:none', 'result:success'],
                 )
             except Exception as e:
                 if not isinstance(e, NodeFailurePropagationException):
@@ -328,7 +330,6 @@ async def _execute_async_batch(
 
         metrics.increment('udf_execution_batch', tags=metric_tags + ['exc_name:none', 'result:success'])
         return type_checked_results
-
 
 
 async def _enqueue_batches(
@@ -345,7 +346,9 @@ async def _enqueue_batches(
 
     A native async chain can include arguments that this function resolved. Legacy chains include `None`.
     """
-    batch_chains: dict[tuple[type, str, bool], list[tuple[DependencyChain, ArgumentsBase, Any]]] = defaultdict(list)
+    batch_chains: dict[tuple[type, str, bool], list[tuple[DependencyChain, ArgumentsBase, Any]]] = (
+        defaultdict(list)
+    )
     chains_to_remove: list[DependencyChain] = []
 
     for async_chain in ready_async:
@@ -377,7 +380,9 @@ async def _enqueue_batches(
     for _, chains_and_args in batch_chains.items():
         if len(chains_and_args) < 2:
             for chain, resolved_arguments, _ in chains_and_args:
-                if isinstance(chain.executor, CallExecutor) and isinstance(chain.executor._udf, AsyncBatchableUDFBase):
+                if isinstance(chain.executor, CallExecutor) and isinstance(
+                    chain.executor._udf, AsyncBatchableUDFBase
+                ):
                     pre_resolved_by_chain[chain] = resolved_arguments
             continue
 
@@ -402,7 +407,11 @@ async def _enqueue_batches(
             )
         new_batch_tasks[task] = chains
 
-    remaining = [(chain, pre_resolved_by_chain.get(chain)) for chain in ready_async if chain not in chains_to_remove]
+    remaining = [
+        (chain, pre_resolved_by_chain.get(chain))
+        for chain in ready_async
+        if chain not in chains_to_remove
+    ]
     return remaining, new_batch_tasks
 
 
@@ -456,7 +465,9 @@ async def execute(
             finished_batches = [t for t in in_progress_batches if t.done()]
 
             if not ready_sync and not ready_async and not finished_singlets and not finished_batches:
-                all_pending: set[asyncio.Task[Any]] = set(in_progress_singlets.keys()) | set(in_progress_batches.keys())
+                all_pending: set[asyncio.Task[Any]] = set(in_progress_singlets.keys()) | set(
+                    in_progress_batches.keys()
+                )
                 if all_pending:
                     with tracer.start_span('osprey.rules.async_wait_nodes', child_of=parent_tracer_span):
                         done, _ = await asyncio.wait(all_pending, return_when=asyncio.FIRST_COMPLETED)
@@ -485,11 +496,15 @@ async def execute(
                         async_chain.executor._udf, (AsyncUDFBase, AsyncBatchableUDFBase)
                     ):
                         task = asyncio.create_task(
-                            _execute_async_udf(semaphore, async_chain, context, error_infos, pre_resolved_arguments)
+                            _execute_async_udf(
+                                semaphore, async_chain, context, error_infos, pre_resolved_arguments
+                            )
                         )
                     else:
                         task = asyncio.create_task(
-                            _execute_legacy_in_executor(loop, semaphore, async_chain, context, error_infos)
+                            _execute_legacy_in_executor(
+                                loop, semaphore, async_chain, context, error_infos
+                            )
                         )
                     in_progress_singlets[task] = async_chain
 
@@ -515,7 +530,8 @@ async def execute(
         cleanup_waiter = execution_task
         initial_cancelling_count = cleanup_waiter.cancelling()
         self_cancellation = (
-            isinstance(execution_error, asyncio.CancelledError) and initial_cancelling_count > entry_cancelling_count
+            isinstance(execution_error, asyncio.CancelledError)
+            and initial_cancelling_count > entry_cancelling_count
         )
         cancellation_during_cleanup: asyncio.CancelledError | None = None
         if owned_tasks:
@@ -548,7 +564,10 @@ async def execute(
             while cleanup_waiter.cancelling() > initial_cancelling_count:
                 cleanup_waiter.uncancel()
         else:
-            if cancellation_during_cleanup is None and cleanup_waiter.cancelling() > initial_cancelling_count:
+            if (
+                cancellation_during_cleanup is None
+                and cleanup_waiter.cancelling() > initial_cancelling_count
+            ):
                 cancellation_during_cleanup = asyncio.CancelledError()
             if cancellation_during_cleanup is not None:
                 logger.warning(
@@ -559,7 +578,9 @@ async def execute(
         raise
 
     unexpected_error_infos = [
-        error_info for error_info in error_infos if not isinstance(error_info.error, ExpectedUdfException)
+        error_info
+        for error_info in error_infos
+        if not isinstance(error_info.error, ExpectedUdfException)
     ]
     validator_results = execution_graph.validated_sources.validation_results
 
@@ -589,7 +610,9 @@ async def execute(
     metrics.increment('osprey.action_health', tags=action_tags)
     if has_actionable_errors:
         metrics.histogram(
-            'osprey.action_error_count', len(actionable_error_infos), tags=[f'action:{action.action_name}']
+            'osprey.action_error_count',
+            len(actionable_error_infos),
+            tags=[f'action:{action.action_name}'],
         )
 
     trace_id = str(parent_tracer_span.trace_id) if parent_tracer_span else None

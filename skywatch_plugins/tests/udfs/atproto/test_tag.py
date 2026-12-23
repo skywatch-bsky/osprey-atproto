@@ -58,7 +58,10 @@ def test_tag_arguments_cid_declared_with_default():
 def test_tag_to_str_format_unchanged():
     """AC.6: to_str keeps its exact pre-cid format, so serialized feature data does not change shape."""
     effect = AtprotoTagEffect(
-        entity='at://did:plc:author/app.bsky.feed.post/1', cid='bafyrecordcid', tag='sw:test', comment='hello'
+        entity='at://did:plc:author/app.bsky.feed.post/1',
+        cid='bafyrecordcid',
+        tag='sw:test',
+        comment='hello',
     )
 
     assert effect.to_str() == 'at://did:plc:author/app.bsky.feed.post/1|+sw:test|hello'

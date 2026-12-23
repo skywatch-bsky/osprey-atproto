@@ -23,7 +23,11 @@ class OspreyInvariantGeneric(Generic[_T]):
             if typevar.__constraints__ != ():
                 raise TypeError('Cannot provide constraints for parameter to OspreyInvariantGeneric')
             if typevar.__covariant__ is not False:
-                raise TypeError('Parameter to OspreyInvariantGeneric must be invariant, cannot be covariant')
+                raise TypeError(
+                    'Parameter to OspreyInvariantGeneric must be invariant, cannot be covariant'
+                )
             if typevar.__contravariant__ is not False:
-                raise TypeError('Parameter to OspreyInvariantGeneric must be invariant, cannot be contravariant')
+                raise TypeError(
+                    'Parameter to OspreyInvariantGeneric must be invariant, cannot be contravariant'
+                )
         return generic_alias

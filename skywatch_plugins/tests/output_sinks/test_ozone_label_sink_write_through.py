@@ -239,7 +239,9 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
 
     expected_min = before_call + timedelta(hours=expiration_hours)
     expected_max = after_call + timedelta(hours=expiration_hours)
-    assert expected_min <= row_exp <= expected_max, f'Expiration {row.exp} should be within 24 hours from now'
+    assert expected_min <= row_exp <= expected_max, (
+        f'Expiration {row.exp} should be within 24 hours from now'
+    )
 
 
 def test_write_through_without_labeler_did(mock_config: Config, mock_ozone_client: MagicMock) -> None:
@@ -349,7 +351,9 @@ def test_negation_deletes_only_own_label_after_success(
 
 def test_negation_database_failure_is_best_effort(ozone_sink: OzoneLabelSink) -> None:
     effect = AtprotoLabelEffect(entity='did:plc:negation', cid=None, label='spam', comment='', neg=True)
-    with patch.object(ozone_sink_mod, 'scoped_session', side_effect=RuntimeError('database unavailable')):
+    with patch.object(
+        ozone_sink_mod, 'scoped_session', side_effect=RuntimeError('database unavailable')
+    ):
         ozone_sink._apply_label(action_id=9, effect=effect)
     ozone_sink._client.add_or_remove_label.assert_called_once()
 
@@ -392,7 +396,9 @@ async def test_async_sink_routes_successful_emission_to_local_mutation(
         service.delete_label.assert_not_awaited()
         service.write_through_label.assert_not_awaited()
     elif neg:
-        service.delete_label.assert_awaited_once_with(src=_LABELER_DID, uri=effect.entity, val=effect.label)
+        service.delete_label.assert_awaited_once_with(
+            src=_LABELER_DID, uri=effect.entity, val=effect.label
+        )
         service.write_through_label.assert_not_awaited()
     else:
         service.write_through_label.assert_awaited_once()
@@ -449,5 +455,7 @@ async def test_async_sink_write_through_failure_is_swallowed(monkeypatch) -> Non
     config.get_str.return_value = _LABELER_DID
     sink = AsyncOzoneLabelSink(config=config)
 
-    effect = AtprotoLabelEffect(entity='did:plc:boom', label='x', comment='', cid=None, expiration_in_hours=None)
+    effect = AtprotoLabelEffect(
+        entity='did:plc:boom', label='x', comment='', cid=None, expiration_in_hours=None
+    )
     await sink._write_through_label(effect)

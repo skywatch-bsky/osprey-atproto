@@ -53,7 +53,9 @@ def test_returns_whether_the_string_matches(
         ('(foo|bar)', 'claim qux free!', False),
     ),
 )
-def test_regex_map_all_and_any(execute: ExecuteFunction, pattern: str, target: str, should_match: bool) -> None:
+def test_regex_map_all_and_any(
+    execute: ExecuteFunction, pattern: str, target: str, should_match: bool
+) -> None:
     result = execute(
         f"""
         Match_all_true = RegexMatchMap(pattern="{pattern}", target=["{target}", "{target}"], mode="all")
@@ -83,7 +85,11 @@ def test_regex_map_all_and_any(execute: ExecuteFunction, pattern: str, target: s
     ),
 )
 def test_can_be_case_insensitive(
-    execute: ExecuteFunction, pattern: str, target: str, case_insensitive: Optional[bool], should_match: bool
+    execute: ExecuteFunction,
+    pattern: str,
+    target: str,
+    case_insensitive: Optional[bool],
+    should_match: bool,
 ) -> None:
     extra_args = ''
     if case_insensitive is not None:
@@ -92,6 +98,8 @@ def test_can_be_case_insensitive(
     assert result == {'Match': should_match}
 
 
-def test_rejects_invalid_regex(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_rejects_invalid_regex(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Foo = RegexMatch(pattern="(", target="")')

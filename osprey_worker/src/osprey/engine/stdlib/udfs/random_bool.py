@@ -23,11 +23,15 @@ class RandomBool(UDFBase[Arguments, bool]):
             )
         if arguments.percentage.value == 0.0:
             validation_context.add_error(
-                'invalid `percentage`', span=arguments.percentage.argument_span, hint='this will always be `False`'
+                'invalid `percentage`',
+                span=arguments.percentage.argument_span,
+                hint='this will always be `False`',
             )
         if arguments.percentage.value == 1.0:
             validation_context.add_error(
-                'invalid `percentage`', span=arguments.percentage.argument_span, hint='this will always be `True`'
+                'invalid `percentage`',
+                span=arguments.percentage.argument_span,
+                hint='this will always be `True`',
             )
 
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> bool:

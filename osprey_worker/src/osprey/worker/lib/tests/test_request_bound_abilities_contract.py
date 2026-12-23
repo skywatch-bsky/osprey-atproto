@@ -51,5 +51,7 @@ def test_manual_mutation_request_model_satisfies_abilities() -> None:
 def test_event_query_model_satisfies_entity_ability() -> None:
     ability = Ability.validate({'name': 'CAN_VIEW_EVENTS_BY_ENTITY', 'allow_all': True})
     assert isinstance(ability, CanViewEventsByEntity)
-    assert ability._request_is_allowed(EventQueryBase(entity=EntityT(id='did:plc:abc', type='did'))) is True
+    assert (
+        ability._request_is_allowed(EventQueryBase(entity=EntityT(id='did:plc:abc', type='did'))) is True
+    )
     assert ability._request_is_allowed(EventQueryBase()) is False

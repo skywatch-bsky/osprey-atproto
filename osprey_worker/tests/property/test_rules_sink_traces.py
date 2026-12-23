@@ -63,7 +63,9 @@ class TracedContext(VerdictsAckingContext[Action]):
 
 def fake_engine() -> SimpleNamespace:
     sources = SimpleNamespace(hash=lambda: 'test-rules')
-    return SimpleNamespace(execution_graph=SimpleNamespace(validated_sources=SimpleNamespace(sources=sources)))
+    return SimpleNamespace(
+        execution_graph=SimpleNamespace(validated_sources=SimpleNamespace(sources=sources))
+    )
 
 
 @given(
@@ -99,7 +101,9 @@ def test_rules_trace_matches_result_and_ack_contract(steps: list[Step]) -> None:
             if steps[result.index].outcome == 'output-error':
                 raise RuntimeError('output failed')
 
-        sink = AsyncRulesSink(fake_engine(), AsyncStaticInputStream(contexts), SimpleNamespace(push=push), None)
+        sink = AsyncRulesSink(
+            fake_engine(), AsyncStaticInputStream(contexts), SimpleNamespace(push=push), None
+        )
         sink._rules_runner._sampler.sample = lambda action: SampleDecision(
             sample_rate=100,
             drop=steps[action.action_id].outcome == 'sampled',
@@ -141,7 +145,9 @@ async def test_output_completion_gates_verdict_and_ack(stage: str, cancel: bool)
         if stage == 'output':
             await gate()
 
-    sink = AsyncRulesSink(fake_engine(), AsyncStaticInputStream([context]), SimpleNamespace(push=push), None)
+    sink = AsyncRulesSink(
+        fake_engine(), AsyncStaticInputStream([context]), SimpleNamespace(push=push), None
+    )
     sink._rules_runner._sampler.sample = lambda action: SampleDecision(100, False)
     with patch('osprey.async_worker.sinks.sink.rules_sink.async_execute', execute):
         task = asyncio.create_task(sink.run())

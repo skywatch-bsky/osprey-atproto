@@ -20,7 +20,9 @@ class BooleanOperationExecutor(BaseNodeExecutor[BooleanOperation, bool]):
         self.operator: Callable[[Iterator[object]], bool] = _OPERATORS[node.operand.__class__]
 
     def execute(self, execution_context: 'ExecutionContext') -> bool:
-        resolved_values = (execution_context.resolved(n, return_none_for_failed_values=True) for n in self._node.values)
+        resolved_values = (
+            execution_context.resolved(n, return_none_for_failed_values=True) for n in self._node.values
+        )
         return self.operator(resolved_values)
 
     def get_dependent_nodes(self) -> Sequence[ASTNode]:

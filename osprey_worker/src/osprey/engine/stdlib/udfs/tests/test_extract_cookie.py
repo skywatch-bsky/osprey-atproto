@@ -22,13 +22,21 @@ sources = """
 def test_parses_cookies(execute: ExecuteFunction) -> None:
     header = 'foo=hello; bar=goodbye'
     result = execute(sources, data={'http': {'headers': {'Cookie': header}}})
-    assert result == {'HttpCookieHeader': header, 'HttpFooCookieValue': 'hello', 'HttpBarCookieValue': 'goodbye'}
+    assert result == {
+        'HttpCookieHeader': header,
+        'HttpFooCookieValue': 'hello',
+        'HttpBarCookieValue': 'goodbye',
+    }
 
 
 def test_parses_cookies_handles_not_exists(execute: ExecuteFunction) -> None:
     header = 'foo=hello'
     result = execute(sources, data={'http': {'headers': {'Cookie': header}}})
-    assert result == {'HttpCookieHeader': header, 'HttpFooCookieValue': 'hello', 'HttpBarCookieValue': None}
+    assert result == {
+        'HttpCookieHeader': header,
+        'HttpFooCookieValue': 'hello',
+        'HttpBarCookieValue': None,
+    }
 
 
 def test_parses_invalid_cookies(execute: ExecuteFunction) -> None:

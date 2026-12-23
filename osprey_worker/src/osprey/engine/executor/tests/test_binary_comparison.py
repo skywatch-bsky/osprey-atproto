@@ -173,7 +173,9 @@ def test_and(execute: ExecuteFunction, statement: str, expected: bool) -> None:
         ('None', False),
     ],
 )
-def test_optional_null_check_before_comparison(execute: ExecuteFunction, opt_val: object, expected: bool) -> None:
+def test_optional_null_check_before_comparison(
+    execute: ExecuteFunction, opt_val: object, expected: bool
+) -> None:
     """Test that type narrowing works for X != None and X >= 90 pattern."""
     data = execute(
         f"""
@@ -206,7 +208,9 @@ def test_optional_null_check_chained_narrowing(execute: ExecuteFunction) -> None
         ('None', True),
     ],
 )
-def test_optional_or_pattern_null_check(execute: ExecuteFunction, opt_val: object, expected: bool) -> None:
+def test_optional_or_pattern_null_check(
+    execute: ExecuteFunction, opt_val: object, expected: bool
+) -> None:
     """Test that type narrowing works for X == None or X >= 90 pattern."""
     data = execute(
         f"""

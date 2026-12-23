@@ -46,7 +46,9 @@ def test_validate_experiment_result(execute_with_result: ExecuteWithResultFuncti
     )
     """
     data = execute_with_result(experiment)
-    validate_experiment_result = cast(ValidateExperimentsResult, data.validator_results[ValidateExperiments])
+    validate_experiment_result = cast(
+        ValidateExperimentsResult, data.validator_results[ValidateExperiments]
+    )
     assert validate_experiment_result.get_experiment('A') == ExperimentValidationResult(
         'A', [CONTROL_BUCKET, 'b'], [2.5, 2.5], version=1, revision=1, experiment_type='MyEntity'
     )

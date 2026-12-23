@@ -20,7 +20,9 @@ def span(sources: Sources) -> Span:
     'value, expected_value',
     [(-1, 1), (2, -2), (3.1, -3.1)],
 )
-def test_execution_golden_path(span: Span, value: Union[int, float], expected_value: Union[int, float]) -> None:
+def test_execution_golden_path(
+    span: Span, value: Union[int, float], expected_value: Union[int, float]
+) -> None:
     node = UnaryOperation(span=span, operand=Number(value=value, span=span), operator=USub(span=span))
     osprey_unary_executor = OspreyUnaryExecutor(node)
     assert osprey_unary_executor.get_execution_value() == expected_value

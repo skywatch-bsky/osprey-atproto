@@ -39,7 +39,9 @@ def _init_engine() -> AsyncOspreyEngine:
     return AsyncOspreyEngine(
         sources_provider=_resolve_sources_provider(),
         udf_registry=udf_registry,
-        should_yield_during_compilation=config.get_bool('OSPREY_PERIODIC_YIELD_DURING_COMPILATION', False),
+        should_yield_during_compilation=config.get_bool(
+            'OSPREY_PERIODIC_YIELD_DURING_COMPILATION', False
+        ),
     )
 
 

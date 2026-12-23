@@ -11,7 +11,9 @@ from osprey.engine.query_language.udfs.regex_match import RegexMatch
 from osprey.engine.udf.registry import UDFRegistry
 
 pytestmark: List[Callable[[Any], Any]] = [
-    pytest.mark.use_validators([ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]),
+    pytest.mark.use_validators(
+        [ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
+    ),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(RegexMatch)),
 ]
 

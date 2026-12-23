@@ -43,16 +43,21 @@ class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelA
         except Exception as error:
             return label_provider.handle_read_error(key, error)
 
-    async def async_execute(self, execution_context: ExecutionContext, arguments: HasLabelArguments) -> bool:
+    async def async_execute(
+        self, execution_context: ExecutionContext, arguments: HasLabelArguments
+    ) -> bool:
         """look up labels for one entity and optional labeler"""
         label_provider = cast(
-            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels], execution_context.get_udf_helper(self)
+            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels],
+            execution_context.get_udf_helper(self),
         )
         labeler = arguments.labeler.value if arguments.labeler is not None else None
         is_trusted = getattr(label_provider, 'labeler_is_trusted', None)
         if labeler is not None and is_trusted is not None and not is_trusted(labeler):
             return False
-        entity_labels = await self._read_labels(execution_context, label_provider, arguments.entity, labeler)
+        entity_labels = await self._read_labels(
+            execution_context, label_provider, arguments.entity, labeler
+        )
         return self._execute(execution_context, self.get_batchable_arguments(arguments), entity_labels)
 
     def get_batch_routing_key(self, arguments: BatchableHasLabelArguments) -> str:
@@ -67,10 +72,13 @@ class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelA
         """look up labels once for a same-entity, same-labeler batch"""
         unique_keys = {(arg.entity, arg.labeler) for arg in arguments}
         if len(unique_keys) != 1:
-            raise NotImplementedError(f'batch received {len(unique_keys)} unique (entity, labeler) pairs; expected 1')
+            raise NotImplementedError(
+                f'batch received {len(unique_keys)} unique (entity, labeler) pairs; expected 1'
+            )
 
         label_provider = cast(
-            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels], execution_context.get_udf_helper(self)
+            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels],
+            execution_context.get_udf_helper(self),
         )
         entity, labeler = unique_keys.pop()
         is_trusted = getattr(label_provider, 'labeler_is_trusted', None)

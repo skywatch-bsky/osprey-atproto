@@ -70,7 +70,9 @@ class LocalDbLabelsService(LabelsServiceBase):
 
         with scoped_session(database=self._database_name) as session:
             stmt = (
-                select(LabelsModel).where(LabelsModel.uri == entity_key).where(LabelsModel.src.in_(self._labeler_dids))
+                select(LabelsModel)
+                .where(LabelsModel.uri == entity_key)
+                .where(LabelsModel.src.in_(self._labeler_dids))
             )
             rows = session.scalars(stmt).all()
 
@@ -85,7 +87,9 @@ class LocalDbLabelsService(LabelsServiceBase):
 
             return EntityLabels(labels=labels)
 
-    def batch_read_labels(self, entities: Sequence[EntityT[Any]]) -> Sequence[Result[EntityLabels, Exception]]:
+    def batch_read_labels(
+        self, entities: Sequence[EntityT[Any]]
+    ) -> Sequence[Result[EntityLabels, Exception]]:
         if not entities:
             return []
 
@@ -114,7 +118,9 @@ class LocalDbLabelsService(LabelsServiceBase):
             return [Err(e) for _ in entities]
 
     @contextmanager
-    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(
+        self, entity: EntityT[Any]
+    ) -> Generator[EntityLabels, None, None]:
         """
         Atomic read-modify-write with SELECT FOR UPDATE locking.
 
@@ -161,7 +167,9 @@ class LocalDbLabelsService(LabelsServiceBase):
                                     neg=True,
                                 )
                             except Exception as e:
-                                logger.error(f'Failed to remove label {val} from Ozone for {entity_key}: {e}')
+                                logger.error(
+                                    f'Failed to remove label {val} from Ozone for {entity_key}: {e}'
+                                )
 
                         if self._labeler_did:
                             stmt_del = delete(LabelsModel).where(

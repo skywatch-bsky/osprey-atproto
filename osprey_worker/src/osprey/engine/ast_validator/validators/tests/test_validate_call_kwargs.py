@@ -42,7 +42,9 @@ def udf_with_usub() -> Type[UDFBase[Any, Any]]:
 
 
 def test_validate_call_kwargs_with_unary_ops(
-    run_validation: RunValidationFunction, udf_registry: UDFRegistry, udf_with_usub: Type[UDFBase[Any, Any]]
+    run_validation: RunValidationFunction,
+    udf_registry: UDFRegistry,
+    udf_with_usub: Type[UDFBase[Any, Any]],
 ) -> None:
     udf_registry.register(udf_with_usub)
 
@@ -76,7 +78,9 @@ def test_validate_call_kwargs_with_unary_ops_error(
         )
 
 
-def test_validate_unknown_function(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_validate_unknown_function(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Foo = Bar()')
 
@@ -95,17 +99,23 @@ def test_allow_optional_args(run_validation: RunValidationFunction, udf_registry
     run_validation('OptionalArgsUdf(required="hi")')
 
 
-def test_missing_kwarg(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_missing_kwarg(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Foo: str = JsonData()')
 
 
-def test_unknown_keyword_argument(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_unknown_keyword_argument(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Foo: str = JsonData(path=1, bad=1)')
 
 
-def test_missing_keyword_argument(run_validation: RunValidationFunction, check_failure: CheckFailureFunction) -> None:
+def test_missing_keyword_argument(
+    run_validation: RunValidationFunction, check_failure: CheckFailureFunction
+) -> None:
     with check_failure():
         run_validation('Foo: str = JsonData()')
 
@@ -117,7 +127,9 @@ class UnexpectedArgsArguments(ArgumentsBase):
 
 
 class UnexpectedArgsUdfBase:
-    def execute(self, execution_context: ExecutionContext, arguments: UnexpectedArgsArguments) -> List[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: UnexpectedArgsArguments
+    ) -> List[str]:
         return [
             i
             for kv in {
@@ -131,7 +143,11 @@ class UnexpectedArgsUdfBase:
 
 @pytest.mark.parametrize(
     'extra_arguments',
-    [{'required': 'hi'}, {'required': 'hi', 'optional': 'hi'}, {'required': 'hi', 'unexpected': 'world'}],
+    [
+        {'required': 'hi'},
+        {'required': 'hi', 'optional': 'hi'},
+        {'required': 'hi', 'unexpected': 'world'},
+    ],
 )
 def test_allow_unexpected_args(
     extra_arguments: Dict[str, str], execute: ExecuteFunction, udf_registry: UDFRegistry
@@ -166,7 +182,9 @@ def test_allow_unexpected_respects_type(
     udf_registry: UDFRegistry,
 ) -> None:
     @udf_registry.register
-    class ValidatingUnexpectedArgsUdf(UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, List[str]]):
+    class ValidatingUnexpectedArgsUdf(
+        UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, List[str]]
+    ):
         def __init__(self, validation_context: ValidationContext, arguments: UnexpectedArgsArguments):
             assert set(arguments.get_extra_arguments_ast().keys()) == {'unexpected'}
 

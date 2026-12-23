@@ -63,7 +63,9 @@ class TestOzoneLabelModelIsolation:
 
     def test_label_in_ozone_metadata(self):
         """Verify 'label' table IS in the ozone_metadata."""
-        assert 'label' in ozone_metadata.tables, 'label table should be in ozone_metadata for Ozone database operations'
+        assert 'label' in ozone_metadata.tables, (
+            'label table should be in ozone_metadata for Ozone database operations'
+        )
 
     def test_ozone_model_uses_separate_base(self):
         """Verify OzoneLabelModel does not inherit from the shared Model base."""

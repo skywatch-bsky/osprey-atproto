@@ -95,7 +95,9 @@ async def test_handle_updated_sources_keeps_old_graph_on_compile_failure():
     with patch.object(engine, '_compile_execution_graph_sync', side_effect=RuntimeError('boom')):
         await engine._handle_updated_sources()
 
-    assert engine._execution_graph is pre_swap_graph, 'failed compile should not have replaced the existing graph'
+    assert engine._execution_graph is pre_swap_graph, (
+        'failed compile should not have replaced the existing graph'
+    )
 
 
 @pytest.mark.asyncio
@@ -205,13 +207,17 @@ def test_break_old_graph_cycles_evicts_reverted_content_from_ast_cache():
         assert rule_parent_type(old_src.ast_root) == 'Assign'
         assert old_src in parsed_ast_root_cache
 
-        new_src = Source(path=path, contents="Other = Rule(\n    when_all=[False],\n    description='y',\n)\n")
+        new_src = Source(
+            path=path, contents="Other = Rule(\n    when_all=[False],\n    description='y',\n)\n"
+        )
         old_graph = MagicMock(validated_sources=MagicMock(sources=[old_src]))
         new_graph = MagicMock(validated_sources=MagicMock(sources=[new_src]))
 
         AsyncOspreyEngine._break_old_graph_cycles(old_graph, new_graph)
 
-        assert old_src not in parsed_ast_root_cache, 'reverted content left in cache -> parent-nulled Root reused'
+        assert old_src not in parsed_ast_root_cache, (
+            'reverted content left in cache -> parent-nulled Root reused'
+        )
         assert rule_parent_type(Source(path=path, contents=content).ast_root) == 'Assign'
     finally:
         for key in list(parsed_ast_root_cache.keys()):

@@ -64,7 +64,9 @@ def _create_entity_mutation(
     )
 
 
-def _get_label_effects_from_result(result: ExecutionResult) -> Mapping[EntityT[Any], list[EntityLabelMutation]]:
+def _get_label_effects_from_result(
+    result: ExecutionResult,
+) -> Mapping[EntityT[Any], list[EntityLabelMutation]]:
     effects: DefaultDict[EntityT[Any], list[EntityLabelMutation]] = defaultdict(list)
 
     for label_effect in result.effects.get(LabelEffect, []):
@@ -85,7 +87,9 @@ def _get_label_effects_from_result(result: ExecutionResult) -> Mapping[EntityT[A
 
         if dependent_rule:
             entity_mutations.append(
-                _create_entity_mutation(label_effect=label_effect, rule=dependent_rule, expires_at=expires_at)
+                _create_entity_mutation(
+                    label_effect=label_effect, rule=dependent_rule, expires_at=expires_at
+                )
             )
 
         entity_mutations += [

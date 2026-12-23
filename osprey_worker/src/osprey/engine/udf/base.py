@@ -32,7 +32,9 @@ class MethodSpec(BaseModel):
 
     def stub(self) -> str:
         arg_declarations = ', '.join(arg.declaration() for arg in self.argument_specs)
-        arg_param_docstrings = '\n'.join(filter(None, (arg.param_docstring() for arg in self.argument_specs)))
+        arg_param_docstrings = '\n'.join(
+            filter(None, (arg.param_docstring() for arg in self.argument_specs))
+        )
 
         docstring = (self.doc or '').strip()
         if arg_param_docstrings:
@@ -96,7 +98,9 @@ class UDFBase(Generic[Arguments, RValue], ABC):
     def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
         self._rvalue_type_checker: Optional[RValueTypeChecker] = None
 
-    def resolve_arguments(self, execution_context: ExecutionContext, call_executor: 'CallExecutor') -> Arguments:
+    def resolve_arguments(
+        self, execution_context: ExecutionContext, call_executor: 'CallExecutor'
+    ) -> Arguments:
         """Resolves the arguments once all dependent nodes have completed execution. The return value of this function
         is then passed to `execute`, and can be overridden to perform specialized argument resolution behavior within
         a given UDF."""
@@ -146,7 +150,9 @@ class UDFBase(Generic[Arguments, RValue], ABC):
 
     @classmethod
     def has_dynamic_result(cls) -> bool:
-        return cls.get_rvalue_type() is Any or (cls.is_generic() and not cls.get_arguments_type().is_generic())
+        return cls.get_rvalue_type() is Any or (
+            cls.is_generic() and not cls.get_arguments_type().is_generic()
+        )
 
     @classmethod
     def get_substituted_generic_rvalue_type(cls, resolved_typevar_type: type) -> type:
@@ -168,7 +174,9 @@ class UDFBase(Generic[Arguments, RValue], ABC):
 
     def get_resolved_rvalue_type(self, resolved_typevar_type: Optional[type]) -> type:
         if self.has_dynamic_result():
-            assert resolved_typevar_type is None, 'Should not have resolved generic type with dynamic result'
+            assert resolved_typevar_type is None, (
+                'Should not have resolved generic type with dynamic result'
+            )
             assert self._rvalue_type_checker is not None, (
                 'Should have set rvalue type checker if we have a dynamic result.'
             )

@@ -45,7 +45,9 @@ class LabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
         return ENTITY_LABEL_MUTATION_DIMENSION_VALUE(self.entity.type, self.name, self.status)
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
         return LabelEffectsExtractedFeature(effects=cast(List[LabelEffect], values))
 
 

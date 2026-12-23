@@ -85,5 +85,9 @@ def listitem_record_payload(*, repo_did: str, subject_did: str, list_uri: str) -
         'repo': repo_did,
         'collection': 'app.bsky.graph.listitem',
         'validate': True,
-        'record': {'subject': subject_did, 'list': list_uri, 'createdAt': datetime.now(timezone.utc).isoformat()},
+        'record': {
+            'subject': subject_did,
+            'list': list_uri,
+            'createdAt': datetime.now(timezone.utc).isoformat(),
+        },
     }

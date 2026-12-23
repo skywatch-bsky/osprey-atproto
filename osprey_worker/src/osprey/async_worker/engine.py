@@ -98,8 +98,12 @@ class AsyncOspreyEngine:
         # BaseSourcesProvider.set_sources_watcher is typed Callable[[], None], but the
         # async provider (AsyncEtcdSourcesProvider) awaits an awaitable result, so a
         # coroutine callback is valid at runtime. Cast to satisfy the narrower base type.
-        self._sources_provider.set_sources_watcher(cast(Callable[[], None], self._handle_updated_sources))
-        self._config_subkey_handler = ConfigSubkeyHandler(config_registry, self._execution_graph.validated_sources)
+        self._sources_provider.set_sources_watcher(
+            cast(Callable[[], None], self._handle_updated_sources)
+        )
+        self._config_subkey_handler = ConfigSubkeyHandler(
+            config_registry, self._execution_graph.validated_sources
+        )
         self._freeze_resident_graph()
 
     def _compile_execution_graph_sync(self, yield_during_compile: bool = True) -> ExecutionGraph:
@@ -174,7 +178,9 @@ class AsyncOspreyEngine:
 
         self._sources_provider.mark_sources_applied(new_graph.validated_sources.sources.hash())
 
-        log.info(f'Compiled new execution graph for sources={self._sources_provider.get_current_sources().hash()}')
+        log.info(
+            f'Compiled new execution graph for sources={self._sources_provider.get_current_sources().hash()}'
+        )
         self._config_subkey_handler.dispatch_config(self._execution_graph.validated_sources)
 
         self._break_old_graph_cycles(old_graph, new_graph)
@@ -256,7 +262,9 @@ class AsyncOspreyEngine:
     def get_config_subkey(self, model_class: type[ModelT]) -> ModelT:
         return self._config_subkey_handler.get_config_subkey(model_class)
 
-    def watch_config_subkey(self, model_class: type[ModelT], update_callback: Callable[[ModelT], None]) -> None:
+    def watch_config_subkey(
+        self, model_class: type[ModelT], update_callback: Callable[[ModelT], None]
+    ) -> None:
         self._config_subkey_handler.watch_config_subkey(model_class, update_callback)
 
     def get_known_feature_locations(self) -> list[FeatureLocation]:
@@ -291,7 +299,8 @@ class AsyncOspreyEngine:
 
     def get_known_action_names(self) -> set[str]:
         return {
-            Path(source.path).stem for source in self.execution_graph.validated_sources.sources.glob('actions/*.sml')
+            Path(source.path).stem
+            for source in self.execution_graph.validated_sources.sources.glob('actions/*.sml')
         }
 
     def get_rule_to_info_mapping(self) -> dict[str, str]:
@@ -299,7 +308,9 @@ class AsyncOspreyEngine:
 
     def get_feature_name_to_entity_type_mapping(self) -> dict[str, str]:
         """Returns a mapping from 'feature name' -> 'entity type' for each feature that holds an entity."""
-        return self._execution_graph.validated_sources.get_validator_result(FeatureNameToEntityTypeMapping)
+        return self._execution_graph.validated_sources.get_validator_result(
+            FeatureNameToEntityTypeMapping
+        )
 
     def get_post_execution_feature_name_to_value_type_mapping(self) -> dict[str, type]:
         """Returns a mapping from 'feature name' -> 'value type' for each feature."""

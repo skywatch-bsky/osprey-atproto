@@ -491,7 +491,13 @@ async def test_sibling_of_failed_flight_reports_score_unavailable(monkeypatch):
 
 @pytest.mark.parametrize(
     ('status', 'expected'),
-    [(429, 'http_429'), (500, 'http_5xx'), (503, 'http_5xx'), (403, 'http_4xx'), (302, 'malformed_response')],
+    [
+        (429, 'http_429'),
+        (500, 'http_5xx'),
+        (503, 'http_5xx'),
+        (403, 'http_4xx'),
+        (302, 'malformed_response'),
+    ],
 )
 async def test_status_classification(monkeypatch, status, expected):
     session = _json_response(status=status, payload={})
@@ -766,7 +772,9 @@ class _UnreadableBodyResponse:
         (200, None, aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
-async def test_response_is_released_on_every_failure_path(monkeypatch, status, payload, json_error, expected):
+async def test_response_is_released_on_every_failure_path(
+    monkeypatch, status, payload, json_error, expected
+):
     response = _FakeResponse(status, payload, json_error=json_error)
     session = _SessionStub(lambda url, kwargs: _return(response))
     _patch_session(monkeypatch, session)

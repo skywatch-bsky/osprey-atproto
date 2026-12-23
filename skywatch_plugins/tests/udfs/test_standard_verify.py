@@ -110,7 +110,9 @@ async def test_guard_refuses_non_global(monkeypatch):
     async def _loop_gai(hostname, port=None, type=0, **kwargs):
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 0))]
 
-    monkeypatch.setattr(asyncio.get_event_loop.__self__ if False else asyncio, 'new_event_loop', asyncio.new_event_loop)
+    monkeypatch.setattr(
+        asyncio.get_event_loop.__self__ if False else asyncio, 'new_event_loop', asyncio.new_event_loop
+    )
 
     async def fake_resolve(hostname):
         return None
@@ -477,6 +479,7 @@ async def test_redirect_to_different_hostname_gets_its_own_pin(monkeypatch):
 
     server = await _pinned_test_server(monkeypatch, handler)
     try:
+
         async def _resolve(hostname):
             return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', 0))]
 

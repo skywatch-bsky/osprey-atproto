@@ -53,7 +53,9 @@ class ControlledService(AsyncExternalService[int, str | None]):
             raise ServiceFailure(f'failed key {key}')
         return value
 
-    async def batch_get_from_service(self, keys: Sequence[int]) -> Sequence[Result[str | None, Exception]]:
+    async def batch_get_from_service(
+        self, keys: Sequence[int]
+    ) -> Sequence[Result[str | None, Exception]]:
         self.calls.append(tuple(keys))
         self.started.put_nowait(tuple(keys))
         values = [self.value(key) for key in keys]
@@ -70,7 +72,9 @@ class ControlledService(AsyncExternalService[int, str | None]):
 
 
 @asynccontextmanager
-async def service_trace(service: ControlledService) -> AsyncIterator[ExternalServiceAccessor[int, str | None]]:
+async def service_trace(
+    service: ControlledService,
+) -> AsyncIterator[ExternalServiceAccessor[int, str | None]]:
     baseline = asyncio.all_tasks()
     try:
         yield ExternalServiceAccessor(service)
@@ -118,7 +122,9 @@ async def test_key_histories_match_cache_model(history: list[tuple[str, list[int
 
 
 @given(key=KEYS, waiters=st.integers(min_value=1, max_value=5), cancel_owner=st.booleans())
-async def test_single_flight_survives_caller_cancellation(key: int, waiters: int, cancel_owner: bool) -> None:
+async def test_single_flight_survives_caller_cancellation(
+    key: int, waiters: int, cancel_owner: bool
+) -> None:
     service = ControlledService()
     async with service_trace(service) as accessor:
         owner = asyncio.create_task(accessor.get(key))
@@ -141,7 +147,9 @@ async def test_single_flight_survives_caller_cancellation(key: int, waiters: int
 
 @given(keys=st.lists(KEYS, min_size=1, max_size=8), cancel_batch=st.booleans())
 @example(keys=[0, 0, 1, 0], cancel_batch=True)
-async def test_batch_duplicates_share_inflight_work_with_single_reads(keys: list[int], cancel_batch: bool) -> None:
+async def test_batch_duplicates_share_inflight_work_with_single_reads(
+    keys: list[int], cancel_batch: bool
+) -> None:
     service = ControlledService()
     async with service_trace(service) as accessor:
         batch = asyncio.create_task(accessor.batch_get(keys))
@@ -209,7 +217,9 @@ async def test_cancelled_refresh_still_replaces_cached_value(key: int, once: boo
 
 
 @given(key=KEYS, batch_first=st.booleans())
-async def test_expiration_during_inflight_read_does_not_mix_replacement_results(key: int, batch_first: bool) -> None:
+async def test_expiration_during_inflight_read_does_not_mix_replacement_results(
+    key: int, batch_first: bool
+) -> None:
     class Clock:
         current = datetime(2026, 1, 1)
 
@@ -308,7 +318,9 @@ async def test_count_error_once_only_suppresses_followers_of_single_read(key: in
 
 @given(
     ttl_seconds=st.sampled_from((None, -1, 0, 1, 3)),
-    history=st.lists(st.tuples(st.integers(min_value=0, max_value=4), KEYS, st.booleans()), min_size=1, max_size=20),
+    history=st.lists(
+        st.tuples(st.integers(min_value=0, max_value=4), KEYS, st.booleans()), min_size=1, max_size=20
+    ),
 )
 @example(ttl_seconds=1, history=[(0, 0, False), (1, 0, True), (1, 0, False)])
 @example(ttl_seconds=0, history=[(0, 0, False), (0, 0, True), (1, 0, False)])
@@ -332,7 +344,8 @@ async def test_ttl_histories_use_creation_time_and_strict_expiration(
                 Clock.current += timedelta(seconds=advance)
                 previous = model.get(key)
                 if previous is None or (
-                    ttl_seconds is not None and (Clock.current - previous[0]).total_seconds() > ttl_seconds
+                    ttl_seconds is not None
+                    and (Clock.current - previous[0]).total_seconds() > ttl_seconds
                 ):
                     reads[key] += 1
                     model[key] = (Clock.current, f'{key}:read-{reads[key]}')

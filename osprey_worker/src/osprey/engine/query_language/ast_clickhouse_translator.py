@@ -119,7 +119,8 @@ class ClickhouseTranslator(BaseAstTranslator):
                 return f'{left_col} != {right_col}'
             else:
                 raise ClickhouseTransformException(
-                    node.comparator, 'When comparing two features, only the `==` and `!=` operators are supported'
+                    node.comparator,
+                    'When comparing two features, only the `==` and `!=` operators are supported',
                 )
 
         dim = get_comparison_dimension(node)
@@ -131,7 +132,9 @@ class ClickhouseTranslator(BaseAstTranslator):
             elif isinstance(node.comparator, grammar.NotEquals):
                 return f'{dim} IS NOT NULL'
             else:
-                raise ClickhouseTransformException(node, 'NULL comparisons only support `==` and `!=` operators')
+                raise ClickhouseTransformException(
+                    node, 'NULL comparisons only support `==` and `!=` operators'
+                )
 
         if isinstance(node.comparator, grammar.Equals):
             param = self._add_param(val)
@@ -186,7 +189,9 @@ class ClickhouseTranslator(BaseAstTranslator):
             self._params[param_name] = val
             return f'{dim} IN {{{param_name}}}'
         else:
-            raise ClickhouseTransformException(node, 'Invalid "IN" comparison value type, must be string or list')
+            raise ClickhouseTransformException(
+                node, 'Invalid "IN" comparison value type, must be string or list'
+            )
 
     def transform_UnaryOperation(self, node: grammar.UnaryOperation) -> str:
         """Transform unary operations into a SQL where"""

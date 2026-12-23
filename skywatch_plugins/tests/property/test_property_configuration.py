@@ -29,5 +29,9 @@ def test_property_target_inventory() -> None:
         'clickhouse': 'ClickHouse sink',
     }
     filenames = tuple(path.name for path in property_root.glob('test_*.py'))
-    missing = [description for term, description in target_terms.items() if not any(term in name for name in filenames)]
+    missing = [
+        description
+        for term, description in target_terms.items()
+        if not any(term in name for name in filenames)
+    ]
     assert not missing, f'missing property targets: {missing}'

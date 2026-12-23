@@ -76,17 +76,37 @@ _TRANSLATION_RULES = [
 @pytest.mark.parametrize(
     ('query', 'sql', 'params'),
     [
-        pytest.param("UserName == 'kitten'", 'UserName = {param_0: String}', {'param_0': 'kitten'}, id='string-equals'),
         pytest.param(
-            "UserName != 'bunny'", 'UserName != {param_0: String}', {'param_0': 'bunny'}, id='string-not-equals'
+            "UserName == 'kitten'",
+            'UserName = {param_0: String}',
+            {'param_0': 'kitten'},
+            id='string-equals',
+        ),
+        pytest.param(
+            "UserName != 'bunny'",
+            'UserName != {param_0: String}',
+            {'param_0': 'bunny'},
+            id='string-not-equals',
         ),
         pytest.param('NumPaws == 4', 'NumPaws = {param_0: Int64}', {'param_0': 4}, id='int-equals'),
-        pytest.param('NumPaws == -1', 'NumPaws = {param_0: Int64}', {'param_0': -1}, id='negated-int-equals'),
-        pytest.param('Ratio >= 1.5', 'Ratio >= {param_0: Float64}', {'param_0': 1.5}, id='float-greater-than-equals'),
         pytest.param(
-            '-10.0 > Ratio', 'Ratio > {param_0: Float64}', {'param_0': -10.0}, id='reversed-negated-float-greater-than'
+            'NumPaws == -1', 'NumPaws = {param_0: Int64}', {'param_0': -1}, id='negated-int-equals'
         ),
-        pytest.param('Enabled == True', 'Enabled = {param_0: Int64}', {'param_0': 1}, id='boolean-casts-to-int64'),
+        pytest.param(
+            'Ratio >= 1.5',
+            'Ratio >= {param_0: Float64}',
+            {'param_0': 1.5},
+            id='float-greater-than-equals',
+        ),
+        pytest.param(
+            '-10.0 > Ratio',
+            'Ratio > {param_0: Float64}',
+            {'param_0': -10.0},
+            id='reversed-negated-float-greater-than',
+        ),
+        pytest.param(
+            'Enabled == True', 'Enabled = {param_0: Int64}', {'param_0': 1}, id='boolean-casts-to-int64'
+        ),
         pytest.param('NumPaws == None', 'NumPaws IS NULL', {}, id='null-equals'),
         pytest.param('NumPaws != None', 'NumPaws IS NOT NULL', {}, id='null-not-equals'),
         pytest.param('NumPaws == NumEars', 'NumPaws = NumEars', {}, id='feature-equals-feature'),
@@ -98,9 +118,14 @@ _TRANSLATION_RULES = [
             id='string-in-feature',
         ),
         pytest.param(
-            "'spam' in Tags", 'has(Tags, {param_0: String})', {'param_0': 'spam'}, id='string-in-array-feature'
+            "'spam' in Tags",
+            'has(Tags, {param_0: String})',
+            {'param_0': 'spam'},
+            id='string-in-array-feature',
         ),
-        pytest.param('NumPaws in [1, 2, 3]', 'NumPaws IN {param_0}', {'param_0': [1, 2, 3]}, id='feature-in-list'),
+        pytest.param(
+            'NumPaws in [1, 2, 3]', 'NumPaws IN {param_0}', {'param_0': [1, 2, 3]}, id='feature-in-list'
+        ),
         pytest.param(
             'NumPaws in [-1, -2]',
             'NumPaws IN {param_0}',
@@ -113,7 +138,12 @@ _TRANSLATION_RULES = [
             {'param_0': [['a'], ['b']]},
             id='nested-list-values',
         ),
-        pytest.param('NumPaws not in [1]', 'NOT (NumPaws IN {param_0})', {'param_0': [1]}, id='feature-not-in-list'),
+        pytest.param(
+            'NumPaws not in [1]',
+            'NOT (NumPaws IN {param_0})',
+            {'param_0': [1]},
+            id='feature-not-in-list',
+        ),
         pytest.param(
             "not UserName == 'kitten'",
             'NOT (UserName = {param_0: String})',
@@ -154,7 +184,10 @@ def test_clickhouse_comparison_translation(
     ],
 )
 def test_clickhouse_comparison_translation_rejects_invalid_input(
-    make_rules_sources: MakeRulesSourcesFunction, query: str, message: str, node_type: type[grammar.ASTNode]
+    make_rules_sources: MakeRulesSourcesFunction,
+    query: str,
+    message: str,
+    node_type: type[grammar.ASTNode],
 ) -> None:
     rules = make_rules_sources(_TRANSLATION_RULES)
     validated = parse_query_to_validated_ast(query, rules)

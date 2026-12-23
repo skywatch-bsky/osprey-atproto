@@ -24,7 +24,9 @@ class OspreyUnaryExecutor:
 
     def _execute_unary_operation(self) -> Union[int, float]:
         if self._validate_unary_operation():
-            assert isinstance(self._node.operand, self._valid_unary_ops_to_type[self._node.operator.__class__])
+            assert isinstance(
+                self._node.operand, self._valid_unary_ops_to_type[self._node.operator.__class__]
+            )
             executed_value: Union[int, float] = _UNARY_OPERATORS[self._node.operator.__class__](
                 self._node.operand.value
             )

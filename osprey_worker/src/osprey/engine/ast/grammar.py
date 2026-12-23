@@ -82,7 +82,9 @@ class Span:
     _ast_node: Optional['ASTNode'] = None
 
     def __repr__(self) -> str:
-        return f'<Span source={self.source.path} start_line={self.start_line} start_pos={self.start_pos}>'
+        return (
+            f'<Span source={self.source.path} start_line={self.start_line} start_pos={self.start_pos}>'
+        )
 
     @property
     def ast_node(self) -> 'ASTNode':
@@ -259,7 +261,9 @@ class Name(Expression, IsExtractable):
         else:
             return self.identifier
 
-    def set_source_annotation(self, annotation: Union[None, 'Annotation', 'AnnotationWithVariants']) -> None:
+    def set_source_annotation(
+        self, annotation: Union[None, 'Annotation', 'AnnotationWithVariants']
+    ) -> None:
         self._source_annotation = annotation
 
     @property

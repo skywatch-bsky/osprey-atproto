@@ -21,7 +21,9 @@ class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):
 
     category = UdfCategories.STRING
 
-    def execute(self, execution_context: ExecutionContext, arguments: DidFromUriArguments) -> Optional[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: DidFromUriArguments
+    ) -> Optional[str]:
         if not arguments.uri:
             return None
 

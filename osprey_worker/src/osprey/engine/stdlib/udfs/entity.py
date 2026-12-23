@@ -27,7 +27,9 @@ class Entity(OspreyInvariantGeneric[_T], UDFBase[EntityArguments[_T], EntityT[_T
 
     category = UdfCategories.ENTITY
 
-    def execute(self, execution_context: ExecutionContext, arguments: EntityArguments[_T]) -> EntityT[_T]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: EntityArguments[_T]
+    ) -> EntityT[_T]:
         return EntityT(arguments.type.value, arguments.id)
 
 
@@ -51,7 +53,9 @@ class EntityJson(OspreyInvariantGeneric[_T], UDFBase[EntityJsonArguments, Entity
         assert isinstance(self._rvalue_type_checker, EntityTypeChecker)
         return self._rvalue_type_checker.inner_type
 
-    def execute(self, execution_context: ExecutionContext, arguments: EntityJsonArguments) -> EntityT[_T]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: EntityJsonArguments
+    ) -> EntityT[_T]:
         value = json_utils.get_from_data(
             self._expr,
             execution_context.get_data(),

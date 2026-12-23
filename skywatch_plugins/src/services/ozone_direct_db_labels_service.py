@@ -72,7 +72,9 @@ class OzoneDirectDbLabelsService(LabelsServiceBase):
         return EntityLabels(labels=labels)
 
     @contextmanager
-    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(
+        self, entity: EntityT[Any]
+    ) -> Generator[EntityLabels, None, None]:
         """Yield the current labels; on exit emit an Ozone negation for each
         removed label and an addition for each added label (action_id=0).
         Emit failures are not handled: unregistered legacy implementation,

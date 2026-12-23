@@ -82,7 +82,8 @@ class ValidateDynamicCallsHaveAnnotatedRValue(SourceValidator):
 
         if udf_class.is_generic():
             compatible_type_result = is_compatible_type(
-                rvalue_type_checker.to_typing_type(), udf_class.get_substituted_generic_rvalue_type(AnyType)
+                rvalue_type_checker.to_typing_type(),
+                udf_class.get_substituted_generic_rvalue_type(AnyType),
             )
             if compatible_type_result.is_err():
                 compatible_type_result.unwrap_err().add_error(self.context, assign.annotation.span)

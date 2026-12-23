@@ -87,7 +87,9 @@ def test_dynamic_log_sampler_stays_below_target_max():
     target_max = 1000
 
     def run_test(i: int) -> bool:
-        sampler = DynamicLogSampler(target_max_logs_per_minute=target_max, target_max_errors_per_minute=i)
+        sampler = DynamicLogSampler(
+            target_max_logs_per_minute=target_max, target_max_errors_per_minute=i
+        )
 
         assert sampler.probability == 1.0
         assert sampler._should_log() is True

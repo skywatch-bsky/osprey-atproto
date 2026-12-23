@@ -39,7 +39,9 @@ _T2 = TypeVar('_T2')
         (Optional[_T], Optional[str], str),
     ],
 )
-def test_get_typevar_substitution(generic_type: type, resolved_type: type, expected_typevar_type: type) -> None:
+def test_get_typevar_substitution(
+    generic_type: type, resolved_type: type, expected_typevar_type: type
+) -> None:
     assert get_typevar_substitution(generic_type, resolved_type) == expected_typevar_type
 
 

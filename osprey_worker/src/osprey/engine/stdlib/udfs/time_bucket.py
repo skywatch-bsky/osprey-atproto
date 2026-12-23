@@ -74,4 +74,6 @@ class GetSnowflakeBucket(UDFBase[SnowflakeArguments, int]):
 
     def execute(self, execution_context: ExecutionContext, arguments: SnowflakeArguments) -> int:
         snowflake_timestamp_seconds = int(Snowflake(arguments.snowflake).to_timestamp())
-        return snowflake_timestamp_seconds - (snowflake_timestamp_seconds % arguments.granularity_seconds.value)
+        return snowflake_timestamp_seconds - (
+            snowflake_timestamp_seconds % arguments.granularity_seconds.value
+        )

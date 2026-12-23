@@ -24,4 +24,6 @@ def test_bulk_label_analytics_surface_is_removed() -> None:
             continue
         contents = path.read_text(errors='replace')
         assert 'BULK_LABEL_JOB' not in contents, f'BULK_LABEL_JOB resurfaced in {path}'
-        assert 'OspreyBulkJobAnalyticsEvent' not in contents, f'OspreyBulkJobAnalyticsEvent resurfaced in {path}'
+        assert 'OspreyBulkJobAnalyticsEvent' not in contents, (
+            f'OspreyBulkJobAnalyticsEvent resurfaced in {path}'
+        )

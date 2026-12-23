@@ -34,7 +34,9 @@ def test_call(execute: ExecuteFunction) -> None:
     assert data == {'Ret': 3, 'Ret2': 15, 'Ret3': 13}
 
 
-def test_dynamic_result_coerces_type(udf_registry: UDFRegistry, execute_with_result: ExecuteWithResultFunction) -> None:
+def test_dynamic_result_coerces_type(
+    udf_registry: UDFRegistry, execute_with_result: ExecuteWithResultFunction
+) -> None:
     class Test(UDFBase[ArgumentsBase, Any]):
         def execute(self, execution_context: ExecutionContext, arguments: ArgumentsBase) -> Any:
             return 1
@@ -58,7 +60,9 @@ def test_dynamic_result_coerces_type(udf_registry: UDFRegistry, execute_with_res
     )
 
 
-def test_uses_default_value_if_no_other_provided(udf_registry: UDFRegistry, execute: ExecuteFunction) -> None:
+def test_uses_default_value_if_no_other_provided(
+    udf_registry: UDFRegistry, execute: ExecuteFunction
+) -> None:
     class OptionalArgsArguments(ArgumentsBase):
         required: str
         optional: str = 'hello'

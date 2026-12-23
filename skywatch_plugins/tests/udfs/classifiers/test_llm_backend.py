@@ -351,7 +351,9 @@ class TestPromptContract:
 
     def test_user_message_byte_exact(self):
         msg = _build_user_message(INSTRUCT, QUERY_INTOLERANCE, DOCUMENT)
-        assert msg == (f'<Instruct>: {INSTRUCT}\n\n<Query>: {QUERY_INTOLERANCE}\n\n<Document>: {DOCUMENT}')
+        assert msg == (
+            f'<Instruct>: {INSTRUCT}\n\n<Query>: {QUERY_INTOLERANCE}\n\n<Document>: {DOCUMENT}'
+        )
 
     def test_document_last(self):
         msg = _build_user_message(INSTRUCT, QUERY_INTOLERANCE, DOCUMENT)
@@ -960,8 +962,14 @@ class TestFailOpenIntegrity:
         [
             pytest.param({}, 'malformed_response', id='missing-choices'),
             pytest.param({'choices': []}, 'malformed_response', id='empty-choices'),
-            pytest.param({'choices': [{'message': {'content': 'yes'}}]}, 'malformed_response', id='missing-logprobs'),
-            pytest.param({'choices': [{'logprobs': {'content': []}}]}, 'malformed_response', id='empty-content'),
+            pytest.param(
+                {'choices': [{'message': {'content': 'yes'}}]},
+                'malformed_response',
+                id='missing-logprobs',
+            ),
+            pytest.param(
+                {'choices': [{'logprobs': {'content': []}}]}, 'malformed_response', id='empty-content'
+            ),
             pytest.param(
                 {'choices': [{'logprobs': {'content': [{'top_logprobs': []}]}}]},
                 'missing_label_logprob',
@@ -1114,7 +1122,12 @@ class TestTopkMode:
     async def test_normalized_duplicate_variants_fail_open(self):
         """'yes' and ' Yes' normalize identically — a duplicate spelling is
         hostile (amplification), not two independent variants."""
-        top = [_lp_entry('yes', -0.5), _lp_entry(' Yes', -2.0), _lp_entry('no', -3.0), _lp_entry('No', -4.0)]
+        top = [
+            _lp_entry('yes', -0.5),
+            _lp_entry(' Yes', -2.0),
+            _lp_entry('no', -3.0),
+            _lp_entry('No', -4.0),
+        ]
         backend, _ = self._topk_backend(_resp(200, _completion(top)))
         result = await backend.evaluate(DOCUMENT)
         assert result.score is None
@@ -1147,7 +1160,9 @@ class TestTopkMode:
         )
         topk_top = [_lp_entry('yes.', -0.1), _lp_entry('no', -5.0), _lp_entry('yes', -2.0)]
         topk_backend, _ = self._topk_backend(_resp(200, _completion(topk_top)))
-        expected_topk = _compute_binary_score(llm_mod._logsumexp([-0.1, -2.0]), llm_mod._logsumexp([-5.0]))
+        expected_topk = _compute_binary_score(
+            llm_mod._logsumexp([-0.1, -2.0]), llm_mod._logsumexp([-5.0])
+        )
         assert (await topk_backend.evaluate(DOCUMENT)).score == pytest.approx(expected_topk, rel=1e-12)
 
     async def test_invalid_scoring_value_falls_back_to_exact(self):
@@ -1238,7 +1253,9 @@ class TestHttpLayer:
         assert len(session.post.call_log) == 1
 
     async def test_connect_timeout_classified_distinctly(self):
-        session = _routed_session([(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), asyncio.TimeoutError()))])
+        session = _routed_session(
+            [(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), asyncio.TimeoutError()))]
+        )
         backend = _make_backend(session=session, scoring='topk')
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'connect_timeout'
@@ -1273,7 +1290,9 @@ class TestHttpLayer:
         """A direct ``resolve`` (no aggregate budget) wires the tokenize POST
         with the read_timeout clamped — total and connect alike."""
         tokens = llm_mod._LabelTokens()
-        session = _routed_session([(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())])
+        session = _routed_session(
+            [(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())]
+        )
         yes_id, no_id = await tokens.resolve(
             TOKENIZE_URL,
             'mistralai/Shieldstral-1.0-3B',
@@ -1407,7 +1426,9 @@ class TestMemoAndSingleFlight:
     async def test_concurrent_same_kind_siblings_share_one_request(self):
         resp = MagicMock()
         resp.status = 200
-        base_json = AsyncMock(return_value=_completion([_lp_entry(YES_KEY, -0.1), _lp_entry(NO_KEY, -5.0)]))
+        base_json = AsyncMock(
+            return_value=_completion([_lp_entry(YES_KEY, -0.1), _lp_entry(NO_KEY, -5.0)])
+        )
 
         async def delayed_json():
             await asyncio.sleep(0.05)
@@ -1642,7 +1663,9 @@ class TestCircuitBreakerInteraction:
 class TestInFlightAndDuration:
     async def test_in_flight_tracks_enter_exit_and_high_water(self):
         samples = []
-        backend, _ = _exact_session(_exact_success_resp(), publish_in_flight=lambda c, h: samples.append((c, h)))
+        backend, _ = _exact_session(
+            _exact_success_resp(), publish_in_flight=lambda c, h: samples.append((c, h))
+        )
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         current, high = backend._in_flight.snapshot()
@@ -1773,13 +1796,18 @@ class TestLabelTokenConcurrency:
             if prompt == 'yes':
                 await barrier.wait()
             await asyncio.sleep(0)
-            ids = {'model-a': {'yes': [YES_ID], 'no': [NO_ID]}, 'model-b': {'yes': [13060], 'no': [2651]}}
+            ids = {
+                'model-a': {'yes': [YES_ID], 'no': [NO_ID]},
+                'model-b': {'yes': [13060], 'no': [2651]},
+            }
             return _resp(200, {'tokens': list(ids[model][prompt])})
 
         def completion_route(url, json=None, **kwargs):
             if json['model'] == 'model-a':
                 return _exact_success_resp()
-            b_completion = _completion([_lp_entry('token_id:13060', -0.1), _lp_entry('token_id:2651', -5.0)])
+            b_completion = _completion(
+                [_lp_entry('token_id:13060', -0.1), _lp_entry('token_id:2651', -5.0)]
+            )
             return _resp(200, b_completion)
 
         session = _routed_session([(TOKENIZE_URL, tokenize_route), (ENDPOINT, completion_route)])
@@ -1887,7 +1915,9 @@ class TestLabelTokenConcurrency:
         assert loop.time() - t0 < 1.0
         gate.set()
         assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
-        assert await tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None) == (
+        assert await tokens.resolve(
+            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
+        ) == (
             YES_ID,
             NO_ID,
         )
@@ -1929,7 +1959,9 @@ class TestLabelTokenConcurrency:
             await asyncio.wait_for(waiter, 5.0)
         gate.set()
         assert (await asyncio.wait_for(owner, 5.0)) == (YES_ID, NO_ID)
-        assert await tokens.resolve(TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None) == (
+        assert await tokens.resolve(
+            TOKENIZE_URL, 'model', session, {}, 10.0, lambda: True, lambda outcome: None
+        ) == (
             YES_ID,
             NO_ID,
         )
@@ -2103,7 +2135,9 @@ class TestAggregateExactBudget:
             lambda outcome: None,
         )
 
-        backend = _make_backend(session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens)
+        backend = _make_backend(
+            session=_routed_session([]), clock=clock, breaker=breaker, label_tokens=tokens
+        )
         result = await backend.evaluate('fresh text')
         assert result.outcome == 'read_timeout'
         assert result.score is None
@@ -2150,7 +2184,9 @@ class TestAggregateExactBudget:
         retry), and issues exactly one tokenize POST."""
         clock = FakeClock(1000.0)
         tokens = llm_mod._LabelTokens(clock=clock)
-        session = _routed_session([(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())])
+        session = _routed_session(
+            [(TOKENIZE_URL, _tokenize_handler()), (ENDPOINT, _exact_success_resp())]
+        )
         backend = _make_backend(session=session, clock=clock, label_tokens=tokens)
         assert (await backend.evaluate(DOCUMENT)).score is not None
 
@@ -2191,7 +2227,9 @@ class TestAggregateExactBudget:
             def __call__(self):
                 raise RuntimeError('clock down')
 
-        backend, session = _exact_session(_exact_success_resp(), clock=ExplodingClock(), memo=ScoreMemo())
+        backend, session = _exact_session(
+            _exact_success_resp(), clock=ExplodingClock(), memo=ScoreMemo()
+        )
         result = await backend.evaluate(DOCUMENT)
         assert result.score is not None
         assert [kwargs['timeout'].total for _, kwargs in session.post.call_log] == [10.0, 10.0, 10.0]
@@ -2261,7 +2299,10 @@ class TestResponseRelease:
         session = _routed_session(
             [
                 (TOKENIZE_URL, _tracked_handler(responses, _tokenize_handler())),
-                (ENDPOINT, _tracked_handler(responses, lambda url, json=None, **kwargs: _resp(status, {}))),
+                (
+                    ENDPOINT,
+                    _tracked_handler(responses, lambda url, json=None, **kwargs: _resp(status, {})),
+                ),
             ]
         )
         backend = _make_backend(session=session)
@@ -2299,7 +2340,9 @@ class TestResponseRelease:
             [
                 (
                     TOKENIZE_URL,
-                    _tracked_handler(responses_tokenize, lambda url, json=None, **kwargs: _resp(429, {})),
+                    _tracked_handler(
+                        responses_tokenize, lambda url, json=None, **kwargs: _resp(429, {})
+                    ),
                 ),
                 (ENDPOINT, _exact_success_resp()),
             ]
@@ -2316,7 +2359,10 @@ class TestResponseRelease:
         session = _routed_session(
             [
                 (TOKENIZE_URL, _tracked_handler(responses_tokenize, _tokenize_handler())),
-                (ENDPOINT, _tracked_handler(responses, lambda url, json=None, **kwargs: _exact_success_resp())),
+                (
+                    ENDPOINT,
+                    _tracked_handler(responses, lambda url, json=None, **kwargs: _exact_success_resp()),
+                ),
             ]
         )
         backend = _make_backend(session=session)
@@ -2375,7 +2421,9 @@ class TestResponseRelease:
         connector = aiohttp.TCPConnector(limit=1)
         session = aiohttp.ClientSession(connector=connector)
         try:
-            backend = _make_backend(_spec(base_url=f'http://127.0.0.1:{server.port}/v1'), session=session)
+            backend = _make_backend(
+                _spec(base_url=f'http://127.0.0.1:{server.port}/v1'), session=session
+            )
             result = await asyncio.wait_for(backend.evaluate(DOCUMENT), timeout=10.0)
             assert result.score is not None
             assert result.duration is not None

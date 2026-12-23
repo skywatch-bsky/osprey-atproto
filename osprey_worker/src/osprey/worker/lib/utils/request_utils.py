@@ -34,13 +34,17 @@ class SessionWithRetries:
         session.mount(
             'https://',
             requests.adapters.HTTPAdapter(
-                pool_connections=pool_connections, pool_maxsize=pool_maxsize, max_retries=connection_retries
+                pool_connections=pool_connections,
+                pool_maxsize=pool_maxsize,
+                max_retries=connection_retries,
             ),
         )
         session.mount(
             'http://',
             requests.adapters.HTTPAdapter(
-                pool_connections=pool_connections, pool_maxsize=pool_maxsize, max_retries=connection_retries
+                pool_connections=pool_connections,
+                pool_maxsize=pool_maxsize,
+                max_retries=connection_retries,
             ),
         )
 

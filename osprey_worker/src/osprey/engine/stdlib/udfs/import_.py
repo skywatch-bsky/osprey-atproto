@@ -35,7 +35,9 @@ class Import(UDFBase[Arguments, None]):
             import_source_names.append(node.value)
             if not source:
                 validation_context.add_error(
-                    message=f'imported file: {node.value} not found', span=node.span, hint='import attempted here'
+                    message=f'imported file: {node.value} not found',
+                    span=node.span,
+                    hint='import attempted here',
                 )
             else:
                 assert node.span is not None

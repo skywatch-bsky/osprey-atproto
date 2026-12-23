@@ -8,7 +8,9 @@ import pytest
 
 _SOURCE = Path(__file__).parents[2] / 'src'
 _SERVICE_MODULES = tuple(
-    'services.' + path.stem for path in sorted((_SOURCE / 'services').glob('*.py')) if path.stem != '__init__'
+    'services.' + path.stem
+    for path in sorted((_SOURCE / 'services').glob('*.py'))
+    if path.stem != '__init__'
 )
 
 

@@ -22,7 +22,9 @@ def test_default_custom_extracted_features():
     action_id = ActionIdExtractedFeature(action_id=1)
     action_id_packed = 1
 
-    timestamp = TimestampExtractedFeature(timestamp=datetime.datetime.fromisoformat('2025-04-16T00:00:00'))
+    timestamp = TimestampExtractedFeature(
+        timestamp=datetime.datetime.fromisoformat('2025-04-16T00:00:00')
+    )
     timestamp_packed = '2025-04-16T00:00:00'
 
     error_count = ErrorCountExtractedFeature(error_count=5)
@@ -49,8 +51,12 @@ class TestEffect(EffectToCustomExtractedFeatureBase[List[str]]):
     value: str
 
     @classmethod
-    def build_custom_extracted_feature_from_list(cls, values: List[Self]) -> CustomExtractedFeature[List[str]]:
-        return TestEffectsExtractedFeature(values=[value for value in values if isinstance(value, TestEffect)])
+    def build_custom_extracted_feature_from_list(
+        cls, values: List[Self]
+    ) -> CustomExtractedFeature[List[str]]:
+        return TestEffectsExtractedFeature(
+            values=[value for value in values if isinstance(value, TestEffect)]
+        )
 
 
 @dataclass
@@ -75,7 +81,11 @@ def test_effect_to_custom_extracted_feature_base():
     custom_extracted_feature = TestEffect.build_custom_extracted_feature_from_list(effects)
 
     assert custom_extracted_feature.feature_name() == 'test_effects'
-    assert custom_extracted_feature.get_serializable_feature() == ['test_value_1', 'test_value_2', 'test_value_3']
+    assert custom_extracted_feature.get_serializable_feature() == [
+        'test_value_1',
+        'test_value_2',
+        'test_value_3',
+    ]
 
 
 def test_execution_context_effect_processing():

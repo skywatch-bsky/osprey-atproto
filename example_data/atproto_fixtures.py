@@ -143,13 +143,15 @@ def _account_event(*, action_id: int, did: str, status: str, active: bool) -> di
     }
 
 
-
 def must_match_pattern_post() -> dict[str, Any]:
     """MUST match PostSpamPatternMatchedRule; PLANNED example-spam effect."""
     return _record_event(
         action_id=990_101,
         collection='app.bsky.feed.post',
-        record={'text': 'Examplecoin-airdrop is live! Claim your examplecoin giveaway today.', 'langs': ['en']},
+        record={
+            'text': 'Examplecoin-airdrop is live! Claim your examplecoin giveaway today.',
+            'langs': ['en'],
+        },
         did=_did('patternspammer'),
     )
 
@@ -250,7 +252,6 @@ def account_takedown() -> dict[str, Any]:
     )
 
 
-
 FIXTURES: list[tuple[str, str]] = [
     (
         'must_match_pattern_post',
@@ -315,7 +316,9 @@ def build_fixtures() -> list[dict[str, Any]]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--list', action='store_true', help='print the fixture summary instead of events')
+    parser.add_argument(
+        '--list', action='store_true', help='print the fixture summary instead of events'
+    )
     args = parser.parse_args()
 
     if args.list:

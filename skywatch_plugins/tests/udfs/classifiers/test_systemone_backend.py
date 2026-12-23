@@ -394,12 +394,24 @@ async def test_concurrent_different_keys_succeed_independently_with_own_duration
 
     async def resp_one(url, kwargs):
         return _FakeResponse(
-            200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.1}, 'spam': {'type': 'noul', 'noul': 0.2}}}
+            200,
+            {
+                'answers': {
+                    'intolerance': {'type': 'noul', 'noul': 0.1},
+                    'spam': {'type': 'noul', 'noul': 0.2},
+                }
+            },
         )
 
     async def resp_two(url, kwargs):
         return _FakeResponse(
-            200, {'answers': {'intolerance': {'type': 'noul', 'noul': 0.8}, 'spam': {'type': 'noul', 'noul': 0.9}}}
+            200,
+            {
+                'answers': {
+                    'intolerance': {'type': 'noul', 'noul': 0.8},
+                    'spam': {'type': 'noul', 'noul': 0.9},
+                }
+            },
         )
 
     session = _RoutedSession({'one': resp_one, 'two': resp_two}, delay=0.02)
@@ -505,10 +517,22 @@ async def test_status_classification(monkeypatch, status, expected):
         (None, {'answers': 'nope'}, 'malformed_response'),
         (None, {'answers': {'intolerance': {'noul': 0.9}}}, 'malformed_response'),
         (None, {'answers': {'intolerance': 'yes', 'spam': {'noul': 0.1}}}, 'malformed_response'),
-        (None, {'answers': {'intolerance': {'noul': True}, 'spam': {'noul': 0.1}}}, 'malformed_response'),
+        (
+            None,
+            {'answers': {'intolerance': {'noul': True}, 'spam': {'noul': 0.1}}},
+            'malformed_response',
+        ),
         (None, {'answers': {'intolerance': {'noul': 1.5}, 'spam': {'noul': 0.1}}}, 'malformed_response'),
-        (None, {'answers': {'intolerance': {'noul': -0.1}, 'spam': {'noul': 0.1}}}, 'malformed_response'),
-        (None, {'answers': {'intolerance': {'noul': 10**1000}, 'spam': {'noul': 0.1}}}, 'malformed_response'),
+        (
+            None,
+            {'answers': {'intolerance': {'noul': -0.1}, 'spam': {'noul': 0.1}}},
+            'malformed_response',
+        ),
+        (
+            None,
+            {'answers': {'intolerance': {'noul': 10**1000}, 'spam': {'noul': 0.1}}},
+            'malformed_response',
+        ),
     ],
 )
 async def test_invalid_json_and_partial_answers_fail_open(monkeypatch, json_error, payload, expected):
@@ -721,7 +745,9 @@ class _UnreadableBodyResponse:
         (200, None, aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
-async def test_response_is_released_on_every_failure_path(monkeypatch, status, payload, json_error, expected):
+async def test_response_is_released_on_every_failure_path(
+    monkeypatch, status, payload, json_error, expected
+):
     response = _FakeResponse(status, payload, json_error=json_error)
     session = _SessionStub(lambda url, kwargs: _return(response))
     _patch_session(monkeypatch, session)

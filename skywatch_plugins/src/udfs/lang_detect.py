@@ -544,7 +544,9 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
 
     timeout = _CLASS_TIMEOUT
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: SkywatchDetectLanguageArguments):
+    def __init__(
+        self, validation_context: 'ValidationContext', arguments: SkywatchDetectLanguageArguments
+    ):
         super().__init__(validation_context, arguments)
 
         self.enabled: bool = True

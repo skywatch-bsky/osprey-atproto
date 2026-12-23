@@ -21,7 +21,12 @@ sources = """
 
 @pytest.mark.parametrize(
     'ip,expected_result',
-    [('127.0.0.1', '127.0.0.0'), ('255.255.255.255', '255.255.255.0'), ('0.0.0.0', '0.0.0.0'), ('0.0.0.1', '0.0.0.0')],
+    [
+        ('127.0.0.1', '127.0.0.0'),
+        ('255.255.255.255', '255.255.255.0'),
+        ('0.0.0.0', '0.0.0.0'),
+        ('0.0.0.1', '0.0.0.0'),
+    ],
 )
 def test_accepts_valid_json_data_ip(execute: ExecuteFunction, ip: str, expected_result: str) -> None:
     result = execute(sources, data={'ip': ip})

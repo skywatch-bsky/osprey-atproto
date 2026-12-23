@@ -31,7 +31,12 @@ def test_entity_converts_post_execution(execute: ExecuteFunction) -> None:
         data={'user': {'name': 'Wumpus', 'id': 1234}},
     )
 
-    assert data == {'UserName': 'Wumpus', 'UserId': 1234, 'UserEmailDomain': 'foo.bar', 'SomeIntEntity': 4321}
+    assert data == {
+        'UserName': 'Wumpus',
+        'UserId': 1234,
+        'UserEmailDomain': 'foo.bar',
+        'SomeIntEntity': 4321,
+    }
 
 
 def test_entity_json_requires_valid_type_and_path_literals(
@@ -127,12 +132,16 @@ def test_entity_can_coerce_type(execute: ExecuteFunction) -> None:
     assert data == {'A': '123', 'B': 456}
 
 
-def test_entity_can_be_optional(execute: ExecuteFunction, execute_with_result: ExecuteWithResultFunction) -> None:
+def test_entity_can_be_optional(
+    execute: ExecuteFunction, execute_with_result: ExecuteWithResultFunction
+) -> None:
     data = execute("A: Entity[str] = EntityJson(type='A', path='$.missing', required=False)")
 
     assert data == {'A': None}
 
-    data = execute("A: Entity[str] = EntityJson(type='A', path='$.is_null', required=False)", data={'is_null': None})
+    data = execute(
+        "A: Entity[str] = EntityJson(type='A', path='$.is_null', required=False)", data={'is_null': None}
+    )
 
     assert data == {'A': None}
 

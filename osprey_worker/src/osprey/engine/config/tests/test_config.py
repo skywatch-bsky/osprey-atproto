@@ -91,12 +91,16 @@ def test_config_registry_validator_has_full_path_in_separate_messages(
     with check_failure():
         run_validation(
             {'main.sml': '', 'config.yaml': config_contents},
-            validator_registry=ValidatorRegistry.instance_with_additional_validators(registry.get_validator()),
+            validator_registry=ValidatorRegistry.instance_with_additional_validators(
+                registry.get_validator()
+            ),
         )
 
 
 def test_config_handler_calls_watcher_upon_register(registry: ConfigRegistry) -> None:
-    handler = ConfigSubkeyHandler(registry, make_validated_sources_with_config({'test1': {'str_field': 'value'}}))
+    handler = ConfigSubkeyHandler(
+        registry, make_validated_sources_with_config({'test1': {'str_field': 'value'}})
+    )
     watcher = MagicMock()
 
     handler.watch_config_subkey(TestModel1, watcher)
@@ -136,7 +140,9 @@ def test_config_handler_checks_subkey_validity(handler: ConfigSubkeyHandler) -> 
 
 
 def test_config_handler_has_known_good_config_updated_by_dispatch(registry: ConfigRegistry) -> None:
-    handler = ConfigSubkeyHandler(registry, make_validated_sources_with_config({'test1': {'str_field': 'value 1'}}))
+    handler = ConfigSubkeyHandler(
+        registry, make_validated_sources_with_config({'test1': {'str_field': 'value 1'}})
+    )
     assert handler.get_config_subkey(TestModel1).str_field == 'value 1'
 
     handler.dispatch_config(make_validated_sources_with_config({'test1': {'str_field': 'value 2'}}))
@@ -144,7 +150,9 @@ def test_config_handler_has_known_good_config_updated_by_dispatch(registry: Conf
 
 
 def test_config_handler_throws_bad_config(registry: ConfigRegistry) -> None:
-    handler = ConfigSubkeyHandler(registry, make_validated_sources_with_config({'test1': {'str_field': 'value'}}))
+    handler = ConfigSubkeyHandler(
+        registry, make_validated_sources_with_config({'test1': {'str_field': 'value'}})
+    )
     watcher = MagicMock()
     handler.watch_config_subkey(TestModel1, watcher)
     watcher.reset_mock()
@@ -170,5 +178,7 @@ def test_config_rejects_extra_keys(
     with check_failure():
         run_validation(
             {'main.sml': '', 'config.yaml': config_contents},
-            validator_registry=ValidatorRegistry.instance_with_additional_validators(registry.get_validator()),
+            validator_registry=ValidatorRegistry.instance_with_additional_validators(
+                registry.get_validator()
+            ),
         )

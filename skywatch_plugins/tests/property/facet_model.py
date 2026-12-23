@@ -33,7 +33,9 @@ class FacetModel:
 
 
 def expected_values(facets: tuple[FacetModel, ...], kind: str) -> list[str]:
-    values = [feature.value for facet in facets for feature in (facet.features or ()) if feature.kind == kind]
+    values = [
+        feature.value for facet in facets for feature in (facet.features or ()) if feature.kind == kind
+    ]
     if kind == 'link':
         return [value.replace('HTTPS://EXAMPLE.TEST', 'https://example.test', 1) for value in values]
     return [value.lower() for value in values]
@@ -41,7 +43,9 @@ def expected_values(facets: tuple[FacetModel, ...], kind: str) -> list[str]:
 
 TEXT = st.text('abAB09éÉ雪İΣ/#?=&+%', max_size=15)
 FEATURES = st.one_of(
-    TEXT.map(lambda value: FeatureModel('link', f'HTTPS://EXAMPLE.TEST/{quote(value, safe="")}?Key=VaL#Frag')),
+    TEXT.map(
+        lambda value: FeatureModel('link', f'HTTPS://EXAMPLE.TEST/{quote(value, safe="")}?Key=VaL#Frag')
+    ),
     TEXT.map(lambda value: FeatureModel('mention', f'did:plc:{value}')),
     TEXT.map(lambda value: FeatureModel('tag', value)),
     st.builds(FeatureModel, st.sampled_from(('unknown', 'missing_type', 'missing_value')), TEXT),

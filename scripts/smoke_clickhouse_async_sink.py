@@ -152,7 +152,9 @@ async def main() -> int:
         sink._ch_batch_size = 1
         sink.timeout = 0.3  # caller budget expires while the insert is in flight
         await sink.push(
-            _FakeResult({'__action_id': 99, '__timestamp': now, '__error_count': None, 'event_id': 'e-deferred'})
+            _FakeResult(
+                {'__action_id': 99, '__timestamp': now, '__error_count': None, 'event_id': 'e-deferred'}
+            )
         )
         assert sink._inflight, 'insert must be deferred, not completed'
         assert proxy.inserts_started == 1 and proxy.inserts_finished == 0
@@ -168,8 +170,16 @@ async def main() -> int:
         try:
             assert sync2.query('SELECT 1').result_rows == [(1,)]
             described = {row[0] for row in sync2.query(f'DESCRIBE TABLE default.{TABLE}').result_rows}
-            assert {'__action_id', '__timestamp', '__error_count', 'event_id', 'smoke_unseen_field'} <= described
-            deferred = sync2.query(f"SELECT count() FROM default.{TABLE} WHERE event_id = 'e-deferred'").result_rows
+            assert {
+                '__action_id',
+                '__timestamp',
+                '__error_count',
+                'event_id',
+                'smoke_unseen_field',
+            } <= described
+            deferred = sync2.query(
+                f"SELECT count() FROM default.{TABLE} WHERE event_id = 'e-deferred'"
+            ).result_rows
             assert deferred == [(1,)], f'deferred row missing server-side: {deferred!r}'
         finally:
             sync2.close()

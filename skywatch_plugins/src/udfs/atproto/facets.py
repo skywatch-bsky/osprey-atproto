@@ -18,7 +18,9 @@ class DidFromUriArguments(ArgumentsBase):
 class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):
     category = UdfCategories.STRING
 
-    def execute(self, execution_context: ExecutionContext, arguments: DidFromUriArguments) -> Optional[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: DidFromUriArguments
+    ) -> Optional[str]:
         if not arguments.uri:
             return None
 
@@ -123,7 +125,9 @@ def _normalize_uri(uri: str) -> str:
         return uri
 
 
-def get_facets_from_execution_context(execution_context: ExecutionContext) -> Optional[List[Dict[str, Any]]]:
+def get_facets_from_execution_context(
+    execution_context: ExecutionContext,
+) -> Optional[List[Dict[str, Any]]]:
     data = execution_context.get_data()
 
     if (

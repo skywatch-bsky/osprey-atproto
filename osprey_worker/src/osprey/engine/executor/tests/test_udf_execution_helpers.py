@@ -67,7 +67,9 @@ def test_helper_reuses_service_with_complex_key(execute: ExecuteFunction) -> Non
 
 def test_helper_raises_unhashable_type_error(execute: ExecuteFunction) -> None:
     helper = CountingService()
-    helpers = UDFHelpers().set_udf_helper(CountingCallsUDF1, helper).set_udf_helper(CountingCallsUDF2, helper)
+    helpers = (
+        UDFHelpers().set_udf_helper(CountingCallsUDF1, helper).set_udf_helper(CountingCallsUDF2, helper)
+    )
     with pytest.raises(TypeError, match='unhashable type'):
         execute(
             """

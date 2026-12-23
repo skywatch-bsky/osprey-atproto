@@ -27,7 +27,9 @@ class ChildArguments(ParentArguments):
 
 
 def call_node() -> Call:
-    source = Source(path='property_arguments.sml', contents='Result = Example(required=Value, optional=None)')
+    source = Source(
+        path='property_arguments.sml', contents='Result = Example(required=Value, optional=None)'
+    )
     return source.ast_root.statements[0].value
 
 
@@ -75,7 +77,10 @@ class ExtraArguments(ArgumentsBase):
     extra_arguments: dict[str, int]
 
 
-@given(value=st.integers(), extras=st.dictionaries(st.sampled_from(['alpha', 'beta', 'gamma']), st.integers()))
+@given(
+    value=st.integers(),
+    extras=st.dictionaries(st.sampled_from(['alpha', 'beta', 'gamma']), st.integers()),
+)
 def test_extra_arguments_partition_and_dependency_selection(value: int, extras: dict[str, int]) -> None:
     node = call_node()
     supplied = {'required': value, **extras}
@@ -99,7 +104,9 @@ ACCEPTED_INPUT_TYPES = {
     float: frozenset({int, float}),
     type(None): frozenset({type(None)}),
 }
-SCALARS = st.one_of(st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False), st.text(max_size=20))
+SCALARS = st.one_of(
+    st.none(), st.booleans(), st.integers(), st.floats(allow_nan=False), st.text(max_size=20)
+)
 
 
 @given(expected=st.sampled_from(SCALAR_TYPES), value=SCALARS)
@@ -120,7 +127,9 @@ def test_scalar_acceptance_matches_explicit_type_table(expected: type, value: ob
     values=st.lists(SCALARS, max_size=20),
 )
 @example(types=[int, float], values=[True, False, 0, 1.0, None])
-def test_union_optional_and_list_acceptance_use_independent_tables(types: list[type], values: list[object]) -> None:
+def test_union_optional_and_list_acceptance_use_independent_tables(
+    types: list[type], values: list[object]
+) -> None:
     union = UnionTypeChecker(tuple(InstanceTypeChecker(item) for item in types))
     allowed = frozenset().union(*(ACCEPTED_INPUT_TYPES[item] for item in types))
     listing = ListTypeChecker(union)

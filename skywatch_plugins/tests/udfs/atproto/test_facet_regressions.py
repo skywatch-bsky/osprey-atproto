@@ -12,7 +12,11 @@ from udfs.atproto.facets import LinksFromFacets, MentionsFromFacets, TagsFromFac
             {'$type': 'app.bsky.richtext.facet#link', 'uri': 'HTTPS://EXAMPLE.TEST/Case'},
             ['https://example.test/Case'],
         ),
-        (MentionsFromFacets, {'$type': 'app.bsky.richtext.facet#mention', 'did': 'did:plc:ABC'}, ['did:plc:abc']),
+        (
+            MentionsFromFacets,
+            {'$type': 'app.bsky.richtext.facet#mention', 'did': 'did:plc:ABC'},
+            ['did:plc:abc'],
+        ),
         (TagsFromFacets, {'$type': 'app.bsky.richtext.facet#tag', 'tag': 'Case'}, ['case']),
     ],
 )

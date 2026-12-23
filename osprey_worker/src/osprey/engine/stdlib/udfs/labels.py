@@ -148,7 +148,8 @@ class BatchableHasLabelArguments:
 
 
 class HasLabel(
-    HasHelperInternal[LabelsProvider], BatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelArguments]
+    HasHelperInternal[LabelsProvider],
+    BatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelArguments],
 ):
     """Returns `True` if the specified label is currently present in a given non-expired state on a provided Entity."""
 
@@ -158,7 +159,10 @@ class HasLabel(
         super().__init__(validation_context, arguments)
         if (
             arguments.labeler is not None
-            and re.fullmatch(r'did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]+)*', arguments.labeler.value) is None
+            and re.fullmatch(
+                r'did:[a-z0-9]+:[A-Za-z0-9._:%-]+(?::[A-Za-z0-9._:%-]+)*', arguments.labeler.value
+            )
+            is None
         ):
             validation_context.add_error(
                 message='invalid labeler DID',
@@ -178,7 +182,9 @@ class HasLabel(
             ):
                 hint += '\nto specify a manually set label, set `manual=True`'
 
-            validation_context.add_error(message='unknown label status', span=arguments.status.argument_span, hint=hint)
+            validation_context.add_error(
+                message='unknown label status', span=arguments.status.argument_span, hint=hint
+            )
 
         label_config: LabelsConfig = validation_context.get_config_subkey(LabelsConfig)
         if arguments.label.value not in label_config.labels:
@@ -189,7 +195,9 @@ class HasLabel(
             if closest_name is not None:
                 hint += f', did you mean `{closest_name}`?'
 
-            validation_context.add_error(message='unknown label', span=arguments.label.argument_span, hint=hint)
+            validation_context.add_error(
+                message='unknown label', span=arguments.label.argument_span, hint=hint
+            )
 
     def _check_error_on_empty(
         self, entity: EntityT[Any], label: str, entity_labels: EntityLabels, error_on_empty: bool
@@ -205,9 +213,14 @@ class HasLabel(
             raise EmptyEntityError(entity, label)
 
     def _execute(
-        self, execution_context: ExecutionContext, arguments: BatchableHasLabelArguments, entity_labels: EntityLabels
+        self,
+        execution_context: ExecutionContext,
+        arguments: BatchableHasLabelArguments,
+        entity_labels: EntityLabels,
     ) -> bool:
-        self._check_error_on_empty(arguments.entity, arguments.label, entity_labels, arguments.error_on_empty)
+        self._check_error_on_empty(
+            arguments.entity, arguments.label, entity_labels, arguments.error_on_empty
+        )
         desired_manual = _ManualType.get(arguments.manual)
         desired_delay = TimeDeltaT.inner_from_optional(arguments.min_label_age)
         label_state = entity_labels.labels.get(arguments.label)
@@ -215,7 +228,8 @@ class HasLabel(
 
         if label_state is not None:
             all_reasons_expired = all(
-                reason.expires_at is not None and reason.expires_at <= now for reason in label_state.reasons.values()
+                reason.expires_at is not None and reason.expires_at <= now
+                for reason in label_state.reasons.values()
             )
             if all_reasons_expired:
                 label_state = None

@@ -36,7 +36,12 @@ class BulkActionJob(Model):
     id: int = Column(BigInteger, primary_key=True)
     user_id: str = Column(Text, nullable=False)
     status: BulkActionJobStatus = Column(
-        Enum(BulkActionJobStatus, name='job_status', create_type=True, values_callable=lambda x: [e.value for e in x]),
+        Enum(
+            BulkActionJobStatus,
+            name='job_status',
+            create_type=True,
+            values_callable=lambda x: [e.value for e in x],
+        ),
         nullable=False,
     )
     gcs_path: str = Column(Text, nullable=False)
@@ -51,7 +56,9 @@ class BulkActionJob(Model):
     name: str = Column(Text, nullable=False)
     description: str = Column(Text, nullable=False)
 
-    def create_task(self, task_id: int, chunk_number: int, row_offset: int, row_count: int) -> 'BulkActionTask':
+    def create_task(
+        self, task_id: int, chunk_number: int, row_offset: int, row_count: int
+    ) -> 'BulkActionTask':
         with scoped_session(commit=True) as session:
             task = BulkActionTask(
                 id=task_id,
@@ -120,7 +127,10 @@ class BulkActionJob(Model):
     def get_next_file_process_job(cls) -> Optional['BulkActionJob']:
         with scoped_session() as session:
             return (
-                session.query(cls).filter(cls.status == BulkActionJobStatus.UPLOADED).order_by(cls.created_at).first()
+                session.query(cls)
+                .filter(cls.status == BulkActionJobStatus.UPLOADED)
+                .order_by(cls.created_at)
+                .first()
             )
 
     def cancel(self):
@@ -172,7 +182,10 @@ class BulkActionTask(Model):
     job_id: int = Column(BigInteger, nullable=False)
     status: BulkActionTaskStatus = Column(
         Enum(
-            BulkActionTaskStatus, name='task_status', create_type=False, values_callable=lambda x: [e.value for e in x]
+            BulkActionTaskStatus,
+            name='task_status',
+            create_type=False,
+            values_callable=lambda x: [e.value for e in x],
         ),
         nullable=False,
     )
@@ -191,7 +204,9 @@ class BulkActionTask(Model):
             return session.query(cls).filter(cls.id == task_id).first()
 
     @classmethod
-    def get_all_by_job_id_for_status(cls, job_id: int, status: BulkActionTaskStatus) -> List['BulkActionTask']:
+    def get_all_by_job_id_for_status(
+        cls, job_id: int, status: BulkActionTaskStatus
+    ) -> List['BulkActionTask']:
         with scoped_session() as session:
             return session.query(cls).filter(cls.job_id == job_id, cls.status == status).all()
 

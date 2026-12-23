@@ -30,7 +30,9 @@ class EnumChoice(click.Choice, Generic[T]):
         self.enum = enum
         super().__init__(choices=list(self.choice_map.keys()))
 
-    def convert(self, value: Union[str, T], param: Optional[Parameter], ctx: Optional[Context]) -> Optional[T]:
+    def convert(
+        self, value: Union[str, T], param: Optional[Parameter], ctx: Optional[Context]
+    ) -> Optional[T]:
         if isinstance(value, self.enum):
             return value
 
@@ -38,7 +40,9 @@ class EnumChoice(click.Choice, Generic[T]):
         try:
             return self.choice_map[_to_kebab_case(value)]
         except KeyError:
-            self.fail('invalid choice: %s. (choose from %s)' % (value, ', '.join(self.choices)), param, ctx)
+            self.fail(
+                'invalid choice: %s. (choose from %s)' % (value, ', '.join(self.choices)), param, ctx
+            )
 
         return None
 

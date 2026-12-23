@@ -171,7 +171,9 @@ class OzoneSession:
 
                     if response.status_code == 429:
                         wait_seconds = self._parse_rate_limit_reset(response)
-                        logger.warning(f'Rate limited during session refresh, waiting {wait_seconds:.1f}s until reset')
+                        logger.warning(
+                            f'Rate limited during session refresh, waiting {wait_seconds:.1f}s until reset'
+                        )
                         time.sleep(wait_seconds)
                         backoff.succeed()
                         continue
@@ -242,7 +244,10 @@ class OzoneSession:
     def get_headers(self):
         """Get the headers, refreshing if necessary"""
         with self._session_lock:
-            if self._last_refresh is None or datetime.now() - self._last_refresh >= self._refresh_interval:
+            if (
+                self._last_refresh is None
+                or datetime.now() - self._last_refresh >= self._refresh_interval
+            ):
                 self._refresh_session()
 
             return {
@@ -254,7 +259,10 @@ class OzoneSession:
     def get_headers_with_moderation(self):
         """Get the headers, refreshing if necessary. Includes the proxy headers required for talking to Ozone"""
         with self._session_lock:
-            if self._last_refresh is None or datetime.now() - self._last_refresh >= self._refresh_interval:
+            if (
+                self._last_refresh is None
+                or datetime.now() - self._last_refresh >= self._refresh_interval
+            ):
                 self._refresh_session()
 
             labeler_did = self._labeler_did
@@ -362,7 +370,9 @@ class AsyncOzoneSession:
 
                     if response.status == 429:
                         wait_seconds = rate_limit_wait_seconds(response.headers, time.time())
-                        logger.warning(f'Rate limited during session refresh, waiting {wait_seconds:.1f}s until reset')
+                        logger.warning(
+                            f'Rate limited during session refresh, waiting {wait_seconds:.1f}s until reset'
+                        )
                         await asyncio.sleep(wait_seconds)
                         backoff.succeed()
                         continue

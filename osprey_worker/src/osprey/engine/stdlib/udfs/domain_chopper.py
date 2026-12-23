@@ -38,7 +38,9 @@ class DomainChopper(UDFBase[DomainChopperArguments, List[str]]):
 
         return normalized_domain
 
-    def execute(self, execution_context: ExecutionContext, arguments: DomainChopperArguments) -> List[str]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: DomainChopperArguments
+    ) -> List[str]:
         normalized_result = []
 
         if arguments.fld:

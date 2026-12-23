@@ -27,5 +27,8 @@ class TimeSince(UDFBase[Arguments, TimeDeltaT]):
         timestamp = arguments.timestamp
         parsed = parser.parse(timestamp).replace(tzinfo=timezone.utc)
         return TimeDeltaT(
-            max(execution_context.get_action_time().replace(tzinfo=timezone.utc) - parsed, _ZERO_TIMEDELTA)
+            max(
+                execution_context.get_action_time().replace(tzinfo=timezone.utc) - parsed,
+                _ZERO_TIMEDELTA,
+            )
         )

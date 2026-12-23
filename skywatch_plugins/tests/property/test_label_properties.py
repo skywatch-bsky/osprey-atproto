@@ -127,7 +127,9 @@ async def _check_history(
             patch.setattr(sync_module, 'datetime', FrozenClock)
             patch.setattr('services.async_local_db_labels_service.datetime', FrozenClock)
             model = {}
-            entities = [SimpleNamespace(id=quote(URIS[key], safe='') if encoded else URIS[key]) for key in keys]
+            entities = [
+                SimpleNamespace(id=quote(URIS[key], safe='') if encoded else URIS[key]) for key in keys
+            ]
             for operation in [None, *operations]:
                 if operation is not None:
                     put, src, uri, val, expiry = operation
@@ -135,7 +137,9 @@ async def _check_history(
                     with Session(engine) as session:
                         session.execute(
                             delete(LabelsModel).where(
-                                LabelsModel.src == row_key[0], LabelsModel.uri == row_key[1], LabelsModel.val == val
+                                LabelsModel.src == row_key[0],
+                                LabelsModel.uri == row_key[1],
+                                LabelsModel.val == val,
                             )
                         )
                         if put:
@@ -163,10 +167,13 @@ async def _check_history(
                 ]
                 sync_single = [set(sync.read_labels(entity).labels) for entity in entities]
                 async_keys = [(entity, None) for entity in entities]
-                async_single = [set((await asynchronous.get_from_service(key)).labels) for key in async_keys]
+                async_single = [
+                    set((await asynchronous.get_from_service(key)).labels) for key in async_keys
+                ]
                 sync_batch = [set(result.unwrap().labels) for result in sync.batch_read_labels(entities)]
                 async_batch = [
-                    set(result.unwrap().labels) for result in await asynchronous.batch_get_from_service(async_keys)
+                    set(result.unwrap().labels)
+                    for result in await asynchronous.batch_get_from_service(async_keys)
                 ]
                 assert sync_single == async_single == sync_batch == async_batch == expected
         finally:

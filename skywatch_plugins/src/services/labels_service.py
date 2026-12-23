@@ -69,7 +69,9 @@ class PostgresLabelsService(LabelsServiceBase):
             return labels
 
     @contextmanager
-    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(
+        self, entity: EntityT[Any]
+    ) -> Generator[EntityLabels, None, None]:
         """
         Context manager for atomic read-modify-write operations.
 
@@ -97,7 +99,11 @@ class PostgresLabelsService(LabelsServiceBase):
 
         with scoped_session(commit=False, database=self._database_name) as session:
             try:
-                stmt = select(EntityLabelsModel).where(EntityLabelsModel.entity_key == entity_key).with_for_update()
+                stmt = (
+                    select(EntityLabelsModel)
+                    .where(EntityLabelsModel.entity_key == entity_key)
+                    .with_for_update()
+                )
                 result = session.scalars(stmt).first()
 
                 if result is None:

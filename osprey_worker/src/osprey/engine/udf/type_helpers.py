@@ -81,7 +81,12 @@ def to_display_str(t: Optional[type], include_quotes: bool = True) -> str:
             args = get_args(inner_t)
 
             args_without_none = [arg for arg in args if arg is not type(None)]  # noqa: E721
-            if is_union_type(inner_t) and len(args) == 2 and type(None) in args and len(args_without_none) == 1:
+            if (
+                is_union_type(inner_t)
+                and len(args) == 2
+                and type(None) in args
+                and len(args_without_none) == 1
+            ):
                 (optional_arg,) = args_without_none
                 return f'Optional[{_to_display_str(optional_arg)}]'
 
@@ -220,7 +225,9 @@ def get_typevar_substitution(
 
     params = getattr(generic_type, '__parameters__', ())
     if len(params) != 1:
-        raise UnsupportedTypeError(f'generic type {generic_type} should only have 1 typevar, got {params}')
+        raise UnsupportedTypeError(
+            f'generic type {generic_type} should only have 1 typevar, got {params}'
+        )
 
     generic_type_args = _get_args_excluding_nonetype(generic_type)
     resolved_type_args = _get_args_excluding_nonetype(resolved_type)

@@ -3,7 +3,20 @@ import inspect
 import textwrap
 from contextlib import contextmanager
 from functools import lru_cache
-from typing import Any, Dict, Generic, Iterator, List, Optional, Sequence, Type, TypeVar, Union, cast, get_type_hints
+from typing import (
+    Any,
+    Dict,
+    Generic,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Type,
+    TypeVar,
+    Union,
+    cast,
+    get_type_hints,
+)
 
 import typing_inspect
 from osprey.engine.ast import grammar
@@ -13,7 +26,9 @@ from .type_helpers import UnsupportedTypeError, get_osprey_generic_param, is_typ
 
 T = TypeVar('T')
 DefaultT = TypeVar('DefaultT', None, bool, int, float, str)
-_dummy_span = grammar.Span(source=grammar.Source(path='<NOT A REAL PATH>', contents=''), start_line=1, start_pos=0)
+_dummy_span = grammar.Span(
+    source=grammar.Source(path='<NOT A REAL PATH>', contents=''), start_line=1, start_pos=0
+)
 EXTRA_ARGS_ATTR = 'extra_arguments'
 
 
@@ -96,7 +111,9 @@ class ConstExpr(Generic[T]):
         Raises an exception on behalf of an argument. Use this if you wish to implement more bespoke
         error handling than that provided by `attribute_errors`.
         """
-        raise ConstExprArgumentException(const_expr=self, wrapped_exception=exception, message_override=message)
+        raise ConstExprArgumentException(
+            const_expr=self, wrapped_exception=exception, message_override=message
+        )
 
     @contextmanager
     def attribute_errors(self, message: Optional[str] = None) -> Iterator[None]:
@@ -128,7 +145,10 @@ class ConstExprArgumentException(Exception):
     string is expected, but it cannot be parsed."""
 
     def __init__(
-        self, const_expr: ConstExpr[Any], wrapped_exception: Exception, message_override: Optional[str] = None
+        self,
+        const_expr: ConstExpr[Any],
+        wrapped_exception: Exception,
+        message_override: Optional[str] = None,
     ):
         self.const_expr = const_expr
         self.wrapped_exception = wrapped_exception
@@ -202,13 +222,21 @@ class ArgumentsBase:
 
         if self.is_extra_arguments_allowed():
             expected_items = self.items().keys()
-            setattr(self, EXTRA_ARGS_ATTR, {k: arguments.pop(k) for k in list(arguments) if k not in expected_items})
+            setattr(
+                self,
+                EXTRA_ARGS_ATTR,
+                {k: arguments.pop(k) for k in list(arguments) if k not in expected_items},
+            )
 
         for argument_name, argument_value in arguments.items():
             setattr(self, argument_name, argument_value)
 
     def __eq__(self, o: object) -> bool:
-        return isinstance(o, ArgumentsBase) and self.__class__ == o.__class__ and self._arguments == o._arguments
+        return (
+            isinstance(o, ArgumentsBase)
+            and self.__class__ == o.__class__
+            and self._arguments == o._arguments
+        )
 
     def __hash__(self) -> int:
         assert self._resolved, 'arguments are not comparable until resolved'
@@ -230,7 +258,9 @@ class ArgumentsBase:
 
     def update_with_resolved(self: T_arguments, resolved: Dict[str, Any]) -> T_arguments:
         assert not self._resolved
-        return self.__class__(call_node=self._call_node, arguments={**self._arguments, **resolved}, resolved=True)
+        return self.__class__(
+            call_node=self._call_node, arguments={**self._arguments, **resolved}, resolved=True
+        )
 
     @classmethod
     def _traverse_mro(cls) -> Sequence[type]:
@@ -254,7 +284,11 @@ class ArgumentsBase:
 
         for klass in cls._traverse_mro():
             for field, value in get_type_hints(klass).items():
-                if field not in fields and not field.startswith('_') and not typing_inspect.is_classvar(value):
+                if (
+                    field not in fields
+                    and not field.startswith('_')
+                    and not typing_inspect.is_classvar(value)
+                ):
                     fields[field] = value
         return fields
 
@@ -362,7 +396,10 @@ class ArgumentsBase:
 
             specs.append(
                 ArgumentSpec(
-                    name=name, type=to_display_str(items[name], include_quotes=False), default=default, doc=doc
+                    name=name,
+                    type=to_display_str(items[name], include_quotes=False),
+                    default=default,
+                    doc=doc,
                 )
             )
             seen_specs.add(name)
@@ -384,7 +421,11 @@ class ArgumentsBase:
                 else:
                     current_variable = None
 
-                if previous_variable is not None and previous_variable not in seen_specs and previous_variable in items:
+                if (
+                    previous_variable is not None
+                    and previous_variable not in seen_specs
+                    and previous_variable in items
+                ):
                     doc: Optional[str]
                     if (
                         isinstance(statement, ast.Expr)

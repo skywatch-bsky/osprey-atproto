@@ -141,7 +141,9 @@ class AsyncRulesSink:
                         if not action.action_id and action.action_id != 0:
                             action.action_id = generate_snowflake(retries=3).to_int()
 
-                        info_log_osprey_action(action.action_id, action.action_name, 'beginning async classify_one')
+                        info_log_osprey_action(
+                            action.action_id, action.action_name, 'beginning async classify_one'
+                        )
                         result = await self._rules_runner.classify_one(
                             action,
                             tag='sink:async-rules-sink',
@@ -155,7 +157,9 @@ class AsyncRulesSink:
                                 message_context.set_verdicts(result.get_verdicts_pb2_proto())
                                 metrics.increment('rules_sink.captured_verdicts')
 
-                        info_log_osprey_action(action.action_id, action.action_name, 'async classify_one complete')
+                        info_log_osprey_action(
+                            action.action_id, action.action_name, 'async classify_one complete'
+                        )
             except asyncio.CancelledError:
                 return
             except Exception as e:

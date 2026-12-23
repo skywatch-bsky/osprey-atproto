@@ -32,13 +32,19 @@ class ValidateExperimentsResult:
         return self._experiments
 
 
-class ValidateExperiments(BaseValidator, HasInput[Dict[str, grammar.Call]], HasResult[ValidateExperimentsResult]):
+class ValidateExperiments(
+    BaseValidator, HasInput[Dict[str, grammar.Call]], HasResult[ValidateExperimentsResult]
+):
     def __init__(self, context: 'ValidationContext'):
         super().__init__(context)
 
     def run(self) -> None:
-        self.context.validator_depends_on(validator_classes=[ValidateCallKwargs, FeatureNameToEntityTypeMapping])
-        self._experiment_nodes: Dict[str, grammar.Call] = self.context.get_validator_input(type(self), {})
+        self.context.validator_depends_on(
+            validator_classes=[ValidateCallKwargs, FeatureNameToEntityTypeMapping]
+        )
+        self._experiment_nodes: Dict[str, grammar.Call] = self.context.get_validator_input(
+            type(self), {}
+        )
 
     @lru_cache(maxsize=1)
     def get_result(self) -> ValidateExperimentsResult:
@@ -52,10 +58,14 @@ class ValidateExperiments(BaseValidator, HasInput[Dict[str, grammar.Call]], HasR
             k: ExperimentValidationResult(
                 name=k,
                 buckets=self._unwrap_string_list(cast(grammar.List, v.argument_dict()['buckets'])),
-                bucket_sizes=self._unwrap_float_list(cast(grammar.List, v.argument_dict()['bucket_sizes'])),
+                bucket_sizes=self._unwrap_float_list(
+                    cast(grammar.List, v.argument_dict()['bucket_sizes'])
+                ),
                 version=cast(int, cast(grammar.Number, v.argument_dict()['version']).value),
                 revision=cast(int, cast(grammar.Number, v.argument_dict()['revision']).value),
-                experiment_type=self.get_entity_type(cast(grammar.Name, v.argument_dict()['entity']).identifier),
+                experiment_type=self.get_entity_type(
+                    cast(grammar.Name, v.argument_dict()['entity']).identifier
+                ),
             )
             for k, v in self._experiment_nodes.items()
         }

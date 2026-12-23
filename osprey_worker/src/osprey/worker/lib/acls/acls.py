@@ -27,7 +27,9 @@ class ACL(BaseModel):
                 with open(path) as ability_group_file:
                     ability_group = json.load(ability_group_file)
                     group_abilities = ability_group.get('acl')
-                    cls._ability_groups[group_name] = [Ability.validate(ability) for ability in group_abilities]
+                    cls._ability_groups[group_name] = [
+                        Ability.validate(ability) for ability in group_abilities
+                    ]
 
         for path in ACL_DEFINITIONS_DIR.iterdir():
             if path.is_file() and path.suffix == '.json':

@@ -35,7 +35,9 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
         super().__init__(context)
         self._udf_node_mapping: UDFNodeMapping = {}
         self._identifier_to_resolved_local_literals_mapping: Mapping[str, Literal] = {}
-        self._identifier_to_resolved_literal_mapping: IdentifierIndex = context.get_validator_result(UniqueStoredNames)
+        self._identifier_to_resolved_literal_mapping: IdentifierIndex = context.get_validator_result(
+            UniqueStoredNames
+        )
 
     def validate_source(self, source: Source) -> None:
         self._identifier_to_resolved_local_literals_mapping = self._resolve_local_literals(source)
@@ -98,10 +100,15 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
             if is_const_expr(udf_argument) and node_argument is not None:
                 if isinstance(node_argument, Name):
                     if node_argument.identifier_key in self._identifier_to_resolved_literal_mapping:
-                        ast_node = self._identifier_to_resolved_literal_mapping[node_argument.identifier_key].ast_node
+                        ast_node = self._identifier_to_resolved_literal_mapping[
+                            node_argument.identifier_key
+                        ].ast_node
                         assert isinstance(ast_node.parent, Assign)
                         node_argument = ast_node.parent.value
-                    elif node_argument.identifier_key in self._identifier_to_resolved_local_literals_mapping:
+                    elif (
+                        node_argument.identifier_key
+                        in self._identifier_to_resolved_local_literals_mapping
+                    ):
                         node_argument = self._identifier_to_resolved_local_literals_mapping[
                             node_argument.identifier_key
                         ]

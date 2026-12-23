@@ -564,20 +564,26 @@ class _LabelTokens:
             if plan == 'serve' and cached is not None:
                 return cached[0], cached[1]
             if plan == 'expired_wait':
-                raise _LabelCapabilityError('cached label tokens hard-expired; re-validation retry not yet due')
+                raise _LabelCapabilityError(
+                    'cached label tokens hard-expired; re-validation retry not yet due'
+                )
             try:
                 if not begin_io():
                     raise _PermitRevoked
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                yes_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'yes')
+                yes_id = await self._tokenize_one(
+                    tokenize_url, model, session, headers, budget, connect_timeout, 'yes'
+                )
                 if not begin_io():
                     raise _PermitRevoked
                 budget = call_budget() if call_budget is not None else timeout_seconds
                 if budget <= 0:
                     raise _TokenizeBudgetExpired
-                no_id = await self._tokenize_one(tokenize_url, model, session, headers, budget, connect_timeout, 'no')
+                no_id = await self._tokenize_one(
+                    tokenize_url, model, session, headers, budget, connect_timeout, 'no'
+                )
                 if yes_id == no_id:
                     raise _LabelCapabilityError("'yes' and 'no' resolved to the same token id")
             except _TokenizeTransportError as exc:
@@ -663,16 +669,22 @@ class _LabelTokens:
                 tokenize_url,
                 json={'model': model, 'prompt': text, 'add_special_tokens': False},
                 headers=headers,
-                timeout=aiohttp.ClientTimeout(total=wire_total, connect=min(connect_timeout, wire_total) or None),
+                timeout=aiohttp.ClientTimeout(
+                    total=wire_total, connect=min(connect_timeout, wire_total) or None
+                ),
                 allow_redirects=False,
             )
         except aiohttp.ClientConnectorError as exc:
-            outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            outcome = (
+                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            )
             raise _TokenizeTransportError(outcome) from None
         except asyncio.TimeoutError:
             raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
         except aiohttp.ClientConnectionError as exc:
-            outcome = Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            outcome = (
+                Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+            )
             raise _TokenizeTransportError(outcome) from None
         except aiohttp.ClientError as exc:
             raise _TokenizeTransportError(Outcome.CONNECTION_ERROR) from exc
@@ -692,7 +704,7 @@ class _LabelTokens:
                 data = await resp.json()
             except asyncio.TimeoutError:
                 raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
-            except (ValueError, aiohttp.ContentTypeError):
+            except ValueError, aiohttp.ContentTypeError:
                 raise _LabelCapabilityError('/tokenize returned non-JSON') from None
             except aiohttp.ClientError:
                 # This clause must stay AFTER the ContentTypeError clause —
@@ -720,7 +732,9 @@ class _LabelTokens:
                 or ids[0] < 0
                 or ids[0] > 1_000_000_000
             ):
-                raise _LabelCapabilityError('/tokenize returned an invalid token id list for a single-word label')
+                raise _LabelCapabilityError(
+                    '/tokenize returned an invalid token id list for a single-word label'
+                )
             return ids[0]
         finally:
             _release_response(resp)
@@ -912,7 +926,7 @@ def _coerce_positive_float(value: Any, default: float, field: str, log_name: str
         return default
     try:
         parsed = float(value)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         parsed = None
     if parsed is None or not _is_finite_number(parsed) or parsed <= 0 or parsed >= _MAX_TIMEOUT:
         _safe_log(
@@ -1012,7 +1026,9 @@ class LlmBackend:
         self._breaker = breaker if breaker is not None else CircuitBreaker(log_name=self._log_name)
         self._memo = memo if memo is not None else ScoreMemo(clock=self._clock)
         self._single_flight = (
-            single_flight if single_flight is not None else SingleFlight(memo=self._memo, log_name=self._log_name)
+            single_flight
+            if single_flight is not None
+            else SingleFlight(memo=self._memo, log_name=self._log_name)
         )
         self._label_tokens = label_tokens if label_tokens is not None else _LABEL_TOKENS
         self._session_getter = session_getter if session_getter is not None else _get_session
@@ -1025,7 +1041,9 @@ class LlmBackend:
         ``score_kind`` against the registry spec before dispatching)."""
         return tuple(self._queries)
 
-    def _fail(self, outcome: Outcome, permit: Optional[int], cell: dict, *, record_breaker: bool = True) -> None:
+    def _fail(
+        self, outcome: Outcome, permit: Optional[int], cell: dict, *, record_breaker: bool = True
+    ) -> None:
         """Record a failed-open inference: breaker + outcome classification.
 
         The breaker is resolved FIRST so that terminal classification never
@@ -1046,7 +1064,9 @@ class LlmBackend:
             self._breaker.abandon_probe(permit)
         cell['outcome'] = outcome.value
         if kind in BREAKER_WORTHY_KINDS:
-            _safe_log(logging.WARNING, '%s: inference failed open (outcome=%s)', self._log_name, outcome.value)
+            _safe_log(
+                logging.WARNING, '%s: inference failed open (outcome=%s)', self._log_name, outcome.value
+            )
         else:
             _safe_log(
                 logging.INFO,
@@ -1129,7 +1149,9 @@ class LlmBackend:
                     deadline = deadline_start + self._request_budget
             except Exception:
                 deadline = None
-            score = await self._single_flight.run(key, lambda: self._fetch_and_score(text, query, cell, deadline))
+            score = await self._single_flight.run(
+                key, lambda: self._fetch_and_score(text, query, cell, deadline)
+            )
             if score is not None:
                 return LlmScoreResult(OUTCOME_SCORE, score, cell.get('duration'))
             return LlmScoreResult(cell.get('outcome') or OUTCOME_SCORE_UNAVAILABLE)
@@ -1306,13 +1328,17 @@ class LlmBackend:
                 )
             except aiohttp.ClientConnectorError as exc:
                 transport_outcome = (
-                    Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+                    Outcome.CONNECT_TIMEOUT
+                    if _contains_connect_timeout(exc)
+                    else Outcome.CONNECTION_ERROR
                 )
             except asyncio.TimeoutError:
                 transport_outcome = Outcome.READ_TIMEOUT
             except aiohttp.ClientConnectionError as exc:
                 transport_outcome = (
-                    Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
+                    Outcome.CONNECT_TIMEOUT
+                    if _contains_connect_timeout(exc)
+                    else Outcome.CONNECTION_ERROR
                 )
             except aiohttp.ClientError:
                 transport_outcome = Outcome.CONNECTION_ERROR
@@ -1351,7 +1377,7 @@ class LlmBackend:
                     self._fail(Outcome.READ_TIMEOUT, permit, cell)
                     resolved['value'] = True
                     return None
-                except (ValueError, aiohttp.ContentTypeError):
+                except ValueError, aiohttp.ContentTypeError:
                     self._fail(Outcome.INVALID_JSON, permit, cell)
                     resolved['value'] = True
                     return None

@@ -28,9 +28,13 @@ class UniqueStoredNames(BaseValidator, HasResult[IdentifierIndex]):
             lambda: defaultdict(list)
         )
         for source in self.context.sources:
-            for name_node in filter_nodes(source.ast_root, Name, filter_fn=lambda n: isinstance(n.context, Store)):
+            for name_node in filter_nodes(
+                source.ast_root, Name, filter_fn=lambda n: isinstance(n.context, Store)
+            ):
                 if name_node.is_local:
-                    stored_local_names_by_file[name_node.span.source.path][name_node.identifier].append(name_node.span)
+                    stored_local_names_by_file[name_node.span.source.path][name_node.identifier].append(
+                        name_node.span
+                    )
                 else:
                     stored_global_names[name_node.identifier].append(name_node.span)
 

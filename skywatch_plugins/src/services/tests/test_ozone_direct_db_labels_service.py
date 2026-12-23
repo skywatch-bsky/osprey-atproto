@@ -71,7 +71,9 @@ def seed_label(
     cts: str = '2026-02-21T00:00:00.000Z',
 ) -> None:
     """Helper to seed a label into the label table."""
-    stmt = insert(OzoneLabelModel).values(id=label_id, src=src, uri=uri, cid=cid, val=val, neg=neg, cts=cts, exp=exp)
+    stmt = insert(OzoneLabelModel).values(
+        id=label_id, src=src, uri=uri, cid=cid, val=val, neg=neg, cts=cts, exp=exp
+    )
     session.execute(stmt)
     session.commit()
 
@@ -192,7 +194,9 @@ class TestReadLabelsExpiration:
             assert 'spam' in labels.labels
             assert labels.labels['spam'].status == LabelStatus.ADDED
 
-    def test_unparseable_exp_skipped_with_warning(self, label_table_cleanup, mock_config, mock_entity_did):
+    def test_unparseable_exp_skipped_with_warning(
+        self, label_table_cleanup, mock_config, mock_entity_did
+    ):
         """Test that labels with unparseable exp are skipped with a warning."""
         with patch('services.ozone_direct_db_labels_service.OzoneClient.get_instance'):
             service = OzoneDirectDbLabelsService(mock_config)
@@ -254,7 +258,9 @@ class TestReadModifyWriteLabelsAtomically:
     def test_read_modify_write_adds_label(self, label_table_cleanup, mock_config, mock_entity_did):
         """Test that added labels are written via OzoneClient."""
         mock_client = MagicMock()
-        with patch('services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client):
+        with patch(
+            'services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client
+        ):
             service = OzoneDirectDbLabelsService(mock_config)
 
             with scoped_session(database='ozone_db') as session:
@@ -277,7 +283,9 @@ class TestReadModifyWriteLabelsAtomically:
     def test_read_modify_write_removes_label(self, label_table_cleanup, mock_config, mock_entity_did):
         """Test that removed labels are written via OzoneClient."""
         mock_client = MagicMock()
-        with patch('services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client):
+        with patch(
+            'services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client
+        ):
             service = OzoneDirectDbLabelsService(mock_config)
 
             with scoped_session(database='ozone_db') as session:
@@ -295,10 +303,14 @@ class TestReadModifyWriteLabelsAtomically:
                 for call in calls
             )
 
-    def test_read_modify_write_non_did_returns_empty(self, label_table_cleanup, mock_config, mock_entity_non_did):
+    def test_read_modify_write_non_did_returns_empty(
+        self, label_table_cleanup, mock_config, mock_entity_non_did
+    ):
         """Test that non-DID entities yield empty labels."""
         mock_client = MagicMock()
-        with patch('services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client):
+        with patch(
+            'services.ozone_direct_db_labels_service.OzoneClient.get_instance', return_value=mock_client
+        ):
             service = OzoneDirectDbLabelsService(mock_config)
 
             with service.read_modify_write_labels_atomically(mock_entity_non_did) as labels:

@@ -11,13 +11,17 @@ from osprey.engine.ast_validator.validation_utils import add_must_assign_to_vari
 from osprey.engine.ast_validator.validators.validate_experiments import ValidateExperiments
 from osprey.engine.language_types.entities import EntityT
 from osprey.engine.language_types.experiments import NOT_IN_EXPERIMENT_BUCKET, ExperimentT
-from osprey.engine.stdlib.udfs._prelude import ArgumentsBase, ConstExpr, ExecutionContext, UDFBase, ValidationContext
+from osprey.engine.stdlib.udfs._prelude import (
+    ArgumentsBase,
+    ConstExpr,
+    ExecutionContext,
+    UDFBase,
+    ValidationContext,
+)
 from osprey.engine.stdlib.udfs.categories import UdfCategories
 
 EXPERIMENT_BUCKET_ASSIGNMENT_TIMEOUT_SEC = 1
-EXPERIMENT_GRANULARITY = (
-    10000
-)
+EXPERIMENT_GRANULARITY = 10000
 CONTROL_BUCKET = 'control'
 HASH_SEED = 42
 
@@ -98,7 +102,9 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
             return
 
         for bucket_size_percentage in arguments.bucket_sizes.value:
-            unchecked_bucket_size = Decimal(str(bucket_size_percentage)) * Decimal(EXPERIMENT_GRANULARITY / 100)
+            unchecked_bucket_size = Decimal(str(bucket_size_percentage)) * Decimal(
+                EXPERIMENT_GRANULARITY / 100
+            )
             if floor(unchecked_bucket_size) != unchecked_bucket_size:
                 validation_context.add_error(
                     message="""
@@ -108,7 +114,9 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
                     span=arguments.bucket_sizes.argument_span,
                 )
 
-        bucket_sizes = [self.percentage_to_bucket_units(percentage) for percentage in arguments.bucket_sizes.value]
+        bucket_sizes = [
+            self.percentage_to_bucket_units(percentage) for percentage in arguments.bucket_sizes.value
+        ]
         max_bucket_size = self.get_max_bucket_size(len(arguments.bucket_sizes.value))
 
         for bucket_size in bucket_sizes:
@@ -128,13 +136,19 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
 
         self._register_experiment(validation_context=validation_context, experiment_call_node=call_node)
 
-    def _register_experiment(self, validation_context: ValidationContext, experiment_call_node: grammar.Call) -> None:
-        cur_experiment_nodes: Dict[str, grammar.Call] = validation_context.get_validator_input(ValidateExperiments, {})
+    def _register_experiment(
+        self, validation_context: ValidationContext, experiment_call_node: grammar.Call
+    ) -> None:
+        cur_experiment_nodes: Dict[str, grammar.Call] = validation_context.get_validator_input(
+            ValidateExperiments, {}
+        )
         if not cur_experiment_nodes:
             validation_context.set_validator_input(ValidateExperiments, cur_experiment_nodes)
         cur_experiment_nodes.update({self._feature_name: experiment_call_node})
 
-    def execute(self, execution_context: ExecutionContext, arguments: ExperimentArguments) -> ExperimentT:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ExperimentArguments
+    ) -> ExperimentT:
         bucket = self.get_bucket(self._feature_name, execution_context, arguments)
         return ExperimentT(
             name=self._feature_name,
@@ -185,7 +199,8 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
             NOT_IN_EXPERIMENT_BUCKET
             if (bucket_index + 1 > len(arguments.buckets.value))
             or bucket_unit_index
-            >= self.percentage_to_bucket_units(arguments.bucket_sizes.value[bucket_index]) + bucket_unit_offset
+            >= self.percentage_to_bucket_units(arguments.bucket_sizes.value[bucket_index])
+            + bucket_unit_offset
             else arguments.buckets.value[bucket_index]
         )
         return bucket
@@ -212,7 +227,9 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
 
     category = UdfCategories.ENGINE
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: ExperimentWhenArguments) -> None:
+    def __init__(
+        self, validation_context: 'ValidationContext', arguments: ExperimentWhenArguments
+    ) -> None:
         super().__init__(validation_context, arguments)
         self._validate_experimentwhen(validation_context, arguments)
 
@@ -225,7 +242,9 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
             - the number of buckets defined in experimentwhen is
                 the same as the number of buckets in the experiment
         """
-        experiment_identifier, experiment_call = self._get_valid_experiment(validation_context, arguments)
+        experiment_identifier, experiment_call = self._get_valid_experiment(
+            validation_context, arguments
+        )
         if experiment_call is None:
             return
 
@@ -236,7 +255,9 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
 
         for bucket in expected_buckets - provided_buckets:
             validation_context.add_error(
-                message=(f"missing bucket '{bucket}' required from experiment '{experiment_identifier}'"),
+                message=(
+                    f"missing bucket '{bucket}' required from experiment '{experiment_identifier}'"
+                ),
                 span=arguments.get_call_node().span,
                 additional_spans=[experiment_buckets.span],
             )
@@ -278,7 +299,9 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
         assert isinstance(experiment_buckets, grammar.List), 'buckets should be a List node'
         return experiment_buckets
 
-    def execute(self, execution_context: ExecutionContext, arguments: ExperimentWhenArguments) -> List[bool]:
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ExperimentWhenArguments
+    ) -> List[bool]:
         resolved_bucket = arguments.experiment.resolved_bucket
         bucket = CONTROL_BUCKET if resolved_bucket is NOT_IN_EXPERIMENT_BUCKET else resolved_bucket
         return arguments.extra_arguments[bucket]
