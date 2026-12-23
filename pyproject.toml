@@ -124,11 +124,16 @@ select = [
     "E",    # pycodestyle errors
     "F",    # pyflakes
     "I",    # isort
+    "UP",
+    "RUF",
+    "SIM",
+    "TCH",
+    "PERF",
     "B006", # flake8-bugbear, B006 catches mutable defaults
 ]
 ignore = [
     "E501", # Formatter already does a best effort of handling line-length, but some lines just can't be shortened anymore
-]
+]s
 
 [tool.ruff.lint.isort]
 known-first-party = ["osprey_worker", "osprey_rpc", "skywatch_plugins"]

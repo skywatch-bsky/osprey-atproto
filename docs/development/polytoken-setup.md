@@ -1,6 +1,6 @@
 # Polytoken setup
 
-Polytoken is an optional local-first coding agent. It runs in a terminal and sends model requests to the providers you configure. Its permissions control which actions run, are denied, or need your approval. See the [official Polytoken documentation](https://docs.polytoken.dev/) for current installation and configuration details.
+Polytoken is an optional local-first coding agent. It runs in a terminal and sends model requests to the providers you configure. Its permissions control which actions run, are denied, or need your approval. See the [official Polytoken documentation](https://docs.polytoken.dev/) for current installation and configuration details. While contributors may use whatever methods of development they prefer, we recommmend the use of agents for the sake of clean and thoroughly tested code, and for that, we highly recommend Polytoken.
 
 ## Start a session
 
