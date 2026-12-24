@@ -77,12 +77,6 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
     consumer of this generator. With ``enable_auto_commit=False`` this gives
     at-least-once delivery: a crash mid-batch reprocesses the batch rather than
     losing actions to an offset that was auto-committed before processing.
-
-    A post-batch commit rejected with ``kafka.errors.CommitFailedError`` (the
-    client left its group during a rebalance and the next poll rejoins) is
-    logged as a warning and the loop returns to polling; every record of the
-    rejected batch was already processed, so duplicates are possible but not
-    guaranteed. Any other commit error propagates.
     """
 
     def __init__(
@@ -91,7 +85,7 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
         poll_timeout_ms: int = 1000,
         max_records: int = 1,
     ):
-        if isinstance(max_records, bool) or max_records < 1:
+        if not isinstance(max_records, int) or isinstance(max_records, bool) or max_records < 1:
             raise ValueError(f'max_records must be a positive integer, got {max_records!r}')
         self._consumer = consumer
         self._poll_timeout_ms = poll_timeout_ms

@@ -1,12 +1,3 @@
-"""AsyncRulesSink tests.
-
-The stop tests cover teardown of the input stream and output sink. The
-recovery test drives the real rules sink over a real Kafka input stream and a
-real stdlib rules engine, with a scripted fake consumer injecting a commit
-rejection and a captured output sink, so the stream→classify→push loop is the
-real production loop.
-"""
-
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 

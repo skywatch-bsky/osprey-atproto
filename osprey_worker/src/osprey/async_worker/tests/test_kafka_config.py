@@ -1,11 +1,3 @@
-"""Kafka poll controls loaded from the environment by ``build_kafka_input_stream``.
-
-The builder reads ``OSPREY_KAFKA_MAX_POLL_INTERVAL_MS`` and
-``OSPREY_KAFKA_MAX_RECORDS`` through the CONFIG singleton, validates positive
-non-boolean integers before any consumer is constructed, and forwards the
-values to the KafkaConsumer constructor and the stream's actual poll calls.
-"""
-
 import pytest
 from osprey.async_worker.cli.main import build_kafka_input_stream
 from osprey.async_worker.sinks.sink.input_stream import AsyncKafkaInputStream  # noqa: TC002  # annotation runtime-resolved (get_type_hints)

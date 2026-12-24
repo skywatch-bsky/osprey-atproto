@@ -2,8 +2,7 @@
 
 These exercise the decode contract against the Osprey-format envelope that an
 upstream producer (e.g. at-kafka in Osprey-compatible mode) writes, plus the
-poll/skip/stop behaviour of the async stream — including recovery from a
-post-batch commit rejection — without a real Kafka broker.
+poll/skip/stop behaviour of the async stream, without a real Kafka broker.
 """
 
 import asyncio
@@ -26,10 +25,7 @@ class _FakeRecord:
 class _FakeConsumer:
     """Returns each queued batch once per poll(), then empty batches.
 
-    ``commit_errors`` scripts one raised exception per commit() call, in
-    order; once exhausted (or empty) commits succeed. ``events`` records every
-    consumer call so tests can assert processing/commit ordering. Once batches
-    are exhausted, flips the stream's stop flag on the next poll so
+    Once batches are exhausted, flips the stream's stop flag on the next poll so
     the async generator terminates instead of spinning on empty polls.
     """
 
@@ -213,8 +209,54 @@ async def test_kafka_repeated_rebalance_and_stop() -> None:
     assert consumer.events == ['poll', 'commit', 'poll', 'commit', 'poll', 'close']
 
 
-@pytest.mark.parametrize('max_records', [0, -3, True])
-def test_constructor_rejects_invalid_max_records(max_records: int) -> None:
+async def test_stop_during_inflight_failed_commit_prevents_next_poll() -> None:
+    commit_started = threading.Event()
+    release_commit = threading.Event()
+    order: list[str] = []
+
+    class _BlockingCommitConsumer:
+        def __init__(self) -> None:
+            self.closed = False
+            self.commits = 0
+
+        def poll(self, timeout_ms: int = 0, max_records: int = 0) -> Mapping[str, Sequence[Any]]:
+            order.append('poll')
+            return {'tp-0': [_FakeRecord(_osprey_envelope(1, 'operation#create', {'message': 'a'}))]}
+
+        def commit(self) -> None:
+            order.append('commit')
+            self.commits += 1
+            commit_started.set()
+            release_commit.wait(2.0)
+            raise CommitFailedError('offset commit rejected: generation fenced')
+
+        def close(self) -> None:
+            order.append('close')
+            self.closed = True
+
+    consumer = _BlockingCommitConsumer()
+    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=1)
+    generator = stream.__aiter__()
+    ctx = await asyncio.wait_for(generator.__anext__(), timeout=2)
+    with ctx as action:
+        assert action.action_id == 1
+
+    anext_task = asyncio.create_task(generator.__anext__())
+    await asyncio.get_running_loop().run_in_executor(None, commit_started.wait, 2.0)
+
+    stop_task = asyncio.create_task(stream.stop())
+    release_commit.set()
+    with pytest.raises(StopAsyncIteration):
+        await asyncio.wait_for(anext_task, timeout=2)
+    await asyncio.wait_for(stop_task, timeout=2)
+
+    assert consumer.commits == 1
+    assert consumer.closed is True
+    assert order == ['poll', 'commit', 'close']
+
+
+@pytest.mark.parametrize('max_records', [0, -3, True, 1.5, '2', None])
+def test_constructor_rejects_invalid_max_records(max_records: object) -> None:
     with pytest.raises(ValueError, match='max_records'):
         AsyncKafkaInputStream(_FakeConsumer([]), poll_timeout_ms=1, max_records=max_records)
 
