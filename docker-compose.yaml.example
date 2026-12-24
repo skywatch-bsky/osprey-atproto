@@ -113,6 +113,26 @@ services:
       - OSPREY_LANG_MIN_CONFIDENCE=0.5
       - OSPREY_LANG_DETECT_TIMEOUT=5
 
+      # Optional classifier credentials. Uncomment only the variable named by
+      # that classifier's api_key_env in config/classifiers.yaml. Put the real
+      # key in .env; never put it in this file or the ruleset.
+      # Externally hosted OpenAI-compatible LLM (example-shield-intolerance):
+      # - OSPREY_LLM_API_KEY=${OSPREY_LLM_API_KEY:-}
+      #   classifiers.yaml: backend: llm, base_url: https://provider.example/v1,
+      #   api_key_env: OSPREY_LLM_API_KEY, model: provider-model-id
+      # Externally hosted raw-JSON HTTP classifier (example-pii):
+      # - OSPREY_CLASSIFIER_PII_API_KEY=${OSPREY_CLASSIFIER_PII_API_KEY:-}
+      #   classifiers.yaml: backend: http, url: https://provider.example/score,
+      #   api_key_env: OSPREY_CLASSIFIER_PII_API_KEY
+      # System One classifier (example-jev-intolerance):
+      # - OSPREY_TYPESAFE_API_KEY=${OSPREY_TYPESAFE_API_KEY:-}
+      #   classifiers.yaml: backend: systemone, base_url: https://api.typesafe.ai,
+      #   api_key_env: OSPREY_TYPESAFE_API_KEY, model: jev-latest
+      # Local checkpoint classifier (example-hate) needs no credential. Its
+      # classifiers.yaml entry uses backend: local and model_dir:
+      # /osprey/models/example-hate. Stage checkpoint files at
+      # ./models/example-hate/; the models volume below mounts them read-only.
+
     volumes:
       - ./osprey_worker:/osprey/osprey_worker
       - ./osprey_rpc:/osprey/osprey_rpc
