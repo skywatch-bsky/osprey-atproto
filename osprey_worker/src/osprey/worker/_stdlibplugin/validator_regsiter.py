@@ -1,6 +1,6 @@
-from typing import Sequence, Type
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 
-from osprey.engine.ast_validator.base_validator import BaseValidator
+from osprey.engine.ast_validator.base_validator import BaseValidator  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping import (
     FeatureNameToEntityTypeMapping,
 )
@@ -23,7 +23,7 @@ from osprey.worker.adaptor.constants import hookimpl_osprey
 
 
 @hookimpl_osprey
-def register_ast_validators() -> Sequence[Type[BaseValidator]]:
+def register_ast_validators() -> Sequence[type[BaseValidator]]:
     return [
         FeatureNameToEntityTypeMapping,
         ValidateStaticTypes,

@@ -1,12 +1,14 @@
 # pattern: Functional Core
 import re
-from typing import List, Optional, Set
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('text')
 
@@ -40,7 +42,7 @@ class StringArgumentsBase(ArgumentsBase):
 
 
 class StringsArgumentsBase(ArgumentsBase):
-    list: List[str]
+    list: list[str]
 
 
 class StringContainsArguments(ArgumentsBase):
@@ -54,10 +56,7 @@ class StringContains(UDFBase[StringContainsArguments, bool]):
     def execute(self, execution_context: ExecutionContext, arguments: StringContainsArguments) -> bool:
         escaped = re.escape(arguments.phrase)
 
-        if arguments.substrings:
-            pattern = rf'{escaped}'
-        else:
-            pattern = rf'\b{escaped}\b'
+        pattern = rf'{escaped}' if arguments.substrings else rf'\b{escaped}\b'
 
         flags = 0 if arguments.case_sensitive else re.IGNORECASE
         regex = re.compile(pattern, flags)
@@ -68,7 +67,7 @@ class StringContains(UDFBase[StringContainsArguments, bool]):
 class ForceStringArguments(ArgumentsBase):
     """Takes an optional string and returns a string. String value will be <None> if it was None."""
 
-    s: Optional[str]
+    s: str | None
 
 
 class ForceString(UDFBase[ForceStringArguments, str]):
@@ -78,10 +77,10 @@ class ForceString(UDFBase[ForceStringArguments, str]):
         return arguments.s
 
 
-def extract_str_domains(s: str) -> List[str]:
+def extract_str_domains(s: str) -> list[str]:
     potential_urls = re.findall(URL_PATTERN, s, re.VERBOSE | re.IGNORECASE)
 
-    domains: Set[str] = set()
+    domains: set[str] = set()
 
     for url in potential_urls:
         url = url.strip()
@@ -104,10 +103,10 @@ def extract_str_domains(s: str) -> List[str]:
     return list(domains)
 
 
-def extract_str_urls(s: str) -> List[str]:
+def extract_str_urls(s: str) -> list[str]:
     potential_urls = re.findall(URL_PATTERN, s, re.VERBOSE | re.IGNORECASE)
 
-    urls: List[str] = []
+    urls: list[str] = []
 
     for url in potential_urls:
         url = url.strip()
@@ -120,19 +119,19 @@ def extract_str_urls(s: str) -> List[str]:
     return urls
 
 
-class ExtractUrls(UDFBase[StringArgumentsBase, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> List[str]:
+class ExtractUrls(UDFBase[StringArgumentsBase, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> list[str]:
         return extract_str_urls(arguments.s)
 
 
-class ExtractDomains(UDFBase[StringArgumentsBase, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> List[str]:
+class ExtractDomains(UDFBase[StringArgumentsBase, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> list[str]:
         return extract_str_domains(arguments.s)
 
 
-class ExtractListDomains(UDFBase[StringsArgumentsBase, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: StringsArgumentsBase) -> List[str]:
-        domains: Set[str] = set()
+class ExtractListDomains(UDFBase[StringsArgumentsBase, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: StringsArgumentsBase) -> list[str]:
+        domains: set[str] = set()
         for s in arguments.list:
             str_domains = extract_str_domains(s)
             for domain in str_domains:
@@ -140,8 +139,8 @@ class ExtractListDomains(UDFBase[StringsArgumentsBase, List[str]]):
         return list(domains)
 
 
-class ExtractEmoji(UDFBase[StringArgumentsBase, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> List[str]:
+class ExtractEmoji(UDFBase[StringArgumentsBase, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> list[str]:
         return EMOJI_PATTERN.findall(arguments.s)
 
 

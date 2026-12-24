@@ -13,14 +13,15 @@ each class returned here shadows any sync stdlib UDF with the same
 
 from __future__ import annotations
 
-from typing import Any, Sequence, Type
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 from osprey.async_worker.adaptor.plugin_manager import hookimpl_osprey_async
 from osprey.async_worker.stdlib_udfs.async_has_label import HasLabel
 from osprey.async_worker.stdlib_udfs.async_mx_lookup import MXLookup
-from osprey.engine.udf.base import UDFBase
+from osprey.engine.udf.base import UDFBase  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 
 @hookimpl_osprey_async
-def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
+def register_udfs() -> Sequence[type[UDFBase[Any, Any]]]:
     return [MXLookup, HasLabel]

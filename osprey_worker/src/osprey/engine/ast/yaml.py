@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, Hashable, Iterator, List, Type, TypeVar
+from collections.abc import Hashable, Iterator
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 import yaml
-from osprey.engine.ast.grammar import Source
+from osprey.engine.ast.grammar import Source  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from yaml.dumper import SafeDumper as _SafeDumper
 from yaml.representer import SafeRepresenter
 
@@ -28,7 +29,7 @@ class WithLineAndCol:
         __slots__ = ()
 
     @classmethod
-    def from_node(cls: Type[_T], orig: Any, node: yaml.Node, source: Source) -> '_T':
+    def from_node(cls: type[_T], orig: Any, node: yaml.Node, source: Source) -> _T:
         instance = cls(orig)  # type: ignore[call-arg] # Mypy is confused here
         instance.line_num = node.start_mark.line + 1
         instance.column_num = node.start_mark.column
@@ -36,16 +37,16 @@ class WithLineAndCol:
         return instance
 
 
-class _ListWithLineAndCol(List[object], WithLineAndCol):
-    __slots__ = ('line_num', 'column_num', 'source')
+class _ListWithLineAndCol(list[object], WithLineAndCol):
+    __slots__ = ('column_num', 'line_num', 'source')
 
 
-class _DictWithLineAndCol(Dict[Hashable, Any], WithLineAndCol):
-    __slots__ = ('line_num', 'column_num', 'source')
+class _DictWithLineAndCol(dict[Hashable, Any], WithLineAndCol):
+    __slots__ = ('column_num', 'line_num', 'source')
 
 
 class _StrWithLineAndCol(str, WithLineAndCol):
-    __slots__ = ('line_num', 'column_num', 'source')
+    __slots__ = ('column_num', 'line_num', 'source')
 
 
 class SafeLineLoader(yaml.SafeLoader):
@@ -55,7 +56,7 @@ class SafeLineLoader(yaml.SafeLoader):
     _source: ClassVar[Source]
 
     @classmethod
-    def with_source(cls, source: Source) -> Type[SafeLineLoader]:
+    def with_source(cls, source: Source) -> type[SafeLineLoader]:
         """
         Return a SafeLineLoader with the current source installed.
         This will allow for any given loaded node to know which source file it came from

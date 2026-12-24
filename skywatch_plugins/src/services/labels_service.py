@@ -1,14 +1,18 @@
 # pattern: Imperative Shell
 from contextlib import contextmanager
-from typing import Any, Generator
+from typing import TYPE_CHECKING, Any
 
-from osprey.engine.language_types.entities import EntityT
 from osprey.worker.lib.osprey_shared.labels import EntityLabels
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.storage.labels import LabelsServiceBase
 from osprey.worker.lib.storage.postgres import Model, init_from_config, scoped_session
 from sqlalchemy import Column, String, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from osprey.engine.language_types.entities import EntityT
 
 logger = get_logger(__name__)
 
@@ -70,9 +74,7 @@ class PostgresLabelsService(LabelsServiceBase):
             return labels
 
     @contextmanager
-    def read_modify_write_labels_atomically(
-        self, entity: EntityT[Any]
-    ) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels]:
         """
         Context manager for atomic read-modify-write operations.
 
@@ -107,10 +109,7 @@ class PostgresLabelsService(LabelsServiceBase):
                 )
                 result = session.scalars(stmt).first()
 
-                if result is None:
-                    labels = EntityLabels()
-                else:
-                    labels = EntityLabels.deserialize(result.labels)
+                labels = EntityLabels() if result is None else EntityLabels.deserialize(result.labels)
 
                 yield labels
 

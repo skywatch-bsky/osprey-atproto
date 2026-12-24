@@ -1,12 +1,15 @@
 # pattern: Imperative Shell
 from contextlib import contextmanager
 from threading import RLock
-from typing import Callable, Generic, Iterator, TypeVar
+from typing import TYPE_CHECKING, TypeVar
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 T = TypeVar('T')
 
 
-class Singleton(Generic[T]):
+class Singleton[T]:
     """A generic singleton.
 
     Factory dependencies must be acyclic. Cross-holder cycles can deadlock during
@@ -38,7 +41,7 @@ class Singleton(Generic[T]):
                 self._instance = self._factory()
             return self._instance
 
-    def set_instance(self, instance: T) -> 'Singleton[T]':
+    def set_instance(self, instance: T) -> Singleton[T]:
         with self._lock:
             if self._instance is not None:
                 raise RuntimeError('Singleton already has an initialized instance.')

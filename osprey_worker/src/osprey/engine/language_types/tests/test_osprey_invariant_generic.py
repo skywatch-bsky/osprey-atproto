@@ -1,4 +1,8 @@
-from typing import Any, Mapping, Sequence, TypeVar
+from collections.abc import (
+    Mapping,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+    Sequence,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+)
+from typing import Any, TypeVar
 
 import pytest
 from osprey.engine.language_types.osprey_invariant_generic import OspreyInvariantGeneric

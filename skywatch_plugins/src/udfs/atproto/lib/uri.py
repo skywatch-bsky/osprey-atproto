@@ -34,7 +34,7 @@ class AtUri:
         host: str,
         pathname: str = '',
         hash_: str = '',
-        search_params: t.Optional[t.List[t.Tuple[str, t.Any]]] = None,
+        search_params: list[tuple[str, t.Any]] | None = None,
     ) -> None:
         if search_params is None:
             search_params = []
@@ -98,9 +98,7 @@ class AtUri:
         return urlencode(self.search_params)
 
     @classmethod
-    def make(
-        cls, handle_or_did: str, collection: t.Optional[str] = None, rkey: t.Optional[str] = None
-    ) -> 'AtUri':
+    def make(cls, handle_or_did: str, collection: str | None = None, rkey: str | None = None) -> AtUri:
         """Create `AtUri` instance from handle or DID."""
         uri = handle_or_did
 
@@ -112,7 +110,7 @@ class AtUri:
         return cls.from_str(uri)
 
     @classmethod
-    def from_str(cls, uri: str) -> 'AtUri':
+    def from_str(cls, uri: str) -> AtUri:
         """Create `AtUri` instance from URI."""
         groups = re.findall(_ATP_URI_REGEX, uri, re.IGNORECASE)
         if not groups:
@@ -128,7 +126,7 @@ class AtUri:
         )
 
     @classmethod
-    def from_relative_str(cls, base: str, uri: str) -> 'AtUri':
+    def from_relative_str(cls, base: str, uri: str) -> AtUri:
         """Create `AtUri` instance from relative URI."""
         groups = re.findall(_ATP_RELATIVE_URI_REGEX, uri, re.IGNORECASE)
         if not groups:

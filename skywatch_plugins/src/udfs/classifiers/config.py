@@ -156,7 +156,7 @@ ClassifierSpec = (
 )
 
 
-def parse_classifiers_yaml(data: object) -> dict[str, 'ClassifierSpec | ConfigError']:
+def parse_classifiers_yaml(data: object) -> dict[str, ClassifierSpec | ConfigError]:
     """Parse the ``classifiers.yaml`` document into per-id parse results.
 
     Returns one entry per top-level key: a frozen spec dataclass for valid
@@ -187,7 +187,7 @@ def _error(classifier_id: str, reason: str) -> ConfigError:
     return ConfigError(classifier_id=classifier_id, reason=reason)
 
 
-def _parse_entry(classifier_id: str, entry: object) -> 'ClassifierSpec | ConfigError':
+def _parse_entry(classifier_id: str, entry: object) -> ClassifierSpec | ConfigError:
     if not isinstance(entry, Mapping):
         return _error(classifier_id, 'entry must be a mapping')
 
@@ -208,7 +208,7 @@ def _non_empty_str(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(value)
 
 
-def _parse_local(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
+def _parse_local(classifier_id: str, entry: Mapping[str, object]) -> ClassifierSpec | ConfigError:
     family = entry.get('family')
     if not isinstance(family, str) or family not in LOCAL_FAMILIES:
         return _error(
@@ -255,7 +255,7 @@ def _parse_local(classifier_id: str, entry: Mapping[str, object]) -> 'Classifier
     )
 
 
-def _parse_api_key_env(classifier_id: str, entry: Mapping[str, object]) -> 'str | None | ConfigError':
+def _parse_api_key_env(classifier_id: str, entry: Mapping[str, object]) -> str | ConfigError | None:
     """``api_key_env`` names the env var carrying the key; the key itself
     never lives in the ruleset. Empty string means "no credential" (the
     header is simply omitted); a non-string value is an entry rejection."""
@@ -272,7 +272,7 @@ def _parse_declared_kinds(
     entry: Mapping[str, object],
     *,
     field_key: str | None,
-) -> 'Mapping[str, str] | ConfigError':
+) -> Mapping[str, str] | ConfigError:
     """Validate ``kinds`` for the request-declaring backends.
 
     ``http`` maps kind → JSON response field name (a flat string);
@@ -312,7 +312,7 @@ def _resolve_primary(
     classifier_id: str,
     entry: Mapping[str, object],
     kinds: Mapping[str, str],
-) -> 'str | ConfigError':
+) -> str | ConfigError:
     """``primary`` defaults to the first declared kind; a declared-but-unknown
     primary is a label-semantic failure, never silently defaulted."""
     primary = entry.get('primary')
@@ -326,7 +326,7 @@ def _resolve_primary(
     return primary
 
 
-def _parse_http(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
+def _parse_http(classifier_id: str, entry: Mapping[str, object]) -> ClassifierSpec | ConfigError:
     url = entry.get('url')
     if url is None:
         url = ''
@@ -355,7 +355,7 @@ def _parse_http(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierS
     )
 
 
-def _parse_systemone(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
+def _parse_systemone(classifier_id: str, entry: Mapping[str, object]) -> ClassifierSpec | ConfigError:
     base_url = entry.get('base_url')
     if base_url is None:
         base_url = ''
@@ -404,7 +404,7 @@ def _parse_systemone(classifier_id: str, entry: Mapping[str, object]) -> 'Classi
     )
 
 
-def _parse_llm(classifier_id: str, entry: Mapping[str, object]) -> 'ClassifierSpec | ConfigError':
+def _parse_llm(classifier_id: str, entry: Mapping[str, object]) -> ClassifierSpec | ConfigError:
     base_url = entry.get('base_url')
     if base_url is None:
         base_url = ''

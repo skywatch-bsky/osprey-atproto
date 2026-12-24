@@ -1,9 +1,8 @@
 # pattern: Functional Core
 from abc import ABC, abstractmethod
-from typing import Any, Dict, get_origin
+from typing import TYPE_CHECKING, Any, get_origin
 
 from osprey.engine.ast import grammar
-from osprey.engine.ast_validator.validation_context import ValidatedSources
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 from osprey.engine.query_language.ast_comparison import (
@@ -12,6 +11,9 @@ from osprey.engine.query_language.ast_comparison import (
     get_comparison_value,
 )
 from osprey.engine.udf.base import QueryUdfBase
+
+if TYPE_CHECKING:
+    from osprey.engine.ast_validator.validation_context import ValidatedSources
 
 
 class BaseAstTranslator(ABC):
@@ -57,9 +59,9 @@ class ClickhouseTranslator(BaseAstTranslator):
             self._name_types = {}
 
         self._param_counter = 0
-        self._params: Dict[str, Any] = {}
+        self._params: dict[str, Any] = {}
 
-    def transform(self) -> Dict[str, Any]:
+    def transform(self) -> dict[str, Any]:
         sql = self._transform(self._root)
         return {'sql': sql, 'params': self._params}
 
@@ -102,7 +104,7 @@ class ClickhouseTranslator(BaseAstTranslator):
         return f'{{{name}: {type_annotation}}}'
 
     def transform_BooleanOperation(self, node: grammar.BooleanOperation) -> str:
-        assert isinstance(node.operand, grammar.And) or isinstance(node.operand, grammar.Or)
+        assert isinstance(node.operand, (grammar.And, grammar.Or))
         operator = 'AND' if isinstance(node.operand, grammar.And) else 'OR'
         conds = [self._transform(v) for v in node.values]
 

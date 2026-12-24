@@ -1,4 +1,4 @@
-from datetime import timedelta, timezone
+from datetime import UTC, timedelta
 
 from dateutil import parser
 from osprey.engine.language_types.time_delta import TimeDeltaT
@@ -25,10 +25,10 @@ class TimeSince(UDFBase[Arguments, TimeDeltaT]):
 
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> TimeDeltaT:
         timestamp = arguments.timestamp
-        parsed = parser.parse(timestamp).replace(tzinfo=timezone.utc)
+        parsed = parser.parse(timestamp).replace(tzinfo=UTC)
         return TimeDeltaT(
             max(
-                execution_context.get_action_time().replace(tzinfo=timezone.utc) - parsed,
+                execution_context.get_action_time().replace(tzinfo=UTC) - parsed,
                 _ZERO_TIMEDELTA,
             )
         )

@@ -1,9 +1,9 @@
 import copy
 from collections import UserDict
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum, IntEnum
-from typing import Any, Dict, Self
+from typing import Any, Self
 
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.utils.request_utils import SessionWithRetries
@@ -20,7 +20,7 @@ def _guarantee_utc_timezone_awareness(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
+        return dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -48,7 +48,7 @@ class LabelStatus(IntEnum):
     MANUALLY_REMOVED = 2
     MANUALLY_ADDED = 3
 
-    def effective_label_status(self) -> 'LabelStatus':
+    def effective_label_status(self) -> LabelStatus:
         """
         Returns the effective status of the label, which is what the upstreams that are observing label
         status changes will see. Which is to say, the upstreams will currently not see if the label status was
@@ -122,8 +122,7 @@ class LabelReason:
 
     def is_expired(self) -> bool:
         return bool(
-            self.expires_at is not None
-            and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc)
+            self.expires_at is not None and self.expires_at + timedelta(seconds=5) < datetime.now(UTC)
         )
 
     def serialize(self) -> dict[str, Any]:
@@ -296,7 +295,7 @@ class LabelState:
             raise AssertionError(
                 f'invariant: the label state {self} did not have any associated reasons'
             )
-        expires_at = datetime.min.replace(tzinfo=timezone.utc)
+        expires_at = datetime.min.replace(tzinfo=UTC)
         for reason in self.reasons.values():
             if reason.expires_at is None:
                 return None
@@ -304,7 +303,7 @@ class LabelState:
         return expires_at
 
     @classmethod
-    def from_inner(cls, inner: LabelStateInner) -> 'LabelState':
+    def from_inner(cls, inner: LabelStateInner) -> LabelState:
         return cls(
             status=inner.status,
             reasons=inner.reasons,
@@ -312,8 +311,7 @@ class LabelState:
 
     def is_expired(self) -> bool:
         return bool(
-            self.expires_at is not None
-            and self.expires_at + timedelta(seconds=5) < datetime.now(timezone.utc)
+            self.expires_at is not None and self.expires_at + timedelta(seconds=5) < datetime.now(UTC)
         )
 
     def _shift_current_state_to_previous_state(self) -> None:
@@ -381,7 +379,7 @@ class LabelState:
 class EntityLabels:
     """this class represents a given entity's current labels & label states"""
 
-    labels: Dict[str, LabelState] = field(default_factory=dict)
+    labels: dict[str, LabelState] = field(default_factory=dict)
     """a mapping of label names to their current states'"""
 
     def serialize(self) -> dict[str, Any]:
@@ -434,7 +432,7 @@ class EntityLabelMutation:
             pending=self.pending,
             description=self.description,
             features=self.features,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
             expires_at=self.expires_at,
         )
 

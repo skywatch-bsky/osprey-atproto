@@ -1,9 +1,10 @@
 import json
 import threading
 import time
+from collections.abc import Callable, Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping import (
@@ -12,7 +13,7 @@ from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping 
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
 from osprey.engine.ast_validator.validators.validate_labels import ValidateLabels
-from osprey.engine.conftest import (
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
     CheckFailureFunction,
     ExecuteFunction,
     ExecuteWithResultFunction,
@@ -38,7 +39,7 @@ from osprey.worker.lib.osprey_shared.labels import (
 from osprey.worker.lib.storage.labels import LabelsProvider
 from result import Result
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [
             ValidateLabels,
@@ -55,7 +56,7 @@ pytestmark: List[Callable[[Any], Any]] = [
 
 
 class StaticLabelProvider(LabelsProvider):
-    def __init__(self, entity_labels: Dict[EntityT[Any], EntityLabels]) -> None:
+    def __init__(self, entity_labels: dict[EntityT[Any], EntityLabels]) -> None:
         self._entity_labels = entity_labels
 
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
@@ -67,16 +68,16 @@ class StaticLabelProvider(LabelsProvider):
         return [Result.Ok(self.get_from_service(key)) for key in keys]
 
     def apply_entity_mutation(
-        self, entity_key: EntityT[Any], mutations: List[EntityLabelMutation]
+        self, entity_key: EntityT[Any], mutations: list[EntityLabelMutation]
     ) -> EntityLabelMutationsResult:
         return self.apply_entity_label_mutations(entity_key, mutations)
 
 
 class BlockingLabelProvider(StaticLabelProvider):
-    def __init__(self, entity_labels: Dict[EntityT[Any], EntityLabels]) -> None:
+    def __init__(self, entity_labels: dict[EntityT[Any], EntityLabels]) -> None:
         super().__init__(entity_labels)
-        self.blocking_events: List[threading.Event] = []
-        self.calls: List[EntityT[Any]] = []
+        self.blocking_events: list[threading.Event] = []
+        self.calls: list[EntityT[Any]] = []
 
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
         event = threading.Event()
@@ -89,7 +90,7 @@ class BlockingLabelProvider(StaticLabelProvider):
         return super().get_from_service(key)
 
 
-def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
+def source_with_labels_config(source: str, labels: set[str]) -> dict[str, str]:
     config = json.dumps({'labels': {label: {} for label in labels}})
     return {'main.sml': source, 'config.yaml': config}
 
@@ -103,11 +104,7 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             None,
             LabelStatus.ADDED,
             LabelReasons(
-                {
-                    'ExpiredReason': LabelReason(
-                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
-                    )
-                }
+                {'ExpiredReason': LabelReason(expires_at=(datetime.now(UTC) - timedelta(hours=1)))}
             ),
             False,
         ),
@@ -117,9 +114,7 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             LabelStatus.ADDED,
             LabelReasons(
                 {
-                    'ExpiredReason': LabelReason(
-                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
-                    ),
+                    'ExpiredReason': LabelReason(expires_at=(datetime.now(UTC) - timedelta(hours=1))),
                     'TestReason': LabelReason(),
                 }
             ),
@@ -131,12 +126,8 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             LabelStatus.ADDED,
             LabelReasons(
                 {
-                    'ExpiredReason': LabelReason(
-                        expires_at=(datetime.now(timezone.utc) - timedelta(hours=1))
-                    ),
-                    'ExpiringReason': LabelReason(
-                        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1))
-                    ),
+                    'ExpiredReason': LabelReason(expires_at=(datetime.now(UTC) - timedelta(hours=1))),
+                    'ExpiringReason': LabelReason(expires_at=(datetime.now(UTC) + timedelta(hours=1))),
                 }
             ),
             True,
@@ -146,11 +137,7 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             None,
             LabelStatus.ADDED,
             LabelReasons(
-                {
-                    'ExpiringReason': LabelReason(
-                        expires_at=(datetime.now(timezone.utc) + timedelta(hours=1))
-                    )
-                }
+                {'ExpiringReason': LabelReason(expires_at=(datetime.now(UTC) + timedelta(hours=1)))}
             ),
             True,
         ),
@@ -159,11 +146,7 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
             None,
             LabelStatus.ADDED,
             LabelReasons(
-                {
-                    'ExpiredReason': LabelReason(
-                        expires_at=datetime(2020, 1, 1, 12, 30, 0, tzinfo=timezone.utc)
-                    )
-                }
+                {'ExpiredReason': LabelReason(expires_at=datetime(2020, 1, 1, 12, 30, 0, tzinfo=UTC))}
             ),
             False,
         ),
@@ -255,8 +238,8 @@ def source_with_labels_config(source: str, labels: Set[str]) -> Dict[str, str]:
 def test_get_labels_retrieves_data(
     execute: ExecuteFunction,
     checking_status: str,
-    manual: Optional[bool],
-    actual_status: Optional[LabelStatus],
+    manual: bool | None,
+    actual_status: LabelStatus | None,
     reasons: LabelReasons,
     result: bool,
 ) -> None:
@@ -290,7 +273,7 @@ def test_get_labels_retrieves_data(
             None,
             LabelStatus.ADDED,
             LabelReasons(
-                {'TestReason': LabelReason(created_at=(datetime.now(timezone.utc) - timedelta(days=1)))}
+                {'TestReason': LabelReason(created_at=(datetime.now(UTC) - timedelta(days=1)))}
             ),
             timedelta(days=1),
             True,
@@ -299,7 +282,7 @@ def test_get_labels_retrieves_data(
             'added',
             None,
             LabelStatus.ADDED,
-            LabelReasons({'TestReason': LabelReason(created_at=(datetime.now(timezone.utc)))}),
+            LabelReasons({'TestReason': LabelReason(created_at=(datetime.now(UTC)))}),
             timedelta(days=1),
             False,
         ),
@@ -308,8 +291,8 @@ def test_get_labels_retrieves_data(
 def test_get_labels_retrieves_data_added_after(
     execute: ExecuteFunction,
     checking_status: str,
-    manual: Optional[bool],
-    actual_status: Optional[LabelStatus],
+    manual: bool | None,
+    actual_status: LabelStatus | None,
     reasons: LabelReasons,
     min_label_age: timedelta,
     result: bool,
@@ -593,7 +576,7 @@ def test_label_effects_are_exported_to_extracted_features_multi_rule_add_and_rem
     execute_with_result: ExecuteWithResultFunction,
     entity_type: str,
     label_name: str,
-    entity_label_mutation: List[str],
+    entity_label_mutation: list[str],
 ) -> None:
     result = execute_with_result(
         {
@@ -645,7 +628,7 @@ def test_label_effects_are_exported_to_extracted_features_multi_add(
     execute_with_result: ExecuteWithResultFunction,
     entity_type: str,
     label_name: str,
-    entity_label_mutation: List[str],
+    entity_label_mutation: list[str],
 ) -> None:
     result = execute_with_result(
         {

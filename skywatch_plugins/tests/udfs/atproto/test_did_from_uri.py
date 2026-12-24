@@ -8,7 +8,7 @@ those values unconditionally, so an empty URI means "absent", not
 documented contract in `skywatch_plugins/src/udfs/AGENTS.md`.
 """
 
-from typing import Any, Tuple, Type
+from typing import Any
 
 import pytest
 from osprey.engine.ast import grammar
@@ -19,14 +19,14 @@ from udfs.atproto.lib.exceptions import InvalidAtUriError
 
 TEST_SPAN = grammar.Span(source=grammar.Source(path='<test>', contents=''), start_line=1, start_pos=0)
 
-Implementations = Tuple[Type[Any], Type[ArgumentsBase]]
+Implementations = tuple[type[Any], type[ArgumentsBase]]
 
 IMPLEMENTATIONS = [
     pytest.param((DidFromUriRegistered, DidFromUriRegisteredArguments), id='diduri'),
 ]
 
 
-def _resolved_arguments(arguments_class: Type[ArgumentsBase], uri: str | None) -> ArgumentsBase:
+def _resolved_arguments(arguments_class: type[ArgumentsBase], uri: str | None) -> ArgumentsBase:
     call_node = grammar.Call(
         span=TEST_SPAN,
         func=grammar.Name(span=TEST_SPAN, identifier='DidFromUri', context=grammar.Load()),

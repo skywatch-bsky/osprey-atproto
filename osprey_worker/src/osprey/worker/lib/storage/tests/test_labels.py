@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from osprey.engine.language_types.entities import EntityT
+from osprey.engine.language_types.entities import EntityT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.osprey_shared.labels import (
     EntityLabelMutation,
     EntityLabels,
@@ -90,7 +90,7 @@ def test_compute_new_labels_from_mutations_cannot_remove_unexpired_manual_label(
                         'reason1': LabelReason(
                             description='original',
                             created_at=now,
-                            expires_at=datetime.now(timezone.utc) + timedelta(days=5),
+                            expires_at=datetime.now(UTC) + timedelta(days=5),
                         )
                     }
                 ),

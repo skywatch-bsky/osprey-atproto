@@ -1,30 +1,30 @@
 # pattern: Functional Core
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.stdlib.udfs.categories import UdfCategories
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from udfs.atproto.lib.uri import AtUri
 
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
+
 logger = get_logger('did_from_uri')
 
 
 class DidFromUriArguments(ArgumentsBase):
-    uri: Optional[str]
+    uri: str | None
     """The AT-URI to extract the DID from. Absent or empty input returns None
     (SML resolves absent optionals to ''); malformed URIs raise."""
 
 
-class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):
+class DidFromUri(UDFBase[DidFromUriArguments, Optional[str]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
     """Return the DID portion of an AT-URI authority, or None for absent/empty input."""
 
     category = UdfCategories.STRING
 
-    def execute(
-        self, execution_context: ExecutionContext, arguments: DidFromUriArguments
-    ) -> Optional[str]:
+    def execute(self, execution_context: ExecutionContext, arguments: DidFromUriArguments) -> str | None:
         if not arguments.uri:
             return None
 

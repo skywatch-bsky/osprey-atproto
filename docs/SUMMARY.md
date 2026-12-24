@@ -18,6 +18,7 @@
 - [Integration Guide](integration/index.md)
   - [Data Flow](integration/data-flow.md)
   - [Integrations](integration/integrations.md)
+  - [Async Runtime](integration/async-runtime.md)
 
 ---
 
@@ -26,7 +27,6 @@
   - [Tools Overview](development/tools.md)
   - [Troubleshooting](development/troubleshooting.md)
   - [Polytoken Setup](development/polytoken-setup.md)
-  - [Async Runtime](development/async-runtime.md)
 
 ---
 

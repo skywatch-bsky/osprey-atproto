@@ -1,16 +1,14 @@
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Type, TypeVar, Union, overload
+from typing import TYPE_CHECKING, Any, List, TypeVar, Union, overload  # noqa: UP035  # List pinned by display normalization
 
-from osprey.engine.ast.grammar import Span
 from osprey.engine.language_types.osprey_invariant_generic import OspreyInvariantGeneric
 from typing_inspect import get_args, is_generic_type, is_union_type
 from typing_inspect import get_origin as get_origin_not_normalized
 
 if TYPE_CHECKING:
+    from osprey.engine.ast.grammar import Span
     from osprey.engine.ast_validator.validation_context import ValidationContext
 
     from .arguments import ArgumentsBase
-
-
 _T = TypeVar('_T')
 
 
@@ -25,7 +23,7 @@ class UnsupportedTypeError(Exception):
         self.message = message
         self.hint = hint
 
-    def add_error(self, context: 'ValidationContext', span: Span) -> None:
+    def add_error(self, context: ValidationContext, span: Span) -> None:
         context.add_error(message=self.message, span=span, hint=self.hint)
 
     def __str__(self) -> str:
@@ -39,7 +37,7 @@ def is_typevar(t: type) -> bool:
     return isinstance(t, type_var_type)
 
 
-def get_osprey_generic_param(t: type, kind: str) -> Optional[type]:
+def get_osprey_generic_param(t: type, kind: str) -> type | None:
     """
     If the type is generic, asserts that it inherits from `OspreyInvariantGeneric` and returns the `TypeVar` in the
     generic. If not generic, returns `None`. The `kind` is used for better error messages.
@@ -65,14 +63,14 @@ def get_osprey_generic_param(t: type, kind: str) -> Optional[type]:
     return generic_param
 
 
-def to_display_str(t: Optional[type], include_quotes: bool = True) -> str:
+def to_display_str(t: type | None, include_quotes: bool = True) -> str:
     """Given a type, returns a string suitable for pretty printing it, eg in an error message.
 
     By defaults includes quotes around the message, but those can be turned off with the include_quotes option.
     """
 
-    def _to_display_str(inner_t: Optional[type]) -> str:
-        if inner_t is None or inner_t is type(None):  # noqa: E721
+    def _to_display_str(inner_t: type | None) -> str:
+        if inner_t is None or inner_t is type(None):
             return 'None'
         elif isinstance(inner_t, type) or is_typevar(t):
             return inner_t.__name__
@@ -80,7 +78,7 @@ def to_display_str(t: Optional[type], include_quotes: bool = True) -> str:
             origin_name = get_origin_name(inner_t)
             args = get_args(inner_t)
 
-            args_without_none = [arg for arg in args if arg is not type(None)]  # noqa: E721
+            args_without_none = [arg for arg in args if arg is not type(None)]
             if (
                 is_union_type(inner_t)
                 and len(args) == 2
@@ -102,12 +100,12 @@ def to_display_str(t: Optional[type], include_quotes: bool = True) -> str:
         return display_str
 
 
-_ORIGIN_TO_NORMALIZED_ORIGIN: Dict[Optional[type], type] = {
-    list: List,
+_ORIGIN_TO_NORMALIZED_ORIGIN: dict[type | None, Any] = {
+    list: List,  # noqa: UP006  # display and normalization pin typing.List (user-visible error text)
 }
 
 
-def get_normalized_origin(t: type) -> Optional[type]:
+def get_normalized_origin(t: type) -> type | None:
     """Like typing_inspect.get_origin, but normalizes special types, eg `list` -> `List`."""
     if is_union_type(t):
         return Union
@@ -115,7 +113,7 @@ def get_normalized_origin(t: type) -> Optional[type]:
     return _ORIGIN_TO_NORMALIZED_ORIGIN.get(origin_not_normalized, origin_not_normalized)
 
 
-def get_origin_name(t: type) -> Optional[str]:
+def get_origin_name(t: type) -> str | None:
     """Gets the name of the generic origin class, since the origin isn't always actually a `type`."""
     origin = get_normalized_origin(t)
     origin_name = getattr(origin, '__name__', None) or getattr(origin, '_name', None)
@@ -125,7 +123,7 @@ def get_origin_name(t: type) -> Optional[str]:
 
 def is_list(type_t: type) -> bool:
     """Returns whether or not the given type is a list."""
-    return get_normalized_origin(type_t) == List
+    return get_normalized_origin(type_t) == List  # noqa: UP006  # normalization canonical is typing.List
 
 
 def get_list_item_type(t: type) -> type:
@@ -153,36 +151,36 @@ def get_single_inner_type(t: type) -> type:
 
 
 @overload
-def validate_kwarg_node_type(
-    context: 'ValidationContext',
+def validate_kwarg_node_type(  # noqa: UP047  # legacy TypeVar helper; PEP 695 params would break annotation binding
+    context: ValidationContext,
     udf: object,
-    arguments: 'ArgumentsBase',
+    arguments: ArgumentsBase,
     kwarg: str,
     message_ending: str,
-    expected_type: Type[_T],
+    expected_type: type[_T],
     expected_str: str,
-) -> Optional[_T]: ...
+) -> _T | None: ...
 
 
-@overload  # noqa: F811
-def validate_kwarg_node_type(  # noqa: F811
-    context: 'ValidationContext',
+@overload
+def validate_kwarg_node_type(
+    context: ValidationContext,
     udf: object,
-    arguments: 'ArgumentsBase',
+    arguments: ArgumentsBase,
     kwarg: str,
     message_ending: str,
-    expected_type: Tuple[type, ...],
+    expected_type: tuple[type, ...],
     expected_str: str,
 ) -> object: ...
 
 
-def validate_kwarg_node_type(  # noqa: F811
-    context: 'ValidationContext',
+def validate_kwarg_node_type(  # noqa: UP047  # legacy TypeVar helper; PEP 695 params would break annotation binding
+    context: ValidationContext,
     udf: object,
-    arguments: 'ArgumentsBase',
+    arguments: ArgumentsBase,
     kwarg: str,
     message_ending: str,
-    expected_type: Union[Type[_T], Tuple[type, ...]],
+    expected_type: type[_T] | tuple[type, ...],
     expected_str: str,
 ) -> object:
     kwarg_ast = arguments.get_argument_ast(kwarg)
@@ -201,8 +199,8 @@ def validate_kwarg_node_type(  # noqa: F811
 AnyType: type = Any  # type: ignore # Mypy thinks Any is an object.
 
 
-def _get_args_excluding_nonetype(t: type) -> List[type]:
-    return [arg for arg in get_args(t) if arg is not type(None)]  # noqa: E721
+def _get_args_excluding_nonetype(t: type) -> list[type]:
+    return [arg for arg in get_args(t) if arg is not type(None)]
 
 
 def get_typevar_substitution(

@@ -2,15 +2,15 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from collections.abc import AsyncIterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
-from osprey.engine.language_types.entities import EntityT
+from osprey.engine.language_types.entities import EntityT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import LabelStatus
 from services.async_local_db_labels_service import AsyncLabelsModel, AsyncLocalDbLabelsService
@@ -45,7 +45,7 @@ async def labels_db() -> AsyncIterator[tuple[AsyncEngine, list[str]]]:
                     'uri': URI,
                     'val': 'spam',
                     'cid': 'bafyexample',
-                    'cts': datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    'cts': datetime(2026, 1, 1, tzinfo=UTC),
                     'exp': None,
                 },
             )
@@ -65,7 +65,7 @@ def make_service(engine: AsyncEngine, cache: LabelCache) -> AsyncLocalDbLabelsSe
 
 
 def read_key() -> tuple[EntityT[Any], None]:
-    return cast(EntityT[Any], SimpleNamespace(id=URI)), None
+    return cast('EntityT[Any]', SimpleNamespace(id=URI)), None
 
 
 @pytest.mark.asyncio

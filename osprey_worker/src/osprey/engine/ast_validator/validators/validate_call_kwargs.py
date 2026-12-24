@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Mapping, Tuple
+from typing import TYPE_CHECKING, Any
 
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.grammar import Assign, Call, Literal, Name, Source, Store, UnaryOperation
@@ -19,10 +19,10 @@ from ..base_validator import HasResult, SourceValidator
 from .unique_stored_names import IdentifierIndex, UniqueStoredNames
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from ..validation_context import ValidationContext
-
-
-UDFNodeMapping = Dict[int, Tuple[UDFBase[Any, Any], ArgumentsBase]]
+UDFNodeMapping = dict[int, tuple[UDFBase[Any, Any], ArgumentsBase]]
 
 
 class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
@@ -31,7 +31,7 @@ class ValidateCallKwargs(SourceValidator, HasResult[UDFNodeMapping]):
     and creating a udf node mapping
     """
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
         self._udf_node_mapping: UDFNodeMapping = {}
         self._identifier_to_resolved_local_literals_mapping: Mapping[str, Literal] = {}

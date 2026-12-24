@@ -1,18 +1,22 @@
-from typing import Any, Dict, List, Sequence
+from typing import TYPE_CHECKING, Any
 
-from osprey.engine.language_types.entities import EntityT
-from osprey.worker.lib.osprey_shared.labels import (
-    EntityLabelMutation,
-    EntityLabelMutationsResult,
-    EntityLabels,
-)
 from osprey.worker.lib.storage.labels import LabelsProvider
-from result import Result
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from osprey.engine.language_types.entities import EntityT
+    from osprey.worker.lib.osprey_shared.labels import (
+        EntityLabelMutation,
+        EntityLabelMutationsResult,
+        EntityLabels,
+    )
+    from result import Result
 
 
 class LocalLabelProvider(LabelsProvider):
     def __init__(self):
-        self._labels: Dict[str, EntityLabels] = {}
+        self._labels: dict[str, EntityLabels] = {}
 
     def batch_get_from_service(
         self, keys: Sequence[EntityT[Any]]
@@ -20,7 +24,7 @@ class LocalLabelProvider(LabelsProvider):
         raise NotImplementedError()
 
     def apply_entity_mutation(
-        self, entity_key: EntityT[Any], mutations: List[EntityLabelMutation]
+        self, entity_key: EntityT[Any], mutations: list[EntityLabelMutation]
     ) -> EntityLabelMutationsResult:
         raise NotImplementedError()
 

@@ -2,7 +2,6 @@
 
 import asyncio
 from datetime import datetime
-from typing import List
 
 import pytest
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
@@ -31,18 +30,14 @@ def _make_result(action_id: int = 1, action_name: str = 'test') -> ExecutionResu
 async def test_static_input_stream_yields_all_items():
     items = ['a', 'b', 'c']
     stream = AsyncStaticInputStream(items)
-    collected = []
-    async for item in stream:
-        collected.append(item)
+    collected = [item async for item in stream]
     assert collected == items
 
 
 @pytest.mark.asyncio
 async def test_static_input_stream_empty():
     stream = AsyncStaticInputStream([])
-    collected = []
-    async for item in stream:
-        collected.append(item)
+    collected = [item async for item in stream]
     assert collected == []
 
 
@@ -50,7 +45,7 @@ class RecordingSink(AsyncBaseOutputSink):
     """Test sink that records all pushed results."""
 
     def __init__(self):
-        self.results: List[ExecutionResult] = []
+        self.results: list[ExecutionResult] = []
         self.stopped = False
 
     def will_do_work(self, result: ExecutionResult) -> bool:
@@ -68,7 +63,7 @@ class SelectiveSink(AsyncBaseOutputSink):
 
     def __init__(self, allowed: str):
         self._allowed = allowed
-        self.results: List[ExecutionResult] = []
+        self.results: list[ExecutionResult] = []
 
     def will_do_work(self, result: ExecutionResult) -> bool:
         return result.action.action_name == self._allowed

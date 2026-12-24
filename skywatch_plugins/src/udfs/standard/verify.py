@@ -41,7 +41,7 @@ import ipaddress
 import re
 import socket
 from dataclasses import dataclass
-from typing import Optional, Tuple
+from typing import TYPE_CHECKING
 from urllib.parse import urljoin, urlparse
 
 import aiohttp
@@ -49,10 +49,12 @@ from aiohttp.abc import AbstractResolver
 from idna import IDNAError as _IdnaError
 from idna import encode as _idna_encode
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from udfs.cache import DAY, HOUR, async_cache_client
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('standard_verify')
 
@@ -100,7 +102,7 @@ class FetchResult:
     body: str = ''
 
 
-def _netloc_of(parsed) -> Optional[str]:
+def _netloc_of(parsed) -> str | None:
     host = (parsed.hostname or '').lower()
     if not host:
         return None
@@ -115,7 +117,7 @@ def _netloc_of(parsed) -> Optional[str]:
     return host
 
 
-def split_publication_url(url: str) -> Optional[Tuple[str, str]]:
+def split_publication_url(url: str) -> tuple[str, str] | None:
     """Normalize a publication url to (origin, path).
 
     Forces https (http is upgraded), lowercases scheme/host, and trims
@@ -144,7 +146,7 @@ def split_publication_url(url: str) -> Optional[Tuple[str, str]]:
     return (f'https://{netloc}', path)
 
 
-def publication_wellknown_url(url: str) -> Optional[str]:
+def publication_wellknown_url(url: str) -> str | None:
     """Compute the publication's .well-known verification endpoint URL."""
     parts = split_publication_url(url)
     if parts is None:
@@ -153,7 +155,7 @@ def publication_wellknown_url(url: str) -> Optional[str]:
     return f'{origin}{_WELL_KNOWN_PREFIX}{path}'
 
 
-def parse_at_uri(at_uri: str) -> Optional[Tuple[str, str, str]]:
+def parse_at_uri(at_uri: str) -> tuple[str, str, str] | None:
     """Parse `at://did/collection/rkey` into (did, collection, rkey).
 
     Strict: exactly three non-empty slash-separated segments with no query or
@@ -175,7 +177,7 @@ def parse_at_uri(at_uri: str) -> Optional[Tuple[str, str, str]]:
     return (did, collection, rkey)
 
 
-def compare_status(expected_at_uri: str, fetched: Optional[str], fetch_outcome: str) -> str:
+def compare_status(expected_at_uri: str, fetched: str | None, fetch_outcome: str) -> str:
     """Compute the public status from a raw fetch outcome.
 
     - fetch error -> 'fetch-error'
@@ -209,7 +211,7 @@ def _address_is_global(ip_str: str) -> bool:
     )
 
 
-def _canonical_host(hostname: str) -> Optional[str]:
+def _canonical_host(hostname: str) -> str | None:
     """Canonicalize a hostname to the ASCII (IDNA, uts46) form the fetch client
     resolves, so the preflight validation and the connection pin are keyed
     identically — otherwise the pin lookup misses and the connect falls through
@@ -228,7 +230,7 @@ def _canonical_host(hostname: str) -> Optional[str]:
         return None
 
 
-async def _resolve_host(hostname: str) -> Optional[list]:
+async def _resolve_host(hostname: str) -> list | None:
     """Resolve a hostname, returning the addr_infos only if every address is global.
 
     Resolves with SOCK_STREAM via ``loop.getaddrinfo`` (which runs on the
@@ -258,7 +260,7 @@ async def _is_safe_host(hostname: str) -> bool:
     return await _resolve_host(_canonical_host(hostname) or '') is not None
 
 
-async def _resolve_checked_url(url: str) -> Optional[Tuple[str, str, list]]:
+async def _resolve_checked_url(url: str) -> tuple[str, str, list] | None:
     """Validate a URL and resolve its host for connection pinning.
 
     Returns (url, canonical_hostname, validated_addr_infos) or None if the
@@ -285,7 +287,7 @@ async def _resolve_checked_url(url: str) -> Optional[Tuple[str, str, list]]:
     return (url, hostname, addr_infos)
 
 
-async def _check_url(url: str) -> Optional[str]:
+async def _check_url(url: str) -> str | None:
     """Validate a URL before fetching. Returns the URL if safe, else None."""
     checked = await _resolve_checked_url(url)
     return url if checked is not None else None
@@ -356,49 +358,51 @@ async def _guarded_fetch_inner(url: str, max_hops: int) -> FetchResult:
         safe_url, hostname, addr_infos = checked
         try:
             connector = aiohttp.TCPConnector(resolver=_PinnedResolver(hostname, addr_infos))
-            async with aiohttp.ClientSession(
-                connector=connector,
-                trust_env=False,
-                auto_decompress=False,
-                timeout=aiohttp.ClientTimeout(total=_TIMEOUT),
-                headers=_HEADERS,
-            ) as session:
-                async with session.get(safe_url, allow_redirects=False) as resp:
-                    if resp.status == 404:
-                        return FetchResult(outcome=FETCH_MISSING)
-                    if 300 <= resp.status < 400:
-                        location = resp.headers.get('Location')
-                        if not location:
-                            logger.warning(f'Redirect without Location: {current}')
-                            return FetchResult(outcome=FETCH_ERROR)
-                        current = urljoin(current, location)
-                        next_scheme = urlparse(current).scheme.lower()
-                        if next_scheme != 'https' and initial_scheme == 'https':
-                            logger.warning(f'Refused scheme-downgrade redirect to {current}')
-                            return FetchResult(outcome=FETCH_ERROR)
-                        continue
-                    if not 200 <= resp.status < 300:
-                        logger.warning(f'HTTP {resp.status} fetching {current}')
+            async with (
+                aiohttp.ClientSession(
+                    connector=connector,
+                    trust_env=False,
+                    auto_decompress=False,
+                    timeout=aiohttp.ClientTimeout(total=_TIMEOUT),
+                    headers=_HEADERS,
+                ) as session,
+                session.get(safe_url, allow_redirects=False) as resp,
+            ):
+                if resp.status == 404:
+                    return FetchResult(outcome=FETCH_MISSING)
+                if 300 <= resp.status < 400:
+                    location = resp.headers.get('Location')
+                    if not location:
+                        logger.warning(f'Redirect without Location: {current}')
                         return FetchResult(outcome=FETCH_ERROR)
-                    buf = b''
-                    while True:
-                        chunk = await resp.content.read(_READ_CHUNK)
-                        if not chunk:
-                            break
-                        remaining = (_MAX_BODY_BYTES + 1) - len(buf)
-                        buf += chunk[:remaining]
-                        if len(buf) > _MAX_BODY_BYTES:
-                            break
-                        if asyncio.get_running_loop().time() > deadline:
-                            logger.warning(f'Fetch deadline exceeded reading body: {url}')
-                            return FetchResult(outcome=FETCH_ERROR)
+                    current = urljoin(current, location)
+                    next_scheme = urlparse(current).scheme.lower()
+                    if next_scheme != 'https' and initial_scheme == 'https':
+                        logger.warning(f'Refused scheme-downgrade redirect to {current}')
+                        return FetchResult(outcome=FETCH_ERROR)
+                    continue
+                if not 200 <= resp.status < 300:
+                    logger.warning(f'HTTP {resp.status} fetching {current}')
+                    return FetchResult(outcome=FETCH_ERROR)
+                buf = b''
+                while True:
+                    chunk = await resp.content.read(_READ_CHUNK)
+                    if not chunk:
+                        break
+                    remaining = (_MAX_BODY_BYTES + 1) - len(buf)
+                    buf += chunk[:remaining]
                     if len(buf) > _MAX_BODY_BYTES:
-                        logger.warning(f'Body exceeded {_MAX_BODY_BYTES} bytes: {url}')
+                        break
+                    if asyncio.get_running_loop().time() > deadline:
+                        logger.warning(f'Fetch deadline exceeded reading body: {url}')
                         return FetchResult(outcome=FETCH_ERROR)
-                    return FetchResult(
-                        outcome=FETCH_OK,
-                        body=buf[:_MAX_BODY_BYTES].decode('utf-8', errors='replace'),
-                    )
+                if len(buf) > _MAX_BODY_BYTES:
+                    logger.warning(f'Body exceeded {_MAX_BODY_BYTES} bytes: {url}')
+                    return FetchResult(outcome=FETCH_ERROR)
+                return FetchResult(
+                    outcome=FETCH_OK,
+                    body=buf[:_MAX_BODY_BYTES].decode('utf-8', errors='replace'),
+                )
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -425,12 +429,12 @@ async def _guarded_fetch(url: str, max_hops: int = _MAX_HOPS) -> FetchResult:
     try:
         async with asyncio.timeout(_TOTAL_TIMEOUT):
             return await _guarded_fetch_inner(url, max_hops)
-    except TimeoutError, asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning(f'Fetch deadline exceeded (cancellable timeout): {url}')
         return FetchResult(outcome=FETCH_ERROR)
 
 
-async def _get_wellknown_body(endpoint_url: str) -> Tuple[str, Optional[str]]:
+async def _get_wellknown_body(endpoint_url: str) -> tuple[str, str | None]:
     """Fetch the well-known endpoint body (cached, raw value).
 
     Value keys hold raw fetched values; the error marker records the outcome
@@ -459,7 +463,7 @@ async def _get_wellknown_body(endpoint_url: str) -> Tuple[str, Optional[str]]:
 
 class VerifyStandardPublicationArguments(ArgumentsBase):
     at_uri: str
-    url: Optional[str]
+    url: str | None
     """Publication https url. Optional so a record omitting `url` evaluates to
     'invalid-url' instead of skipping the expression tree (JsonData gotcha)."""
 
@@ -484,7 +488,7 @@ class VerifyStandardPublication(AsyncUDFBase[VerifyStandardPublicationArguments,
 
 
 class VerifyDocumentPublicationArguments(ArgumentsBase):
-    site: Optional[str]
+    site: str | None
     """The document record's `site` field: the publication's at:// URI.
     Optional so a record omitting `site` evaluates verification (to
     'invalid-url') instead of skipping the expression tree (JsonData gotcha)."""

@@ -1,11 +1,13 @@
 # pattern: Functional Core
 import re
 import unicodedata
-from typing import Dict, List
+from typing import TYPE_CHECKING
 
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 lookalikes = {
     'a': [
@@ -1637,7 +1639,7 @@ lookalikes = {
 }
 
 
-def censorize(token: str, char_set: Dict[str, List[str]]) -> List[str]:
+def censorize(token: str, char_set: dict[str, list[str]]) -> list[str]:
     """
     Generate all variations of a token based on character replacements. Note that `censorize` can become quite expensive
     to run with extremely large strings. You should always pass in individual tokens to censorize rather than blocks of
@@ -1655,11 +1657,13 @@ def censorize(token: str, char_set: Dict[str, List[str]]) -> List[str]:
         if char_variations is None:
             char_variations = [char]
 
-        new_token_variations: List[str] = []
+        new_token_variations: list[str] = []
 
-        for tok_variation in token_variations:
-            for char_variation in char_variations:
-                new_token_variations.append(tok_variation + char_variation)
+        new_token_variations.extend(
+            tok_variation + char_variation
+            for tok_variation in token_variations
+            for char_variation in char_variations
+        )
 
         token_variations = new_token_variations
 
@@ -1670,7 +1674,7 @@ def create_censorize_regex(
     token: str,
     include_plural: bool,
     include_substrings: bool,
-    char_set: Dict[str, List[str]] = lookalikes,
+    char_set: dict[str, list[str]] = lookalikes,
 ) -> re.Pattern[str]:
     """
     Create a compiled regex pattern that matches all variations of a token based on character replacement set.
@@ -1737,11 +1741,7 @@ def remove_underlines(text: str) -> str:
     Example would be c_a_t or c___a___t turning into cat.
     """
 
-    output: List[str] = []
-    for char in text:
-        if not unicodedata.category(char).startswith('Mn'):
-            output.append(char)
-    return ''.join(output)
+    return ''.join(char for char in text if not unicodedata.category(char).startswith('Mn'))
 
 
 def remove_single_quotes(text: str) -> str:
@@ -1760,7 +1760,7 @@ def remove_zero_width_space(text: str) -> str:
 
 class CensorCache:
     def __init__(self) -> None:
-        self._cache: Dict[str, re.Pattern[str]] = {}
+        self._cache: dict[str, re.Pattern[str]] = {}
 
     def get_censorized_regex(self, term: str, plurals: bool, substrings: bool) -> re.Pattern[str]:
         """
@@ -1831,11 +1831,7 @@ class CheckCensorized(UDFBase[CheckCensorizedArguments, bool]):
         if match is None:
             return False
 
-        if arguments.must_be_censorized:
-            if match.group().lower() == arguments.pattern.lower():
-                return False
-
-        return True
+        return not (arguments.must_be_censorized and match.group().lower() == arguments.pattern.lower())
 
 
 class CleanStringArguments(ArgumentsBase):

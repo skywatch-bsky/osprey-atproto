@@ -1,22 +1,20 @@
 import dataclasses
 import weakref
+from collections.abc import (
+    Callable,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+    Sequence,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+)
 from functools import wraps
-from typing import Callable, Dict, Optional, Sequence, Type, TypeVar
-
-from typing_extensions import Protocol
+from typing import Protocol, TypeVar
 
 TypeT = TypeVar('TypeT', bound=type)
 
 
 def _weakref_inherited(cls: type) -> bool:
-    for base_cls in cls.__mro__[1:-1]:
-        if '__weakref__' in getattr(base_cls, '__dict__', ()):
-            return True
-
-    return False
+    return any('__weakref__' in getattr(base_cls, '__dict__', ()) for base_cls in cls.__mro__[1:-1])
 
 
-def _add_state_functions(cls_dict: Dict[str, object], field_names: Sequence[str]) -> None:
+def _add_state_functions(cls_dict: dict[str, object], field_names: Sequence[str]) -> None:
     state_attr_names = tuple(name for name in field_names if name != '__weakref__')
 
     def slots_getstate(self: object) -> Sequence[object]:
@@ -32,7 +30,7 @@ def _add_state_functions(cls_dict: Dict[str, object], field_names: Sequence[str]
     cls_dict['__setstate__'] = slots_setstate
 
 
-def add_slots(cls: TypeT) -> TypeT:
+def add_slots[TypeT: type](cls: TypeT) -> TypeT:
     """Adds slots to a dataclass.
 
     We can't include this in some sort of `slotted_dataclass` wrapper around `dataclasses.dataclass` due to
@@ -66,12 +64,12 @@ ReturnT = TypeVar('ReturnT', covariant=True)
 
 
 class Property(Protocol[SelfT, ReturnT]):
-    def __get__(self, obj: SelfT, type: Optional[Type[SelfT]] = None) -> ReturnT: ...
+    def __get__(self, obj: SelfT, type: type[SelfT] | None = None) -> ReturnT: ...
 
 
-def cached_property(func: Callable[[SelfT], ReturnT]) -> Property[SelfT, ReturnT]:
+def cached_property[SelfT, ReturnT](func: Callable[[SelfT], ReturnT]) -> Property[SelfT, ReturnT]:
     """Caches a property's value based on the instance."""
-    value_cache: Dict[int, ReturnT] = {}
+    value_cache: dict[int, ReturnT] = {}
 
     @wraps(func)
     def cached_caller(self: SelfT) -> ReturnT:

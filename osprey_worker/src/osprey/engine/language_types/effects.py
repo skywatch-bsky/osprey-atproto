@@ -1,12 +1,15 @@
 from abc import abstractmethod
 from dataclasses import dataclass, field
-from typing import Generic, Iterable, List, Self
+from typing import TYPE_CHECKING, Generic, Self
 
 from osprey.engine.executor.custom_extracted_features import (
     CustomExtractedFeature,
     SerializableT,
 )
-from osprey.engine.language_types.rules import RuleT
+from osprey.engine.language_types.rules import RuleT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 @dataclass(kw_only=True)
@@ -30,7 +33,7 @@ class EffectBase:
       - Used in :class:`osprey.engine.stdlib.udfs.labels.LabelAdd` and :class:`osprey.engine.stdlib.udfs.labels.LabelRemove`
     """
 
-    rules: List[RuleT] = field(default_factory=list)
+    rules: list[RuleT] = field(default_factory=list)
     """
     The rules that caused this effect to be emitted.
     These are appended automatically during WhenRules execution.
@@ -46,7 +49,7 @@ class EffectBase:
 
 
 @dataclass
-class EffectToCustomExtractedFeatureBase(EffectBase, Generic[SerializableT]):
+class EffectToCustomExtractedFeatureBase(EffectBase, Generic[SerializableT]):  # noqa: UP046  # engine generic introspection (registry, rvalue checks) relies on typing.Generic
     """
     This is the base class for all effects that can be automatically serialized into a custom extracted feature.
     """
@@ -54,7 +57,7 @@ class EffectToCustomExtractedFeatureBase(EffectBase, Generic[SerializableT]):
     @classmethod
     @abstractmethod
     def build_custom_extracted_feature_from_list(
-        cls, values: List[Self]
+        cls, values: list[Self]
     ) -> CustomExtractedFeature[SerializableT]:
         """
         This method should return a custom extracted feature from a list of its own type.

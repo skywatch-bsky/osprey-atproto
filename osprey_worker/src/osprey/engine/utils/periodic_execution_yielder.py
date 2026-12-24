@@ -1,7 +1,8 @@
 import threading
 import time
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from contextlib import contextmanager
-from typing import Any, Iterator
+from typing import Any
 
 
 class PeriodicExecutionYielder:

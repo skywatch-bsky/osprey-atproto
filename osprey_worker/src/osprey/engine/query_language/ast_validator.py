@@ -22,7 +22,6 @@ from osprey.engine.ast_validator.validators.variables_must_be_defined import Var
 if TYPE_CHECKING:
     from osprey.engine.ast_validator.validation_context import ValidationContext
 
-
 REGISTRY = ValidatorRegistry.from_validator_classes(
     {
         validator
@@ -62,10 +61,10 @@ class OnlyQueryAstNodes(SourceValidator):
     Validates that stored names across all source files are unique.
     """
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
 
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         if not source.ast_root.statements:
             return
 
@@ -88,10 +87,10 @@ class OnlyOneStatementInAstRoot(SourceValidator):
     Validates that there is only a single statement in a osprey query
     """
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
 
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         for node in source.ast_root.statements[1:]:
             self.context.add_error(
                 message='unexpected Node',
@@ -102,7 +101,7 @@ class OnlyOneStatementInAstRoot(SourceValidator):
 
 @REGISTRY.register
 class BinaryComparisonMustNotBeAllLiteral(SourceValidator):
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         for node in filter_nodes(source.ast_root, grammar.BinaryComparison):
             if isinstance(node.left, grammar.Literal) and isinstance(node.right, grammar.Literal):
                 self.context.add_error(
@@ -121,7 +120,7 @@ class BinaryComparisonMustNotBeAllLiteral(SourceValidator):
 
 @REGISTRY.register
 class BooleanOperationMustNotBeAllLiteral(SourceValidator):
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         for node in filter_nodes(source.ast_root, grammar.BooleanOperation):
             if all([isinstance(value, grammar.Literal) for value in node.values]):
                 self.context.add_error(
@@ -138,7 +137,7 @@ class BooleanOperationMustNotBeAllLiteral(SourceValidator):
 
 @REGISTRY.register
 class UnaryNotOperationMustNotBeLiteral(SourceValidator):
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         for node in filter_nodes(source.ast_root, grammar.UnaryOperation):
             if isinstance(node.operand, grammar.Literal) and isinstance(node.operator, Not):
                 self.context.add_error(
@@ -155,7 +154,7 @@ class UnaryNotOperationMustNotBeLiteral(SourceValidator):
 
 @REGISTRY.register
 class QueryRootIsBooleanOperationBinaryComparisonOrCall(SourceValidator):
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         assign_node = source.ast_root.statements[0]
         assert isinstance(assign_node, grammar.Assign)
         if not isinstance(assign_node.value, (BooleanOperation, BinaryComparison, Call, UnaryOperation)):

@@ -1,15 +1,16 @@
 import json
-from typing import Any, Callable, Dict, List
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
-from osprey.engine.conftest import RunValidationFunction
+from osprey.engine.conftest import RunValidationFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.query_language.udfs.did_mutate_label import DidAddLabel, DidRemoveLabel
 from osprey.engine.stdlib import get_config_registry
 from osprey.engine.udf.registry import UDFRegistry
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [ValidateCallKwargs, UniqueStoredNames, get_config_registry().get_validator()]
     ),
@@ -17,7 +18,7 @@ pytestmark: List[Callable[[Any], Any]] = [
 ]
 
 
-def source_with_config(source: str) -> Dict[str, str]:
+def source_with_config(source: str) -> dict[str, str]:
     return {
         'main.sml': source,
         'config.yaml': json.dumps({'labels': {'my_label': {'valid_for': ['MyEntity']}}}),

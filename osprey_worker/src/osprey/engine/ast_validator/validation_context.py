@@ -1,11 +1,11 @@
+import contextlib
 from abc import ABC
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, Optional, Sequence, Tuple, Type, Union, cast
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from osprey.engine.ast.error_utils import SpanWithHint, render_span_context_with_message
 from osprey.engine.ast.errors import OspreySyntaxError
-from osprey.engine.ast.grammar import Source, Span
-from osprey.engine.ast.sources import Sources
-from osprey.engine.config.config_subkey_handler import ModelT
+from osprey.engine.ast.sources import Sources  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.utils.periodic_execution_yielder import maybe_periodic_yield
 
 from .base_validator import (
@@ -20,6 +20,8 @@ from .base_validator import (
 from .validator_registry import ValidatorRegistry
 
 if TYPE_CHECKING:
+    from osprey.engine.ast.grammar import Source, Span
+    from osprey.engine.config.config_subkey_handler import ModelT
     from osprey.engine.udf.registry import UDFRegistry
 
 
@@ -34,25 +36,25 @@ class ValidationContext:
     sources: Sources
     """The sources this validator is validating."""
 
-    _validation_results: Dict[Union[Type[BaseValidator], Type[HasResult[Any]]], Any]
+    _validation_results: dict[type[BaseValidator] | type[HasResult[Any]], Any]
     """The stored results of a given validator."""
 
-    _errors: List['ValidationError']
+    _errors: list[ValidationError]
     """Errors emitted by the validators that have run."""
 
-    _warnings: List['ValidationWarning']
+    _warnings: list[ValidationWarning]
     """Warnings emitted by the validators that have run."""
 
-    _validator_stack: List[Type[BaseValidator]]
+    _validator_stack: list[type[BaseValidator]]
     """Stack of the currently running validators."""
 
     _validator_registry: ValidatorRegistry
     """The registry holding the validators that must run."""
 
-    _udf_registry: 'UDFRegistry'
+    _udf_registry: UDFRegistry
     """The registry holding the user defined functions that may be used by validators."""
 
-    _validator_inputs: Dict[Type[HasInput[Any]], Any]
+    _validator_inputs: dict[type[HasInput[Any]], Any]
     """Holds any dynamic inputs that the validators might need."""
 
     _warning_as_error: bool
@@ -61,8 +63,8 @@ class ValidationContext:
     def __init__(
         self,
         sources: Sources,
-        udf_registry: 'UDFRegistry',
-        validator_registry: Optional[ValidatorRegistry] = None,
+        udf_registry: UDFRegistry,
+        validator_registry: ValidatorRegistry | None = None,
         warning_as_error: bool = False,
     ):
         self.sources = sources
@@ -76,14 +78,14 @@ class ValidationContext:
         self._validator_inputs = {}
         self._warning_as_error = warning_as_error
 
-    def set_validator_input(self, validator_class: Type[HasInput[T]], value: T) -> 'ValidationContext':
+    def set_validator_input(self, validator_class: type[HasInput[T]], value: T) -> ValidationContext:
         self._validator_inputs[validator_class] = value
         return self
 
-    def get_validator_input(self, validator_class: Type[HasInput[T]], default: T) -> T:
+    def get_validator_input(self, validator_class: type[HasInput[T]], default: T) -> T:
         """If the validator has an input, returns that input to the validator. This input is provided in the constructor
         of the ValidationContext."""
-        return cast(T, self._validator_inputs.get(validator_class, default))
+        return cast('T', self._validator_inputs.get(validator_class, default))
 
     def add_error(
         self,
@@ -91,7 +93,7 @@ class ValidationContext:
         span: Span,
         hint: str = '',
         additional_spans_message: str = '',
-        additional_spans: Sequence[Union[Span, SpanWithHint]] = tuple(),
+        additional_spans: Sequence[Span | SpanWithHint] = tuple(),
     ) -> None:
         """Adds an error message from the currently running validator. A validator can add many errors. Once an error
         is added, the validation is considered as failed. This means that any dependent validators will not run,
@@ -112,7 +114,7 @@ class ValidationContext:
         span: Span,
         hint: str = '',
         additional_spans_message: str = '',
-        additional_spans: Sequence[Union[Span, SpanWithHint]] = tuple(),
+        additional_spans: Sequence[Span | SpanWithHint] = tuple(),
     ) -> None:
         """Adds a warning from the current running validator. A validator can add many warnings. Warnings are not fatal,
         and will not mark the validation as failed."""
@@ -126,7 +128,7 @@ class ValidationContext:
             )
         )
 
-    def add_message(self, message: Union['ValidationWarning', 'ValidationError']) -> None:
+    def add_message(self, message: ValidationWarning | ValidationError) -> None:
         """Adds a given validation message to the validation context. It's preferred to use
         `add_warning` or `add_error` instead."""
         message.validator_class = self.current_validator
@@ -141,7 +143,7 @@ class ValidationContext:
             raise ValueError(f'Unexpected message: {message!r}')
 
     @property
-    def current_validator(self) -> Optional[Type[BaseValidator]]:
+    def current_validator(self) -> type[BaseValidator] | None:
         """Returns the currently running validator, or None if there is no current validator."""
         if not self._validator_stack:
             return None
@@ -149,11 +151,11 @@ class ValidationContext:
         return self._validator_stack[-1]
 
     @property
-    def udf_registry(self) -> 'UDFRegistry':
+    def udf_registry(self) -> UDFRegistry:
         """The UDF registry that was provided for use with validation."""
         return self._udf_registry
 
-    def run(self) -> 'ValidatedSources':
+    def run(self) -> ValidatedSources:
         """Runs the validators that were registered with the given (or global) validator registry,
         throwing a `ValidationFailed` exception if any validators emitted an error.
 
@@ -162,25 +164,22 @@ class ValidationContext:
 
         if not self._errors:
             for validator_class in self._validator_registry.get_validators():
-                try:
+                with contextlib.suppress(ValidatorFailed):
                     self.run_validator(validator_class)
-                except ValidatorFailed:
-                    pass
                 maybe_periodic_yield()
 
         if self._errors or (self._warning_as_error and self._warnings):
             raise ValidationFailed(self._errors, self._warnings)
 
-        validation_results: Dict[Type[HasResult[Any]], Any] = {}
-        for k, v in self._validation_results.items():
-            if issubclass(k, HasResult):
-                validation_results[k] = v
+        validation_results: dict[type[HasResult[Any]], Any] = {
+            k: v for k, v in self._validation_results.items() if issubclass(k, HasResult)
+        }
 
         return ValidatedSources(
             sources=self.sources, warnings=self._warnings, validation_results=validation_results
         )
 
-    def run_validator(self, validator_class: Type[BaseValidator]) -> None:
+    def run_validator(self, validator_class: type[BaseValidator]) -> None:
         """Gets the validation result of a given validator class"""
 
         if validator_class in self._validation_results:
@@ -209,7 +208,7 @@ class ValidationContext:
             self._validation_results[validator_class] = err
         assert self._validator_stack.pop() == validator_class
 
-    def get_validator_result(self, validator_class: Type[HasResult[T_co]]) -> T_co:
+    def get_validator_result(self, validator_class: type[HasResult[T_co]]) -> T_co:
         """Given a validator class, runs it if it hasn't run already, and returns its result."""
         if issubclass(validator_class, BaseValidator):
             self.run_validator(validator_class)
@@ -218,9 +217,9 @@ class ValidationContext:
         if isinstance(result, ValidatorFailed):
             raise result
 
-        return cast(T_co, result)
+        return cast('T_co', result)
 
-    def validator_depends_on(self, validator_classes: List[Type[BaseValidator]]) -> None:
+    def validator_depends_on(self, validator_classes: list[type[BaseValidator]]) -> None:
         """Call from a validator's `.run()` or `__init__()` function, marking it as being dependent on the provided
         `validator_classes` to have run first."""
 
@@ -233,7 +232,7 @@ class ValidationContext:
             if isinstance(result, ValidatorFailed):
                 raise result
 
-    def _has_errors_for(self, validator_class: Type[BaseValidator]) -> bool:
+    def _has_errors_for(self, validator_class: type[BaseValidator]) -> bool:
         """Returns if any errors were emitted by the given validator class."""
         return any(e.validator_class == validator_class for e in self._errors)
 
@@ -242,7 +241,7 @@ class ValidationContext:
         No further validators will run, if any of the sources fail to parse."""
         for source in self.sources:
             try:
-                _unused = source.ast_root  # noqa E841
+                _unused = source.ast_root
             except OspreySyntaxError as e:
                 self.add_message(
                     ValidationError(message=e.error, hint=e.hint, span=e.span, source=source)
@@ -250,7 +249,7 @@ class ValidationContext:
             maybe_periodic_yield()
 
     def _test_only_inject_validator_result(
-        self, validator_class: Type[BaseValidator], result: Any
+        self, validator_class: type[BaseValidator], result: Any
     ) -> None:
         assert validator_class not in self._validation_results
         self._validation_results[validator_class] = result
@@ -259,7 +258,7 @@ class ValidationContext:
         """Returns whether or not this validation context has warnings."""
         return bool(self._warnings)
 
-    def get_config_subkey(self, model_class: Type[ModelT]) -> ModelT:
+    def get_config_subkey(self, model_class: type[ModelT]) -> ModelT:
         """Returns the parsed config model for the given subkey.
 
         Requires that exactly one config validator has been registered.
@@ -289,9 +288,9 @@ class _ValidationMessage(ABC):
         message: str,
         hint: str,
         span: Span,
-        source: Optional[Source] = None,
+        source: Source | None = None,
         additional_spans_message: str = '',
-        additional_spans: Sequence[Union[Span, SpanWithHint]] = tuple(),
+        additional_spans: Sequence[Span | SpanWithHint] = tuple(),
     ):
         if source is None:
             source = span.source
@@ -302,7 +301,7 @@ class _ValidationMessage(ABC):
         self.source = source
         self.additional_spans_message = additional_spans_message
         self.additional_spans = additional_spans
-        self.validator_class: Optional[Type[BaseValidator]] = None
+        self.validator_class: type[BaseValidator] | None = None
 
     def __repr__(self) -> str:
         return (
@@ -366,7 +365,7 @@ class ValidatedSources:
     def __init__(
         self,
         sources: Sources,
-        validation_results: Dict[Type[HasResult[Any]], Any],
+        validation_results: dict[type[HasResult[Any]], Any],
         warnings: Sequence[ValidationWarning],
     ):
         self.sources = sources
@@ -374,10 +373,10 @@ class ValidatedSources:
         self._validation_results = validation_results
 
     @property
-    def validation_results(self) -> Dict[Type[HasResult[Any]], Any]:
+    def validation_results(self) -> dict[type[HasResult[Any]], Any]:
         return self._validation_results
 
-    def get_validator_result(self, validator_class: Type[HasResult[T_co]]) -> T_co:
+    def get_validator_result(self, validator_class: type[HasResult[T_co]]) -> T_co:
         """Gets the result of a given validator. This is useful if the result of any validation
         computation is required by the downstream execution graph builder. That is to say, a validator can be
         coupled with the node executor. A good example of this is the Call node compiler, being dependent on
@@ -387,7 +386,7 @@ class ValidatedSources:
                 f'Validator {validator_class.__name__} did not run - and thus there is no validation result for it'
             )
 
-        return cast(T_co, self._validation_results[validator_class])
+        return cast('T_co', self._validation_results[validator_class])
 
     def render_warnings(self) -> str:
         """Returns a human-readable string representing the warnings that were encountered while
@@ -402,7 +401,7 @@ def _render_validation_messages(messages: Sequence[_ValidationMessage], message_
 
     parts = [f'{total} {message_type}s occurred while validating:']
 
-    def sorting_key(validation_message: _ValidationMessage) -> Tuple[Union[str, int], ...]:
+    def sorting_key(validation_message: _ValidationMessage) -> tuple[str | int, ...]:
         return (
             validation_message.source.path,
             validation_message.span.start_line,

@@ -12,18 +12,18 @@ Output sinks MUST be async (AsyncBaseOutputSink).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Sequence, Tuple, Type
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import TYPE_CHECKING, Any
 
 import pluggy
 from osprey.async_worker.adaptor.constants import OSPREY_ASYNC_ADAPTOR
-from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
-from osprey.engine.ast_validator.base_validator import BaseValidator
-from osprey.engine.udf.base import UDFBase
+from osprey.engine.ast_validator.base_validator import BaseValidator  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.udf.base import UDFBase  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 if TYPE_CHECKING:
+    from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
     from osprey.worker.lib.action_proto_deserializer import ActionProtoDeserializer
     from osprey.worker.lib.config import Config
-
 hookspec: pluggy.HookspecMarker = pluggy.HookspecMarker(OSPREY_ASYNC_ADAPTOR)
 
 
@@ -38,7 +38,7 @@ def register_async_output_sinks(config: Config) -> Sequence[AsyncBaseOutputSink]
 
 
 @hookspec
-def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
+def register_udfs() -> Sequence[type[UDFBase[Any, Any]]]:
     """Register UDFs for the async worker.
 
     These are the same UDFBase types as the sync worker. The async executor
@@ -49,13 +49,13 @@ def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
 
 
 @hookspec
-def register_ast_validators() -> Sequence[Type[BaseValidator]]:
+def register_ast_validators() -> Sequence[type[BaseValidator]]:
     """Register AST validators. Same interface as the sync worker."""
     raise NotImplementedError
 
 
 @hookspec
-def register_action_proto_deserializer() -> 'ActionProtoDeserializer':
+def register_action_proto_deserializer() -> ActionProtoDeserializer:
     """Register an action proto deserializer.
 
     Same interface as the sync worker's register_action_proto_deserializer.
@@ -64,7 +64,7 @@ def register_action_proto_deserializer() -> 'ActionProtoDeserializer':
 
 
 @hookspec
-def register_udf_helpers(config: 'Config') -> Sequence[Tuple[Type[UDFBase[Any, Any]], Any]]:
+def register_udf_helpers(config: Config) -> Sequence[tuple[type[UDFBase[Any, Any]], Any]]:
     """Register `(udf_class, helper)` bindings for UDFs that need a runtime helper
     not constructible from the UDF class alone (typically because the helper
     depends on `config` or wraps an external service client).

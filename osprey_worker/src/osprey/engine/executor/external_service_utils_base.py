@@ -4,8 +4,9 @@ Contains ExternalService ABC, PlainExternalServiceAccessor, and cache helpers.
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Hashable, Sequence
 from datetime import datetime, timedelta
-from typing import Any, Dict, Generic, Hashable, Optional, Sequence, Tuple, TypeVar, cast
+from typing import Any, TypeVar, cast
 
 from result import Err, Ok, Result
 
@@ -13,7 +14,7 @@ KeyT = TypeVar('KeyT', bound=Hashable)
 ValueT = TypeVar('ValueT')
 
 
-class ExternalService(ABC, Generic[KeyT, ValueT]):
+class ExternalService[KeyT: Hashable, ValueT](ABC):
     @abstractmethod
     def get_from_service(self, key: KeyT) -> ValueT:
         raise NotImplementedError
@@ -21,7 +22,7 @@ class ExternalService(ABC, Generic[KeyT, ValueT]):
     def batch_get_from_service(self, keys: Sequence[KeyT]) -> Sequence[Result[ValueT, Exception]]:
         raise NotImplementedError
 
-    def cache_ttl(self) -> Optional[timedelta]:
+    def cache_ttl(self) -> timedelta | None:
         """
         Returns a time to live for items in the cache. By default, KVs are cached indefinitely.
 
@@ -46,14 +47,14 @@ class ExternalService(ABC, Generic[KeyT, ValueT]):
         return False
 
 
-class _CacheEntry(Generic[ValueT]):
+class _CacheEntry[ValueT]:
     """Value-or-exception container."""
 
-    __slots__ = ('value', 'exception')
+    __slots__ = ('exception', 'value')
 
     def __init__(self) -> None:
         self.value: Any = None
-        self.exception: Optional[BaseException] = None
+        self.exception: BaseException | None = None
 
     def set_value(self, value: ValueT) -> None:
         self.value = value
@@ -67,7 +68,7 @@ class _CacheEntry(Generic[ValueT]):
         return self.value
 
 
-class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
+class PlainExternalServiceAccessor[KeyT: Hashable, ValueT]:
     """Caching accessor for an ExternalService.
 
     Identical caching and count_error_once semantics, backed by a plain
@@ -77,12 +78,12 @@ class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
 
     def __init__(self, service: ExternalService[KeyT, ValueT]):
         self._service = service
-        self._cache: Dict[KeyT, Tuple[_CacheEntry[ValueT], Optional[datetime]]] = {}
+        self._cache: dict[KeyT, tuple[_CacheEntry[ValueT], datetime | None]] = {}
 
-    def _is_expired(self, expiration: Optional[datetime]) -> bool:
+    def _is_expired(self, expiration: datetime | None) -> bool:
         return expiration is not None and datetime.now() > expiration
 
-    def _expiration(self) -> Optional[datetime]:
+    def _expiration(self) -> datetime | None:
         ttl = self._service.cache_ttl()
         return datetime.now() + ttl if ttl is not None else None
 
@@ -97,7 +98,7 @@ class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
             result.set_value(self._service.get_from_service(key))
         except Exception as e:
             if self._service.count_error_once():
-                result.set_value(cast(ValueT, None))
+                result.set_value(cast('ValueT', None))
             else:
                 result.set_exception(e)
             raise
@@ -116,7 +117,7 @@ class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
                     if results[i].is_ok():
                         self._cache[k][0].set_value(results[i].unwrap())
                     else:
-                        self._cache[k][0].set_exception(cast(BaseException, results[i].value))
+                        self._cache[k][0].set_exception(cast('BaseException', results[i].value))
             except Exception as e:
                 for k in non_cached:
                     self._cache[k][0].set_exception(e)
@@ -124,6 +125,6 @@ class PlainExternalServiceAccessor(Generic[KeyT, ValueT]):
         return [
             Ok(self._cache[k][0].get())
             if self._cache[k][0].exception is None
-            else Err(cast(Exception, self._cache[k][0].exception))
+            else Err(cast('Exception', self._cache[k][0].exception))
             for k in keys
         ]

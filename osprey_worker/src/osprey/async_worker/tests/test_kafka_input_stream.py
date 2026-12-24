@@ -8,7 +8,8 @@ poll/skip/stop behaviour of the async stream, without a real Kafka broker.
 import asyncio
 import json
 import threading
-from typing import Any, List, Mapping, Sequence
+from collections.abc import Mapping, Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.async_worker.sinks.sink.input_stream import AsyncKafkaInputStream
@@ -89,7 +90,7 @@ async def test_gen_yields_decoded_actions_then_stops() -> None:
     consumer = _FakeConsumer([records])
     stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=10)
 
-    collected: List[int] = []
+    collected: list[int] = []
     async for ctx in stream:
         assert isinstance(ctx, NoopAckingContext)
         with ctx as action:
@@ -111,7 +112,7 @@ async def test_commits_once_after_batch_is_processed() -> None:
     stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=10)
     consumer.stream = stream
 
-    collected: List[int] = []
+    collected: list[int] = []
     async for ctx in stream:
         with ctx as action:
             collected.append(action.action_id)
@@ -126,7 +127,7 @@ async def test_stop_does_not_close_consumer_during_inflight_poll() -> None:
     the active poll and can only run once it returns."""
     poll_entered = threading.Event()
     release_poll = threading.Event()
-    order: List[str] = []
+    order: list[str] = []
 
     class _BlockingConsumer:
         def __init__(self) -> None:
@@ -173,7 +174,7 @@ async def test_gen_skips_malformed_record_and_continues() -> None:
     consumer = _FakeConsumer([records])
     stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=10)
 
-    collected: List[int] = []
+    collected: list[int] = []
     async for ctx in stream:
         with ctx as action:
             collected.append(action.action_id)

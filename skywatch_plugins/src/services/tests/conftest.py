@@ -1,4 +1,4 @@
-from typing import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from uuid import uuid4
 
 import pytest

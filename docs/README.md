@@ -11,7 +11,7 @@ Choose the guide that matches your task:
 - [Concepts](concepts.md) — shared terminology for events, features, entities, rules, effects, labels, and verdicts.
 - [Writing Rules](rules/index.md) — SML syntax, [worked examples](rules/examples.md), [ruleset configuration](rules/configuration.md), and [why Osprey uses SML](rules/why-sml.md).
 - [Integration Guide](integration/index.md) — [end-to-end data flow](integration/data-flow.md) and [async plugin extensions](integration/integrations.md).
-- [Development Guide](DEVELOPMENT.md) — local setup, running the stack, tooling, and the [async runtime](development/async-runtime.md).
+- [Development Guide](DEVELOPMENT.md) — local setup, running the stack, tooling, and the [async runtime](integration/async-runtime.md).
 
 For the complete list of pages, including user research personas, verification records, and documentation editing instructions, see [SUMMARY.md on GitHub](https://github.com/skywatch-bsky/osprey-atproto/blob/main/docs/SUMMARY.md).
 

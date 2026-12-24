@@ -3,26 +3,22 @@ import itertools
 import json
 import pathlib
 import sys
-from contextlib import contextmanager
+from collections.abc import Callable, Generator, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from datetime import datetime
 from textwrap import dedent
 from threading import Lock
 from typing import (
-    TYPE_CHECKING,
     Any,
-    Callable,
-    ContextManager,
-    Dict,
-    Generator,
-    Iterator,
-    Optional,
-    Set,
-    Type,
+    Protocol,
     TypeVar,
     Union,
 )
 
 import pytest
+from _pytest.config import Config  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from _pytest.config.argparsing import Parser  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from _pytest.fixtures import FixtureRequest  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.async_worker.executor import execute as async_execute
 from osprey.engine import shared_constants
 from osprey.engine.ast.sources import SOURCE_ENTRY_POINT_PATH, Sources
@@ -40,25 +36,18 @@ from osprey.engine.executor.udf_execution_helpers import UDFHelpers
 from osprey.engine.stdlib import get_config_registry
 from osprey.engine.udf.registry import UDFRegistry
 from osprey.worker.lib.singletons import CONFIG
-from typing_extensions import Protocol
-
-if TYPE_CHECKING:
-    from _pytest.config import Config
-    from _pytest.config.argparsing import Parser
-    from _pytest.fixtures import FixtureRequest
-
 
 _ast_validator_bootstrap_lock = Lock()
 
 
 @pytest.fixture(autouse=True)
-def config_setup() -> Generator[Any, None, None]:
+def config_setup() -> Generator[Any]:
     CONFIG.instance().configure_from_env()
     yield
     CONFIG.instance().unconfigure_for_tests()
 
 
-SourcesDict = Union[Sources, str, Dict[str, str]]
+SourcesDict = Union[Sources, str, dict[str, str]]  # noqa: UP007  # engine type checks compare typing.Union objects  # noqa: UP007  # engine type checks compare typing.Union objects
 CheckOutputFunction = Callable[[str], bool]
 
 _WINDOWS_FRIENDLY_SUBSTITUTIONS = {
@@ -75,7 +64,7 @@ _WINDOWS_FRIENDLY_SUBSTITUTIONS = {
 
 
 @pytest.fixture()
-def check_output(request: 'FixtureRequest') -> CheckOutputFunction:
+def check_output(request: FixtureRequest) -> CheckOutputFunction:
     """
     This checks a string against the output of a pre-saved string. This is good to test raw validator/rendered
     output.
@@ -172,12 +161,12 @@ def check_json_output(check_output: CheckOutputFunction) -> CheckJsonOutputFunct
 _T = TypeVar('_T')
 
 
-def assert_isinstance(val: object, typ: Type[_T]) -> _T:
+def assert_isinstance(val: object, typ: type[_T]) -> _T:  # noqa: UP047  # legacy TypeVar helper; PEP 695 params would break annotation binding
     assert isinstance(val, typ)
     return val
 
 
-def assert_issubclass(val: object, typ: Type[_T]) -> Type[_T]:
+def assert_issubclass(val: object, typ: type[_T]) -> type[_T]:  # noqa: UP047  # legacy TypeVar helper; PEP 695 params would break annotation binding
     assert isinstance(val, type) and issubclass(val, typ)
     return val
 
@@ -187,12 +176,12 @@ class RunValidationFunction(Protocol):
         self,
         sources_dict: SourcesDict,
         warning_as_error: bool = ...,
-        validator_registry: Optional[ValidatorRegistry] = ...,
+        validator_registry: ValidatorRegistry | None = ...,
     ) -> ValidatedSources: ...
 
 
 @pytest.fixture()
-def run_validation(request: 'FixtureRequest', udf_registry: UDFRegistry) -> RunValidationFunction:
+def run_validation(request: FixtureRequest, udf_registry: UDFRegistry) -> RunValidationFunction:
     """Runs a validation, using the validators that the test function has marked.
 
     It uses the following markers:
@@ -206,7 +195,7 @@ def run_validation(request: 'FixtureRequest', udf_registry: UDFRegistry) -> RunV
     entry-point. Automatically de-dents texts, so you can use triple-quoted strings that are nicely formatted.
     """
 
-    validators: Set[Type[BaseValidator]] = set(
+    validators: set[type[BaseValidator]] = set(
         assert_issubclass(validator, BaseValidator)
         for validator in itertools.chain.from_iterable(
             assert_isinstance(n.args[0], list) for n in request.node.iter_markers('use_validators')
@@ -222,7 +211,7 @@ def run_validation(request: 'FixtureRequest', udf_registry: UDFRegistry) -> RunV
     def run_validation(
         sources_dict: SourcesDict,
         warning_as_error: bool = False,
-        validator_registry: Optional[ValidatorRegistry] = None,
+        validator_registry: ValidatorRegistry | None = None,
     ) -> ValidatedSources:
         context = ValidationContext(
             sources=into_sources(sources_dict),
@@ -257,12 +246,12 @@ class ExecuteWithResultFunction(Protocol):
     def __call__(
         self,
         sources_dict: SourcesDict,
-        data: Optional[Dict[str, object]] = ...,
-        secret_data: Optional[Dict[str, str]] = ...,
+        data: dict[str, object] | None = ...,
+        secret_data: dict[str, str] | None = ...,
         action_name: str = ...,
         action_id: int = ...,
-        udf_helpers: Optional[UDFHelpers] = None,
-        action_time: Optional[datetime] = ...,
+        udf_helpers: UDFHelpers | None = None,
+        action_time: datetime | None = ...,
     ) -> ExecutionResult: ...
 
 
@@ -270,14 +259,14 @@ class ExecuteFunction(Protocol):
     def __call__(
         self,
         sources_dict: SourcesDict,
-        data: Optional[Dict[str, object]] = ...,
-        secret_data: Optional[Dict[str, str]] = ...,
+        data: dict[str, object] | None = ...,
+        secret_data: dict[str, str] | None = ...,
         action_name: str = ...,
         action_id: int = ...,
-        udf_helpers: Optional[UDFHelpers] = None,
-        action_time: Optional[datetime] = ...,
+        udf_helpers: UDFHelpers | None = None,
+        action_time: datetime | None = ...,
         allow_errors: bool = ...,
-    ) -> Dict[str, object]: ...
+    ) -> dict[str, object]: ...
 
 
 @pytest.fixture()
@@ -286,12 +275,12 @@ def execute_with_result(udf_registry: UDFRegistry) -> ExecuteWithResultFunction:
 
     def execute_with_result_(
         sources_dict: SourcesDict,
-        data: Optional[Dict[str, object]] = None,
-        secret_data: Optional[Dict[str, str]] = None,
+        data: dict[str, object] | None = None,
+        secret_data: dict[str, str] | None = None,
         action_name: str = 'test',
         action_id: int = 1,
-        udf_helpers: Optional[UDFHelpers] = None,
-        action_time: Optional[datetime] = None,
+        udf_helpers: UDFHelpers | None = None,
+        action_time: datetime | None = None,
     ) -> ExecutionResult:
         sources = into_sources(sources_dict)
 
@@ -338,14 +327,14 @@ def execute(execute_with_result: ExecuteWithResultFunction) -> ExecuteFunction:
 
     def execute_(
         sources_dict: SourcesDict,
-        data: Optional[Dict[str, object]] = None,
-        secret_data: Optional[Dict[str, str]] = None,
+        data: dict[str, object] | None = None,
+        secret_data: dict[str, str] | None = None,
         action_name: str = 'test',
         action_id: int = 1,
-        udf_helpers: Optional[UDFHelpers] = None,
-        action_time: Optional[datetime] = None,
+        udf_helpers: UDFHelpers | None = None,
+        action_time: datetime | None = None,
         allow_errors: bool = False,
-    ) -> Dict[str, object]:
+    ) -> dict[str, object]:
         result = execute_with_result(
             sources_dict=sources_dict,
             data=data,
@@ -371,7 +360,7 @@ def execute(execute_with_result: ExecuteWithResultFunction) -> ExecuteFunction:
 
 
 @pytest.fixture()
-def udf_registry(request: 'FixtureRequest') -> UDFRegistry:
+def udf_registry(request: FixtureRequest) -> UDFRegistry:
     """A fixture that provides the udf registry that a test should use."""
     udf_registry = UDFRegistry()
     if request.node.get_closest_marker('use_osprey_stdlib'):
@@ -387,7 +376,7 @@ def udf_registry(request: 'FixtureRequest') -> UDFRegistry:
     return udf_registry
 
 
-CheckFailureFunction = Callable[[], ContextManager[None]]
+CheckFailureFunction = Callable[[], AbstractContextManager[None]]
 
 
 @pytest.fixture()
@@ -405,7 +394,7 @@ def check_failure(check_output: CheckOutputFunction) -> CheckFailureFunction:
     return check_failure
 
 
-def pytest_addoption(parser: 'Parser') -> None:
+def pytest_addoption(parser: Parser) -> None:
     parser.addoption(
         '--write-outputs',
         action='store_true',
@@ -413,7 +402,7 @@ def pytest_addoption(parser: 'Parser') -> None:
     )
 
 
-def pytest_configure(config: 'Config') -> None:
+def pytest_configure(config: Config) -> None:
     config.addinivalue_line(
         'markers',
         'use_validators([validator_classes, ...]): used with the `run_validation` fixture, '

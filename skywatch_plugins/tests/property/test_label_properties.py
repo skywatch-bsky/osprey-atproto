@@ -1,15 +1,16 @@
 """Property checks for label activity and source attribution."""
 
-from datetime import datetime, timedelta, timezone
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any, Iterator
+from typing import Any
 
 from hypothesis import example, given
 from hypothesis import strategies as st
 from osprey.worker.lib.osprey_shared.labels import LabelStatus
 from services.label_state import row_is_active, row_to_label_state
 
-NOW = datetime(2025, 1, 1, tzinfo=timezone.utc)
+NOW = datetime(2025, 1, 1, tzinfo=UTC)
 
 
 OPERATIONS = st.lists(
@@ -37,11 +38,11 @@ def test_activity_has_strict_expiration_boundary(offset: int | None, naive: bool
     assert row_is_active(exp, NOW) == (offset is None or offset > 0)
 
 
-@given(src=st.text(max_size=30), cts=st.one_of(st.none(), st.datetimes(timezones=st.just(timezone.utc))))
+@given(src=st.text(max_size=30), cts=st.one_of(st.none(), st.datetimes(timezones=st.just(UTC))))
 def test_row_translation_preserves_source_and_creation_time(src: str, cts: datetime | None) -> None:
-    before = datetime.now(timezone.utc)
+    before = datetime.now(UTC)
     state = row_to_label_state(SimpleNamespace(src=src, cts=cts))
-    after = datetime.now(timezone.utc)
+    after = datetime.now(UTC)
     assert state.status == LabelStatus.ADDED
     assert set(state.reasons) == {'label-consumer'}
     reason = state.reasons['label-consumer']

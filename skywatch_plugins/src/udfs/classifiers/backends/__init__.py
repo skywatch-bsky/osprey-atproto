@@ -33,7 +33,7 @@ retry-storm construction per event.
 
 import logging
 import threading
-from typing import Callable, Optional, Union
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 
 from shared.metrics import prom_metrics
 from udfs.classifiers.backends.http import HttpBackend
@@ -54,13 +54,9 @@ from udfs.classifiers.registry import get_spec
 
 logger = logging.getLogger(__name__)
 
-Backend = Union[
-    SequenceClassificationBackend,
-    PooledStudentBackend,
-    HttpBackend,
-    SystemOneBackend,
-    LlmBackend,
-]
+Backend = (
+    SequenceClassificationBackend | PooledStudentBackend | HttpBackend | SystemOneBackend | LlmBackend
+)
 
 _lock = threading.Lock()
 _backends: dict[str, Backend] = {}
@@ -102,15 +98,13 @@ def _in_flight_publisher(classifier_id: str) -> Callable[[float, float], None]:
 
 
 def build_backend(
-    spec: Union[
-        SequenceClassificationSpec,
-        PooledStudentSpec,
-        HttpClassifierSpec,
-        SystemOneClassifierSpec,
-        LlmClassifierSpec,
-    ],
+    spec: SequenceClassificationSpec
+    | PooledStudentSpec
+    | HttpClassifierSpec
+    | SystemOneClassifierSpec
+    | LlmClassifierSpec,
     *,
-    model_factory: Optional[Callable[[], object]] = None,
+    model_factory: Callable[[], object] | None = None,
 ) -> Backend:
     """Construct the backend instance for one parsed spec (no caching).
 
@@ -134,8 +128,8 @@ def build_backend(
 def get_backend(
     classifier_id: str,
     *,
-    model_factory: Optional[Callable[[], object]] = None,
-) -> Optional[Backend]:
+    model_factory: Callable[[], object] | None = None,
+) -> Backend | None:
     """Return the cached backend for ``classifier_id``, building it from the
     registry spec on first use; ``None`` when the id is unknown or its
     backend construction failed.

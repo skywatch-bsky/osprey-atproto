@@ -33,6 +33,7 @@ Covered here:
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 from unittest.mock import patch
@@ -549,8 +550,8 @@ async def test_invalid_json_and_partial_answers_fail_open(monkeypatch, json_erro
     ('exc', 'expected'),
     [
         (aiohttp.ClientConnectorError(object(), OSError('refused')), 'connection_error'),
-        (aiohttp.ClientConnectorError(object(), asyncio.TimeoutError()), 'connect_timeout'),
-        (asyncio.TimeoutError(), 'read_timeout'),
+        (aiohttp.ClientConnectorError(object(), TimeoutError()), 'connect_timeout'),
+        (TimeoutError(), 'read_timeout'),
         (aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
@@ -566,7 +567,7 @@ async def test_transport_failures_classified(monkeypatch, exc, expected):
 @pytest.mark.parametrize(
     ('exc', 'expected'),
     [
-        (asyncio.TimeoutError(), 'read_timeout'),
+        (TimeoutError(), 'read_timeout'),
         (aiohttp.ClientPayloadError('body broke'), 'connection_error'),
         (aiohttp.ClientConnectionError('connection reset mid-body'), 'connection_error'),
     ],
@@ -644,7 +645,7 @@ async def test_server_failures_trip_breaker_then_recover_via_probe(monkeypatch):
 
 async def test_caller_cancellation_abandons_half_open_probe(monkeypatch):
     state, clock = _clock_at()
-    _patch_session(monkeypatch, _raising(asyncio.TimeoutError()))
+    _patch_session(monkeypatch, _raising(TimeoutError()))
     backend = _make_backend(clock=clock, failure_threshold=2, cooldown_seconds=5.0)
 
     await backend.evaluate('a')
@@ -741,7 +742,7 @@ class _UnreadableBodyResponse:
         (200, None, ValueError('bad json'), 'invalid_json'),
         (200, ['not', 'a', 'dict'], None, 'invalid_json'),
         (200, {}, None, 'malformed_response'),
-        (200, None, asyncio.TimeoutError(), 'read_timeout'),
+        (200, None, TimeoutError(), 'read_timeout'),
         (200, None, aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
@@ -805,10 +806,8 @@ def _hold_open_handler(status, first_chunk):
             if transport is None or transport.is_closing():
                 break
             await asyncio.sleep(0.1)
-        try:
+        with contextlib.suppress(ConnectionError):
             await response.write_eof()
-        except ConnectionError:
-            pass
         return response
 
     return handler

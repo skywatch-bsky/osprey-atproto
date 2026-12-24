@@ -8,7 +8,7 @@ coupling cannot regress.
 import re
 import subprocess
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from pathlib import Path
 
 # Assembled from pieces so this file contains no literal that the static scan

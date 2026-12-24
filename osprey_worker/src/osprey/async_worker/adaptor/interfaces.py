@@ -9,9 +9,8 @@ Pure-computation UDFs (no I/O) can remain as regular UDFBase and run inline.
 """
 
 import abc
-from typing import Any, ClassVar, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
-from osprey.engine.executor.execution_context import ExecutionContext, ExecutionResult
 from osprey.engine.udf.base import (
     Arguments,
     BatchableArguments,
@@ -19,7 +18,12 @@ from osprey.engine.udf.base import (
     RValue,
     UDFBase,
 )
-from result import Result
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from osprey.engine.executor.execution_context import ExecutionContext, ExecutionResult
+    from result import Result
 
 _T = TypeVar('_T')
 DEFAULT_ASYNC_UDF_TIMEOUT = 2.0

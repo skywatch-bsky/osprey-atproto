@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from osprey.worker.lib.config import Config
 
 
-def tracing_callback(config: 'Config') -> None:
+def tracing_callback(config: Config) -> None:
     """
     Enable metrics collection if the `TRACING_COLLECT_METRICS` environment variable is set
     """
@@ -19,6 +19,5 @@ def tracing_callback(config: 'Config') -> None:
 
     if config.get_bool('TRACING_COLLECT_DETAILED_GC', False):
         gc_metrics = GCMetrics()
-
         gc_metrics.configure(service_name=config.get_str('DD_SERVICE', ''))
         gc_metrics.register()

@@ -20,4 +20,4 @@ class DomainTld(UDFBase[Arguments, str]):
         domain_tld = get_tld(arguments.domain, fix_protocol=True, fail_silently=True)
         if domain_tld is None:
             raise ExpectedUdfException()
-        return cast(str, domain_tld)  # mypy isn't quite smart enough to infer this
+        return cast('str', domain_tld)  # mypy isn't quite smart enough to infer this

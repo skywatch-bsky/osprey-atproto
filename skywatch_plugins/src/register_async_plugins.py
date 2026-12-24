@@ -16,13 +16,10 @@ import asyncio
 import logging
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Dict, Sequence, Type
+from typing import TYPE_CHECKING, Any
 
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
 from osprey.async_worker.adaptor.plugin_manager import hookimpl_osprey_async
-from osprey.engine.executor.execution_context import ExecutionResult
-from osprey.engine.udf.base import UDFBase
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.instruments import metrics
 from osprey.worker.lib.sources_config import register_config_subkey
 from output_sinks.async_clickhouse_execution_results_sink import AsyncClickhouseExecutionResultsSink
@@ -32,6 +29,11 @@ from services.async_local_db_labels_service import AsyncLocalDbLabelsService
 from shared.metrics import prom_metrics
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from osprey.engine.executor.execution_context import ExecutionResult
+    from osprey.engine.udf.base import UDFBase
+    from osprey.worker.lib.config import Config
     from osprey.worker.sinks.sink.output_sink import BaseOutputSink
 from shared.cache import async_cache_client
 from udfs.atproto.diduri import DidFromUri
@@ -95,7 +97,7 @@ class ClassifiersSourcesConfig(_ClassifierConfigBase):
     ruleset-wide boot/push failure.
     """
 
-    __root__: Dict[str, Any]
+    __root__: dict[str, Any]
 
 
 _KAFKA_OUTPUT_TIMEOUT_SECONDS = 10.0
@@ -160,7 +162,7 @@ def _ensure_metrics(config: Config) -> None:
 
 
 @hookimpl_osprey_async
-def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
+def register_udfs() -> Sequence[type[UDFBase[Any, Any]]]:
     return [
         StringContains,
         Tokenize,
@@ -235,7 +237,7 @@ def register_async_output_sinks(config: Config) -> Sequence[AsyncBaseOutputSink]
 
 
 @hookimpl_osprey_async
-def register_udf_helpers(config: Config) -> Sequence[tuple[Type[UDFBase[Any, Any]], Any]]:
+def register_udf_helpers(config: Config) -> Sequence[tuple[type[UDFBase[Any, Any]], Any]]:
     labels_service = AsyncLocalDbLabelsService(config=config)
     try:
         labels_service.initialize_from_config(config)

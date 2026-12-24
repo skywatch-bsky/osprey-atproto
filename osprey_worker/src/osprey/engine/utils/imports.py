@@ -1,5 +1,5 @@
 import importlib
-import types
+import types  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from pathlib import Path
 
 

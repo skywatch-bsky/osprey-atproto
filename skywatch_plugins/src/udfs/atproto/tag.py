@@ -1,36 +1,38 @@
 # pattern: Functional Core
 from dataclasses import dataclass
-from typing import List, Optional, Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from ddtrace.internal.logger import get_logger
 from osprey.engine.executor.custom_extracted_features import CustomExtractedFeature
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.language_types.effects import EffectToCustomExtractedFeatureBase
 from osprey.engine.language_types.rules import RuleT
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.engine.utils.types import add_slots
 
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
+
 logger = get_logger('atproto_tags')
 
 
 class AtprotoTagArguments(ArgumentsBase):
     entity: str
-    cid: Optional[str] = ''
+    cid: str | None = ''
     tag: str
     comment: str
-    neg: Optional[bool] = False
-    apply_if: Optional[RuleT] = None
+    neg: bool | None = False
+    apply_if: RuleT | None = None
 
 
 @dataclass
-class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[List[str]]):
+class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[list[str]]):
     """Effect emitted by WhenRules(...) to apply a tag mutation after classification."""
 
     entity: str
     """The entity that the effect will be applied on."""
 
-    cid: Optional[str]
+    cid: str | None
     """The cid of the record that is being tagged, if the subject is a record."""
 
     tag: str
@@ -42,7 +44,7 @@ class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[List[str]]):
     neg: bool = False
     """If True, the tag will be removed instead of added."""
 
-    dependent_rule: Optional[RuleT] = None
+    dependent_rule: RuleT | None = None
     """If set, the effect will only be applied if the dependent rule evaluates to true."""
 
     suppressed: bool = False
@@ -54,21 +56,21 @@ class AtprotoTagEffect(EffectToCustomExtractedFeatureBase[List[str]]):
 
     @classmethod
     def build_custom_extracted_feature_from_list(
-        cls, values: List[Self]
-    ) -> CustomExtractedFeature[List[str]]:
-        return AtprotoTagEffectsExtractedFeature(effects=cast(List[AtprotoTagEffect], values))
+        cls, values: list[Self]
+    ) -> CustomExtractedFeature[list[str]]:
+        return AtprotoTagEffectsExtractedFeature(effects=cast('list[AtprotoTagEffect]', values))
 
 
 @add_slots
 @dataclass
-class AtprotoTagEffectsExtractedFeature(CustomExtractedFeature[List[str]]):
-    effects: List[AtprotoTagEffect]
+class AtprotoTagEffectsExtractedFeature(CustomExtractedFeature[list[str]]):
+    effects: list[AtprotoTagEffect]
 
     @classmethod
     def feature_name(cls) -> str:
         return 'atproto_tag'
 
-    def get_serializable_feature(self) -> List[str] | None:
+    def get_serializable_feature(self) -> list[str] | None:
         return [effect.to_str() for effect in self.effects]
 
 

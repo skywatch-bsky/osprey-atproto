@@ -2,16 +2,18 @@
 import asyncio
 import threading
 import time
+from collections.abc import Mapping  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from datetime import datetime, timedelta
-from typing import Mapping, Optional
+from typing import TYPE_CHECKING
 
 import aiohttp
 import requests
 from osprey.worker.lib.backoff import Backoff
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from shared.async_http import get_shared_session
 
+if TYPE_CHECKING:
+    from osprey.worker.lib.config import Config
 logger = get_logger('ozone_session')
 
 _SESSION_TIMEOUT = 10
@@ -56,14 +58,14 @@ class OzoneSession:
     creation.
     """
 
-    _instance: Optional['OzoneSession'] = None
+    _instance: OzoneSession | None = None
     _init_lock = threading.Lock()
 
     def __init__(self, config: Config):
         self._session_lock = threading.RLock()
-        self._access_jwt: Optional[str] = None
-        self._refresh_jwt: Optional[str] = None
-        self._did: Optional[str] = None
+        self._access_jwt: str | None = None
+        self._refresh_jwt: str | None = None
+        self._did: str | None = None
         self._last_refresh = None
         self._refresh_interval = timedelta(minutes=30)
         self._identifier = config.get_optional_str('OSPREY_BLUESKY_IDENTIFIER')
@@ -77,7 +79,7 @@ class OzoneSession:
         self._create_session()
 
     @classmethod
-    def get_instance(cls, config: Config) -> 'OzoneSession':
+    def get_instance(cls, config: Config) -> OzoneSession:
         if cls._instance is None:
             with cls._init_lock:
                 if cls._instance is None:
@@ -300,14 +302,14 @@ class AsyncOzoneSession:
     construction never needs a running loop.
     """
 
-    _instance: Optional['AsyncOzoneSession'] = None
+    _instance: AsyncOzoneSession | None = None
     _init_lock = threading.Lock()
 
     def __init__(self, config: Config):
-        self._access_jwt: Optional[str] = None
-        self._refresh_jwt: Optional[str] = None
-        self._did: Optional[str] = None
-        self._last_refresh: Optional[datetime] = None
+        self._access_jwt: str | None = None
+        self._refresh_jwt: str | None = None
+        self._did: str | None = None
+        self._last_refresh: datetime | None = None
         self._refresh_interval = timedelta(minutes=30)
         self._identifier = config.get_optional_str('OSPREY_BLUESKY_IDENTIFIER')
         self._password = config.get_optional_str('OSPREY_BLUESKY_PASSWORD')
@@ -317,10 +319,10 @@ class AsyncOzoneSession:
             raise ValueError(
                 'OSPREY_BLUESKY_IDENTIFIER and OSPREY_BLUESKY_PASSWORD must be set in environment variables'
             )
-        self._session_lock: Optional[asyncio.Lock] = None
+        self._session_lock: asyncio.Lock | None = None
 
     @classmethod
-    def get_instance(cls, config: Config) -> 'AsyncOzoneSession':
+    def get_instance(cls, config: Config) -> AsyncOzoneSession:
         if cls._instance is None:
             with cls._init_lock:
                 if cls._instance is None:
@@ -415,7 +417,7 @@ class AsyncOzoneSession:
                     await self._create_session_inner()
                     return
 
-                except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as e:
+                except (TimeoutError, aiohttp.ClientConnectionError) as e:
                     transient_failures += 1
                     delay = backoff.fail()
                     logger.warning(
@@ -488,7 +490,7 @@ class AsyncOzoneSession:
                 logger.error(f'Non-retryable error during session creation: {response.status}')
                 raise
 
-            except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as e:
+            except (TimeoutError, aiohttp.ClientConnectionError) as e:
                 delay = backoff.fail()
                 logger.warning(
                     f'Transient error during session creation: {e}, retrying in {delay:.1f}s (attempt {backoff.fails})'

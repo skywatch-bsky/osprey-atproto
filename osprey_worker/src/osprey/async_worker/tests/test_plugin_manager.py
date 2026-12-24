@@ -8,6 +8,8 @@ Locks down the behavior that bootstrap_async_udfs:
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from osprey.async_worker.adaptor import plugin_manager as pm
 from osprey.async_worker.adaptor.interfaces import (
@@ -291,7 +293,7 @@ def test_invalid_registered_udf_timeout_override_fails_bootstrap(
     plugin = InvalidTimeoutPlugin()
     pm.plugin_manager.register(plugin)
     try:
-        with pytest.raises(ValueError, match='InvalidTimeoutUDF.timeout'):
+        with pytest.raises(ValueError, match=re.escape('InvalidTimeoutUDF.timeout')):
             pm.bootstrap_async_udfs(config=Config({}))
     finally:
         pm.plugin_manager.unregister(plugin)

@@ -8,7 +8,7 @@ must stay off the async path. The async labels service therefore shares
 this translation without importing that module's import closure.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from osprey.worker.lib.osprey_shared.labels import LabelReason, LabelReasons, LabelState, LabelStatus
@@ -24,7 +24,7 @@ def row_is_active(exp: datetime | None, now: datetime) -> bool:
     if exp is None:
         return True
     if exp.tzinfo is None:
-        exp = exp.replace(tzinfo=timezone.utc)
+        exp = exp.replace(tzinfo=UTC)
     return exp > now
 
 
@@ -36,7 +36,7 @@ def row_to_label_state(row: Any) -> LabelState:
             {
                 'label-consumer': LabelReason(
                     description=f'from labeler {row.src}',
-                    created_at=row.cts if row.cts else datetime.now(timezone.utc),
+                    created_at=row.cts if row.cts else datetime.now(UTC),
                 )
             }
         ),

@@ -1,9 +1,13 @@
-from typing import Any, Callable, List
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_rvalue import ValidateCallRValue
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import (
+    CheckFailureFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+)
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.engine.udf.registry import UDFRegistry
@@ -23,7 +27,7 @@ class HasNoResult(UDFBase[EmptyArguments, None]):
         pass
 
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators([ValidateCallRValue, UniqueStoredNames]),
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(HasResult, HasNoResult)),
 ]

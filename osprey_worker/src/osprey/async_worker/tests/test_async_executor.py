@@ -6,10 +6,12 @@ against expected extracted-feature outcomes.
 
 import asyncio
 from collections import defaultdict
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from textwrap import dedent
-from typing import Any, ClassVar, Sequence
+from typing import Any, ClassVar
 
 import pytest
 from osprey.async_worker import executor as async_executor
@@ -19,7 +21,7 @@ from osprey.async_worker.adaptor.interfaces import (
     AsyncUDFBase,
 )
 from osprey.async_worker.executor import execute
-from osprey.engine.ast.grammar import Source
+from osprey.engine.ast.grammar import Source  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.ast.sources import Sources
 from osprey.engine.ast_validator import validate_sources
 from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
@@ -185,7 +187,7 @@ async def test_concurrent_actions_isolate_dynamic_source_activation(
     GatedAsyncUdf.entered = 0
     GatedAsyncUdf.both_entered = asyncio.Event()
     GatedAsyncUdf.release = asyncio.Event()
-    timestamp = datetime(2026, 8, 4, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 8, 4, tzinfo=UTC)
     tasks = [
         asyncio.create_task(
             execute(
@@ -645,7 +647,7 @@ async def test_semaphore_wait_not_counted_against_deadline(async_execute_with_re
     # Wait for First (blocking) to own the semaphore and signal block_event
     try:
         await asyncio.wait_for(block_event.wait(), timeout=1.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         raise AssertionError('BlockingAsyncUDF did not acquire semaphore')
 
     # Hold First in semaphore for 0.6s (longer than Second's 0.5s execution timeout)
@@ -973,7 +975,7 @@ async def test_plan_matches_legacy_native_async_batch(
         A = CountingBatchableUdf(key="shared", value="a")
         B = CountingBatchableUdf(key="shared", value="b")
     """
-    action_time = datetime(2026, 8, 4, tzinfo=timezone.utc)
+    action_time = datetime(2026, 8, 4, tzinfo=UTC)
 
     with monkeypatch.context() as legacy:
         legacy.setattr(ExecutionGraph, 'get_execution_plan', lambda _graph: None)
@@ -1237,11 +1239,9 @@ async def test_cancellation_during_child_cancellation_cleanup_preserves_request(
             current_task = asyncio.current_task()
             assert current_task is not None
             current_task.cancel()
-            try:
-                await asyncio.sleep(0)
-            except asyncio.CancelledError:
+            with suppress(asyncio.CancelledError):
                 # Preserve the stale cancellation count for this test
-                pass
+                await asyncio.sleep(0)
         return await async_execute_with_result(
             'Cancelled = CancelledUDF(value="cancelled")\nSlow = SlowUDF(value="slow")',
             udf_registry=UDFRegistry.with_udfs(CancelledUDF, SlowUDF),

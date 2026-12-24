@@ -1,7 +1,7 @@
 from enum import Enum
 
 
-class UdfCategories(str, Enum):
+class UdfCategories(str, Enum):  # noqa: UP042  # str-mixin Enum preserves legacy str()/display semantics
     DATETIME = 'Datetime'
     DNS = 'DNS'
     EMAIL = 'Email'

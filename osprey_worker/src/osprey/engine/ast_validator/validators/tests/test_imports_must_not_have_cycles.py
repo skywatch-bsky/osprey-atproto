@@ -1,4 +1,5 @@
-from typing import Any, Callable, List
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
@@ -7,11 +8,14 @@ from osprey.engine.ast_validator.validators.validate_call_kwargs import Validate
 from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotated_rvalue import (
     ValidateDynamicCallsHaveAnnotatedRValue,
 )
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import (
+    CheckFailureFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+)
 from osprey.engine.stdlib.udfs.import_ import Import
 from osprey.engine.udf.registry import UDFRegistry
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [
             ValidateCallKwargs,

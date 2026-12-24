@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import Any, Tuple, Type, TypeVar, Union
+from typing import Any, TypeVar
 
 import typing_inspect
 from osprey.engine.language_types.osprey_invariant_generic import OspreyInvariantGeneric
@@ -18,11 +18,11 @@ class EntityT(OspreyInvariantGeneric[_T], PostExecutionConvertible[_T]):
         self._assert_valid_type(type(self.id))
 
     @classmethod
-    def _assert_valid_type(cls, t: Type[Any]) -> None:
+    def _assert_valid_type(cls, t: type[Any]) -> None:
         if t not in (str, int):
             raise TypeError(f'Can only have `str` or `int` entities, got `{t.__name__}`')
 
-    def __class_getitem__(cls, args: Union[Type[Any], Tuple[Type[Any], ...]]) -> Type[Any]:
+    def __class_getitem__(cls, args: type[Any] | tuple[type[Any], ...]) -> type[Any]:
         ret_cls = super().__class_getitem__(args)
 
         arg = args[0] if isinstance(args, tuple) else args
@@ -41,7 +41,7 @@ class EntityT(OspreyInvariantGeneric[_T], PostExecutionConvertible[_T]):
         return f"EntityT[{type(self.id)}](type='{self.type}', id={self.id})"
 
     @staticmethod
-    def _internal_post_execution_type(cls: Type['PostExecutionConvertible[_U]']) -> Type[_U]:
+    def _internal_post_execution_type(cls: type[PostExecutionConvertible[_U]]) -> type[_U]:
         return typing_inspect.get_args(cls)[0]
 
     @classmethod

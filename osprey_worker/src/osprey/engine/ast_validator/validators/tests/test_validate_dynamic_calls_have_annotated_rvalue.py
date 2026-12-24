@@ -4,7 +4,10 @@ from osprey.engine.ast_validator.validators.validate_call_kwargs import Validate
 from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotated_rvalue import (
     ValidateDynamicCallsHaveAnnotatedRValue,
 )
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import (
+    CheckFailureFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+)
 
 pytestmark = [
     pytest.mark.use_validators(

@@ -1,6 +1,7 @@
 import typing
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass
-from typing import Any, List, Optional, Sequence, TypeVar
+from typing import Any, List, TypeVar  # noqa: UP035  # List pinned by normalization canonical
 
 from osprey.engine.language_types.osprey_invariant_generic import OspreyInvariantGeneric
 from osprey.engine.language_types.post_execution_convertible import PostExecutionConvertible
@@ -28,13 +29,13 @@ from .type_helpers import (
 @add_slots
 @dataclass
 class CompatibleTypeInfo:
-    unwrapped_to_type: Optional[type]
+    unwrapped_to_type: type | None
     """If non-None, the given type had to be unwrapped (to this type) in order to be considered compatible."""
 
 
 def is_compatible_type(
     type_t: type, accepted_by_t: type, allow_unwrap: bool = True
-) -> Result[Optional[CompatibleTypeInfo], UnsupportedTypeError]:
+) -> Result[CompatibleTypeInfo | None, UnsupportedTypeError]:
     """Determines whether the given `type_t` is compatible with `accepted_by_t`.
 
     This assumes that the given type relationship is *covariant*, aka type_t is allowed to be a subtype of
@@ -125,7 +126,7 @@ def _is_simple_type(t: type) -> bool:
 
 def _is_single_arg_invariant_generic(t: type) -> bool:
     origin = get_normalized_origin(t)
-    return origin == List or (isinstance(origin, type) and issubclass(origin, OspreyInvariantGeneric))
+    return origin == List or (isinstance(origin, type) and issubclass(origin, OspreyInvariantGeneric))  # noqa: UP006  # normalization canonical is typing.List
 
 
 def _get_type_candidates(type_t: type) -> Sequence[type]:
@@ -164,8 +165,7 @@ def _is_acceptable_candidate(candidate_t: type, accepted_by_t_candidates: Sequen
         (
             (candidate_t is Any or accepted_t is Any)
             or (
-                issubclass(candidate_t, accepted_t)
-                and not (accepted_t is int and candidate_t is bool)
+                (issubclass(candidate_t, accepted_t) and not (accepted_t is int and candidate_t is bool))
                 or (accepted_t is float and candidate_t is int)
             )
         )

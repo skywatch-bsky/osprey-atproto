@@ -13,5 +13,5 @@ if TYPE_CHECKING:
 class NoneExecutor(BaseNodeExecutor[None_, None]):
     node_type = None_
 
-    def execute(self, execution_context: 'ExecutionContext') -> None:
+    def execute(self, execution_context: ExecutionContext) -> None:
         return None

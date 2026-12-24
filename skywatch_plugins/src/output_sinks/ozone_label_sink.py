@@ -1,9 +1,7 @@
 # pattern: Imperative Shell
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
-from osprey.engine.executor.execution_context import ExecutionResult
-from osprey.engine.language_types.rules import RuleT
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.storage.postgres import scoped_session
 from osprey.worker.sinks.sink.output_sink import BaseOutputSink
@@ -15,6 +13,11 @@ from sqlalchemy.dialects.postgresql import insert
 from udfs.atproto.label import AtprotoLabelEffect
 from udfs.atproto.list import AtprotoListEffect
 from udfs.atproto.tag import AtprotoTagEffect
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionResult
+    from osprey.engine.language_types.rules import RuleT
+    from osprey.worker.lib.config import Config
 
 logger = get_logger('ozone_label_sink')
 
@@ -162,7 +165,7 @@ class OzoneLabelSink(BaseOutputSink):
         try:
             exp = None
             if effect.expiration_in_hours is not None:
-                exp = datetime.now(timezone.utc) + timedelta(hours=effect.expiration_in_hours)
+                exp = datetime.now(UTC) + timedelta(hours=effect.expiration_in_hours)
 
             with scoped_session(database='osprey_db') as session:
                 if effect.neg:
@@ -179,7 +182,7 @@ class OzoneLabelSink(BaseOutputSink):
                         uri=effect.entity,
                         val=effect.label,
                         cid=effect.cid,
-                        cts=datetime.now(timezone.utc),
+                        cts=datetime.now(UTC),
                         exp=exp,
                     )
                     stmt = stmt.on_conflict_do_update(

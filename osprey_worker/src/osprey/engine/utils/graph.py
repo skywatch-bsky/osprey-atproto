@@ -1,12 +1,13 @@
 from collections import defaultdict, deque
-from typing import DefaultDict, Deque, Dict, Generic, Hashable, Iterator, List, Sequence, Set, TypeVar
+from collections.abc import Hashable, Iterator, Sequence
+from typing import Generic, TypeVar
 
 T = TypeVar('T', bound=Hashable)
 
 
-class Graph(Generic[T]):
+class Graph[T: Hashable]:
     def __init__(self) -> None:
-        self._graph: DefaultDict[T, Set[T]] = defaultdict(set)
+        self._graph: defaultdict[T, set[T]] = defaultdict(set)
 
     def add_node(self, node: T) -> bool:
         return self._graph[node] is not None
@@ -27,10 +28,10 @@ class Graph(Generic[T]):
     def topological_sort(self) -> Sequence[T]:
         """Returns a flat sorted array of the graph in topological order. Throws a CyclicDependencyError if the
         graph is not a DAG."""
-        path: Set[T] = set()
-        sorted_path: List[T] = []
-        visited: Set[T] = set()
-        sorted_nodes: List[T] = []
+        path: set[T] = set()
+        sorted_path: list[T] = []
+        visited: set[T] = set()
+        sorted_nodes: list[T] = []
 
         def visit(node: T) -> None:
             if node in visited:
@@ -54,10 +55,10 @@ class Graph(Generic[T]):
 
         return sorted_nodes
 
-    def bfs(self, start: T, end: T) -> List[T]:
-        prev_ptrs: Dict[T, T] = {}
+    def bfs(self, start: T, end: T) -> list[T]:
+        prev_ptrs: dict[T, T] = {}
 
-        to_visit: Deque[T] = deque()
+        to_visit: deque[T] = deque()
         to_visit.append(start)
 
         while to_visit:
@@ -68,7 +69,7 @@ class Graph(Generic[T]):
                 prev_ptrs[neighbor] = node
                 to_visit.append(neighbor)
 
-        def construct_path() -> List[T]:
+        def construct_path() -> list[T]:
             path_reversed = []
             curr_node = end
             while curr_node != start:
@@ -80,7 +81,7 @@ class Graph(Generic[T]):
         return construct_path()
 
 
-class CyclicDependencyError(Generic[T], Exception):
+class CyclicDependencyError(Generic[T], Exception):  # noqa: UP046  # engine generic introspection (registry, rvalue checks) relies on typing.Generic
     def __init__(self, path: Sequence[T]):
         cycle_string = ' -> '.join(repr(n) for n in path)
         message = f'Cyclic Dependency Detected: [{cycle_string}]'

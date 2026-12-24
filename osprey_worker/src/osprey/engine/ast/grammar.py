@@ -1,17 +1,18 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass, field, replace
 from enum import Enum
-from pathlib import Path
+from pathlib import Path  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from threading import Semaphore
-from typing import ClassVar, Dict, Optional, Sequence, TypeVar, Union
+from typing import ClassVar, TypeVar
 
 from osprey.engine.utils.types import add_slots, cached_property
 
 # Keep these outside `Source` to preserve pickling, hashing, and equality.
-parsed_ast_root_cache: Dict['Source', 'Root'] = {}
-ast_root_lock_cache: Dict['Source', Semaphore] = defaultdict(lambda: Semaphore())
+parsed_ast_root_cache: dict[Source, Root] = {}
+ast_root_lock_cache: dict[Source, Semaphore] = defaultdict(lambda: Semaphore())
 
 
 @add_slots
@@ -28,7 +29,7 @@ class Source:
     """The contents of the source file.
     """
 
-    actual_path: Optional[Path] = field(default=None, compare=False)
+    actual_path: Path | None = field(default=None, compare=False)
     """If the source file was loaded from disk, rather than a virtual source, this will be Some path, where
     the file exists. Useful if we want to provide a jump to source functionality.
     """
@@ -38,7 +39,7 @@ class Source:
         return self.contents.splitlines(keepends=False)
 
     @property
-    def ast_root(self) -> 'Root':
+    def ast_root(self) -> Root:
         """Returns the ast of this source."""
         ast_root_lock = ast_root_lock_cache[self]
         if not ast_root_lock.acquire(blocking=False):
@@ -79,7 +80,7 @@ class Span:
     start_pos: int
     """The position in the start-line that the span starts."""
 
-    _ast_node: Optional['ASTNode'] = None
+    _ast_node: ASTNode | None = None
 
     def __repr__(self) -> str:
         return (
@@ -87,22 +88,22 @@ class Span:
         )
 
     @property
-    def ast_node(self) -> 'ASTNode':
+    def ast_node(self) -> ASTNode:
         if self._ast_node is None:
             raise RuntimeError('ast_node must be set')
         return self._ast_node
 
-    def copy(self, ast_node: 'ASTNode') -> 'Span':
+    def copy(self, ast_node: ASTNode) -> Span:
         return replace(self, _ast_node=ast_node)
 
-    def parent_ast_node(self, n: int = 1) -> Optional['ASTNode']:
+    def parent_ast_node(self, n: int = 1) -> ASTNode | None:
         """Helper for node traversal, gets the parent value off the n^th generation ast_node.
 
         >>> self.parent_ast_node(n=0) == self.ast_node
         >>> self.parent_ast_node(n=1) == self.ast_node.parent
         >>> self.parent_ast_node(n=2) == self.ast_node.parent.parent
         """
-        node: Optional[ASTNode] = self.ast_node
+        node: ASTNode | None = self.ast_node
         while n > 0 and node is not None:
             n -= 1
             node = node.parent
@@ -149,7 +150,7 @@ class IsExtractable:
 class ASTNode:
     """This is the base-class of all AST nodes."""
 
-    parent: Optional['ASTNode'] = field(default=None, init=False, repr=False, compare=False)
+    parent: ASTNode | None = field(default=None, init=False, repr=False, compare=False)
     span: Span = field(repr=False, compare=False)
     """The location of this AST node, in a given source file."""
 
@@ -180,7 +181,7 @@ class Root(ASTNode):
     """The root AST node contains a list of statements, or the "body" of the
     source file."""
 
-    statements: Sequence['Statement']
+    statements: Sequence[Statement]
 
 
 class Expression(ASTNode, IsExtractable):
@@ -222,7 +223,7 @@ class Load(Context):
     """
 
 
-class _Sentinel(object): ...
+class _Sentinel: ...
 
 
 _SOURCE_ANNOTATION_UNSET = _Sentinel()
@@ -242,7 +243,7 @@ class Name(Expression, IsExtractable):
 
     identifier: str
     context: Context
-    _source_annotation: Union[None, _Sentinel, 'Annotation', 'AnnotationWithVariants'] = field(
+    _source_annotation: _Sentinel | Annotation | AnnotationWithVariants | None = field(
         default=_SOURCE_ANNOTATION_UNSET,
         repr=False,
         compare=False,
@@ -261,9 +262,7 @@ class Name(Expression, IsExtractable):
         else:
             return self.identifier
 
-    def set_source_annotation(
-        self, annotation: Union[None, 'Annotation', 'AnnotationWithVariants']
-    ) -> None:
+    def set_source_annotation(self, annotation: Annotation | AnnotationWithVariants | None) -> None:
         self._source_annotation = annotation
 
     @property
@@ -303,7 +302,7 @@ class String(Literal):
 class Number(Literal):
     """Represents a number parsed from ast."""
 
-    value: Union[int, float]
+    value: int | float
 
 
 @add_slots
@@ -337,7 +336,7 @@ class Assign(Statement, IsConstant, IsExtractable):
 
     target: Name
     value: Expression
-    annotation: Optional[Union['Annotation', 'AnnotationWithVariants']] = None
+    annotation: Annotation | AnnotationWithVariants | None = None
 
     @cached_property
     def should_extract(self) -> bool:
@@ -390,17 +389,17 @@ class Call(Expression, Statement):
     ```
     """
 
-    func: Union[Name, 'Attribute']
-    arguments: Sequence['Keyword']
+    func: Name | Attribute
+    arguments: Sequence[Keyword]
 
-    def find_argument(self, name: str) -> Optional['Keyword']:
+    def find_argument(self, name: str) -> Keyword | None:
         for argument in self.arguments:
             if argument.name == name:
                 return argument
 
         return None
 
-    def argument_dict(self) -> Dict[str, Expression]:
+    def argument_dict(self) -> dict[str, Expression]:
         return {arg.name: arg.value for arg in self.arguments}
 
     @property
@@ -819,7 +818,7 @@ class AnnotationWithVariants(Expression):
     """
 
     identifier: str
-    variants: Sequence[Union[Annotation, 'AnnotationWithVariants']]
+    variants: Sequence[Annotation | AnnotationWithVariants]
 
     @property
     def can_extract(self) -> bool:
@@ -832,7 +831,7 @@ class AnnotationWithVariants(Expression):
         return not any(variant.can_extract is False for variant in self.variants)
 
 
-class Annotations(str, Enum):
+class Annotations(str, Enum):  # noqa: UP042  # str-mixin Enum preserves legacy str()/display semantics
     """Annotations that can be used for AnnotationWithVariants"""
 
     Secret = 'Secret'
@@ -847,59 +846,59 @@ class Annotations(str, Enum):
 
 
 __all__ = [
-    'Source',
-    'Span',
     'ASTNode',
-    'Root',
-    'Expression',
-    'Context',
-    'Store',
-    'Load',
-    'Name',
-    'Literal',
-    'String',
-    'Number',
-    'Boolean',
-    'None_',
-    'Statement',
-    'Assign',
-    'Call',
-    'Keyword',
-    'Operator',
     'Add',
-    'Subtract',
-    'Multiply',
-    'Divide',
-    'FloorDivide',
-    'Modulo',
-    'Pow',
-    'LeftShift',
-    'RightShift',
+    'And',
+    'Annotation',
+    'AnnotationWithVariants',
+    'Assign',
+    'Attribute',
+    'BinaryComparison',
+    'BinaryOperation',
+    'BitwiseAnd',
     'BitwiseOr',
     'BitwiseXor',
-    'BitwiseAnd',
-    'BinaryOperation',
-    'UnaryOperation',
-    'UnaryOperator',
-    'Not',
-    'USub',
+    'Boolean',
+    'BooleanOperand',
+    'BooleanOperation',
+    'Call',
     'Comparator',
+    'Context',
+    'Divide',
     'Equals',
-    'NotEquals',
-    'LessThan',
-    'LessThanEquals',
+    'Expression',
+    'FloorDivide',
+    'FormatString',
     'GreaterThan',
     'GreaterThanEquals',
     'In',
-    'NotIn',
-    'BinaryComparison',
-    'BooleanOperand',
-    'And',
-    'Or',
-    'BooleanOperation',
-    'Attribute',
+    'Keyword',
+    'LeftShift',
+    'LessThan',
+    'LessThanEquals',
     'List',
-    'FormatString',
-    'Annotation',
-    'AnnotationWithVariants',
+    'Literal',
+    'Load',
+    'Modulo',
+    'Multiply',
+    'Name',
+    'None_',
+    'Not',
+    'NotEquals',
+    'NotIn',
+    'Number',
+    'Operator',
+    'Or',
+    'Pow',
+    'RightShift',
+    'Root',
+    'Source',
+    'Span',
+    'Statement',
+    'Store',
+    'String',
+    'Subtract',
+    'USub',
+    'UnaryOperation',
+    'UnaryOperator',
 ]

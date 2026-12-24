@@ -2,21 +2,15 @@ import json
 import logging
 import traceback
 from collections import defaultdict
+from collections.abc import (
+    Mapping,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+    Sequence,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+)
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import (
     TYPE_CHECKING,
     Any,
-    DefaultDict,
-    Dict,
-    Iterable,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Set,
-    Type,
-    TypeAlias,
     TypeVar,
     cast,
 )
@@ -24,11 +18,6 @@ from typing import (
 from google.protobuf.timestamp_pb2 import Timestamp
 from osprey.engine.ast.grammar import ASTNode, Load, Name, Source
 from osprey.engine.ast.printer import print_ast
-from osprey.engine.executor.custom_extracted_features import (
-    CustomExtractedFeature,
-)
-from osprey.engine.executor.dependency_chain import DependencyChain
-from osprey.engine.executor.execution_graph import ExecutionGraph
 from osprey.engine.executor.execution_plan import ExecutionPlanState
 from osprey.engine.executor.external_service_utils_base import (
     ExternalService,
@@ -37,7 +26,6 @@ from osprey.engine.executor.external_service_utils_base import (
     ValueT,
 )
 from osprey.engine.executor.topological_sorter import TopologicalSorter
-from osprey.engine.executor.udf_execution_helpers import HasHelperInternal, HelperT, UDFHelpers
 from osprey.engine.language_types.effects import (
     EffectBase,
     EffectToCustomExtractedFeatureBase,
@@ -49,15 +37,22 @@ from osprey.rpc.common.v1.verdicts_pb2 import Verdicts
 from result import Result, UnwrapError
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from osprey.async_worker.lib.external_service import AsyncExternalService
     from osprey.async_worker.lib.external_service import (
         ExternalServiceAccessor as AsyncExternalServiceAccessor,
     )
     from osprey.engine.ast_validator.validation_context import ValidatedSources
-
+    from osprey.engine.executor.custom_extracted_features import (
+        CustomExtractedFeature,
+    )
+    from osprey.engine.executor.dependency_chain import DependencyChain
+    from osprey.engine.executor.execution_graph import ExecutionGraph
+    from osprey.engine.executor.udf_execution_helpers import HasHelperInternal, HelperT, UDFHelpers
 logger = logging.getLogger(__name__)
 
-NodeResult: TypeAlias = Result[object, None]
+type NodeResult = Result[object, None]
 
 
 class NodeFailurePropagationException(Exception):
@@ -82,10 +77,10 @@ class ExternalServiceException(Exception):
 class WhenRulesAuditEntry:
     """Audit record for a single WhenRules evaluation."""
 
-    rules_evaluated: List[str]
-    rules_matched: List[str]
-    rules_failed: List[str]
-    effects_emitted: List[str]
+    rules_evaluated: list[str]
+    rules_matched: list[str]
+    rules_failed: list[str]
+    effects_emitted: list[str]
     effects_failed: int
     is_degraded: bool
 
@@ -95,54 +90,54 @@ class ExecutionContext:
 
     __slots__ = (
         '_action',
+        '_async_external_service_accessors_by_getter_id',
+        '_chain_by_id',
+        '_custom_extracted_features',
         '_data',
-        '_input_encoding',
+        '_dependency_dag',
+        '_effects',
+        '_enqueued_sources',
         '_execution_graph',
+        '_execution_plan_state',
+        '_external_service_accessors_by_getter_id',
+        '_input_encoding',
         '_outputs',
         '_pending_executions',
         '_resolved_node_values',
-        '_visited_executions',
-        '_effects',
-        '_udf_helpers',
-        '_external_service_accessors_by_getter_id',
-        '_dependency_dag',
-        '_chain_by_id',
-        '_custom_extracted_features',
         '_rule_audit_entries',
-        '_async_external_service_accessors_by_getter_id',
-        '_execution_plan_state',
-        '_enqueued_sources',
+        '_udf_helpers',
+        '_visited_executions',
     )
 
-    def __init__(self, execution_graph: ExecutionGraph, action: 'Action', helpers: UDFHelpers):
+    def __init__(self, execution_graph: ExecutionGraph, action: Action, helpers: UDFHelpers):
         self._action = action
         self._data = action.data
         self._input_encoding = action.encoding
         self._execution_graph = execution_graph
         self._udf_helpers: UDFHelpers = helpers
-        self._outputs: Dict[str, Any] = {}
-        self._pending_executions: Set[DependencyChain] = set()
-        self._resolved_node_values: Dict[int, NodeResult] = {}
-        self._visited_executions: Set[DependencyChain] = set()
-        self._effects: DefaultDict[Type[EffectBase], List[EffectBase]] = defaultdict(list)
-        self._external_service_accessors_by_getter_id: Dict[
+        self._outputs: dict[str, Any] = {}
+        self._pending_executions: set[DependencyChain] = set()
+        self._resolved_node_values: dict[int, NodeResult] = {}
+        self._visited_executions: set[DependencyChain] = set()
+        self._effects: defaultdict[type[EffectBase], list[EffectBase]] = defaultdict(list)
+        self._external_service_accessors_by_getter_id: dict[
             int, PlainExternalServiceAccessor[Any, Any]
         ] = {}
         self._dependency_dag = TopologicalSorter()
-        self._chain_by_id: Dict[int, DependencyChain] = {}
-        self._custom_extracted_features: Dict[str, Any] = {}
-        self._rule_audit_entries: List[WhenRulesAuditEntry] = []
-        self._async_external_service_accessors_by_getter_id: Dict[int, Any] = {}
+        self._chain_by_id: dict[int, DependencyChain] = {}
+        self._custom_extracted_features: dict[str, Any] = {}
+        self._rule_audit_entries: list[WhenRulesAuditEntry] = []
+        self._async_external_service_accessors_by_getter_id: dict[int, Any] = {}
 
         plan = execution_graph.get_execution_plan()
         self._execution_plan_state = ExecutionPlanState(plan) if plan is not None else None
         self._dependency_dag = TopologicalSorter() if plan is None else None
-        self._enqueued_sources: Set[Source] = set()
+        self._enqueued_sources: set[Source] = set()
 
         self.enqueue_source(execution_graph.get_entry_point())
 
     @property
-    def validated_sources(self) -> 'ValidatedSources':
+    def validated_sources(self) -> ValidatedSources:
         return self._execution_graph.validated_sources
 
     def resolved(self, node: ASTNode, return_none_for_failed_values: bool = False) -> object:
@@ -187,7 +182,7 @@ class ExecutionContext:
         """Called by the assignment node executor to store an output key/value pair."""
         self._outputs[key] = value
 
-    def get_outputs(self) -> Dict[str, Any]:
+    def get_outputs(self) -> dict[str, Any]:
         """Gets the output of the executor. This should only be called by the main executor, once execution has
         finished. Under no circumstance should anything else call this function."""
         return {
@@ -195,7 +190,7 @@ class ExecutionContext:
             for k, v in self._outputs.items()
         }
 
-    def get_data(self) -> Dict[str, Any]:
+    def get_data(self) -> dict[str, Any]:
         """Gets the input-data that the execution context is currently being invoked upon."""
         return self._data
 
@@ -203,7 +198,7 @@ class ExecutionContext:
         """Gets the encoding type of the Osprey action data (e.g. json or proto)"""
         return self._input_encoding
 
-    def get_secret_data(self) -> Dict[str, Any]:
+    def get_secret_data(self) -> dict[str, Any]:
         """Gets the secret input-data that the execution context is currently being invoked upon."""
         return self._action.secret_data
 
@@ -241,22 +236,20 @@ class ExecutionContext:
 
         assert self._dependency_dag is not None
         ready_nodeids = self._dependency_dag.get_ready()
-        ready = []
-        for nodeid in ready_nodeids:
-            ready.append(self._chain_by_id[nodeid])
+        ready = [self._chain_by_id[nodeid] for nodeid in ready_nodeids]
 
         return ready
 
     def add_effect(self, effect: EffectBase) -> None:
         self._effects[type(effect)].append(effect)
 
-    def get_effects(self) -> Mapping[Type[EffectBase], Sequence[EffectBase]]:
+    def get_effects(self) -> Mapping[type[EffectBase], Sequence[EffectBase]]:
         return dict(self._effects)
 
     def add_rule_audit_entry(self, entry: WhenRulesAuditEntry) -> None:
         self._rule_audit_entries.append(entry)
 
-    def get_rule_audit_entries(self) -> List[WhenRulesAuditEntry]:
+    def get_rule_audit_entries(self) -> list[WhenRulesAuditEntry]:
         return list(self._rule_audit_entries)
 
     def add_custom_extracted_feature(
@@ -270,11 +263,11 @@ class ExecutionContext:
         if (
             self._custom_extracted_features.get(f'__{custom_extracted_feature.feature_name()}')
             is not None
+            and error_on_duplicate_key
         ):
-            if error_on_duplicate_key:
-                raise ValueError(
-                    f'custom extracted feature `{custom_extracted_feature.feature_name()}` already exists on the execution context and is being overridden'
-                )
+            raise ValueError(
+                f'custom extracted feature `{custom_extracted_feature.feature_name()}` already exists on the execution context and is being overridden'
+            )
         feature = custom_extracted_feature.get_serializable_feature()
         if feature is not None:
             self._custom_extracted_features[f'__{custom_extracted_feature.feature_name()}'] = feature
@@ -289,7 +282,7 @@ class ExecutionContext:
         for custom_extracted_feature in custom_extracted_features:
             self.add_custom_extracted_feature(custom_extracted_feature, error_on_duplicate_keys)
 
-    def get_extracted_features(self) -> Dict[str, Any]:
+    def get_extracted_features(self) -> dict[str, Any]:
         """
         Returns a `Dict[str, Any]` of all of the extracted features, including the base extracted features ("outputs")
         and any custom extracted features supplied via `add_custom_extracted_feature` or `add_custom_extracted_features`.
@@ -341,8 +334,8 @@ class ExecutionContext:
         return accessor
 
     def get_async_external_service_accessor(
-        self, external_service: 'AsyncExternalService[KeyT, ValueT]'
-    ) -> 'AsyncExternalServiceAccessor[KeyT, ValueT]':
+        self, external_service: AsyncExternalService[KeyT, ValueT]
+    ) -> AsyncExternalServiceAccessor[KeyT, ValueT]:
         """Async version of get_external_service_accessor, using asyncio.Future for caching."""
         from osprey.async_worker.lib.external_service import (
             ExternalServiceAccessor as AsyncExternalServiceAccessor,
@@ -366,13 +359,13 @@ class Action:
 
     action_id: int
     action_name: str
-    data: Dict[str, Any]
+    data: dict[str, Any]
     timestamp: datetime
-    secret_data: Dict[str, Any] = field(default_factory=dict)
+    secret_data: dict[str, Any] = field(default_factory=dict)
     encoding: str = 'unknown'
 
     @classmethod
-    def from_dict(cls: Type[_ActionT], d: Dict[str, Any]) -> '_ActionT':
+    def from_dict(cls: type[_ActionT], d: dict[str, Any]) -> _ActionT:
         return cls(
             action_id=int(d['action_id']),
             action_name=d['action_name'],
@@ -381,7 +374,7 @@ class Action:
             timestamp=datetime.fromisoformat(d['timestamp']),
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             'action_id': self.action_id,
             'action_name': self.action_name,
@@ -410,13 +403,13 @@ class NodeErrorInfo:
 class ExecutionResult:
     """The result of the execution of an action."""
 
-    extracted_features: Dict[str, Any]
+    extracted_features: dict[str, Any]
     action: Action
-    effects: Mapping[Type[EffectBase], Sequence[EffectBase]]
+    effects: Mapping[type[EffectBase], Sequence[EffectBase]]
     error_infos: Sequence[NodeErrorInfo]
-    validator_results: Dict[Any, Any] = field(default_factory=dict)
+    validator_results: dict[Any, Any] = field(default_factory=dict)
     sample_rate: int = 100
-    trace_id: Optional[str] = None
+    trace_id: str | None = None
     rule_audit_entries: Sequence[WhenRulesAuditEntry] = field(default_factory=list)
 
     def add_custom_extracted_feature(

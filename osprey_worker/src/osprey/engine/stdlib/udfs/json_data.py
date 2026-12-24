@@ -36,7 +36,7 @@ class JsonData(UDFBase[Arguments, Any]):
 
     category = UdfCategories.ENGINE
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
+    def __init__(self, validation_context: ValidationContext, arguments: Arguments):
         super().__init__(validation_context, arguments)
         self._expr = json_utils.parse_path(arguments.path)
 
@@ -45,9 +45,7 @@ class JsonData(UDFBase[Arguments, Any]):
             'Should have been set before getting here, or failed validation'
         )
 
-        is_secret = isinstance(self._rvalue_type_checker, SecretTypeChecker) or isinstance(
-            self._rvalue_type_checker, ExtractSecretTypeChecker
-        )
+        is_secret = isinstance(self._rvalue_type_checker, (SecretTypeChecker, ExtractSecretTypeChecker))
 
         data = execution_context.get_secret_data() if is_secret else execution_context.get_data()
 

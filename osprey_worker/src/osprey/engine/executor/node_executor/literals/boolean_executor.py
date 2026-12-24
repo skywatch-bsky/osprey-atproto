@@ -13,5 +13,5 @@ if TYPE_CHECKING:
 class BooleanExecutor(BaseNodeExecutor[Boolean, bool]):
     node_type = Boolean
 
-    def execute(self, execution_context: 'ExecutionContext') -> bool:
+    def execute(self, execution_context: ExecutionContext) -> bool:
         return self._node.value

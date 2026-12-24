@@ -13,7 +13,7 @@ from osprey.engine.ast_validator.validators.variables_must_be_defined import Var
 from osprey.engine.query_language import parse_query_to_validated_ast
 from osprey.engine.query_language.ast_clickhouse_translator import ClickhouseTranslator
 from osprey.engine.query_language.ast_comparison import ClickhouseTransformException
-from osprey.engine.query_language.tests.conftest import MakeRulesSourcesFunction
+from osprey.engine.query_language.tests.conftest import MakeRulesSourcesFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 pytestmark = [
     pytest.mark.use_standard_rules_validators(),

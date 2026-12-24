@@ -7,18 +7,21 @@ import json
 import logging
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, AsyncIterator, Callable, Generic, Mapping, Protocol, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from osprey.engine.executor.execution_context import Action
 from osprey.worker.lib.utils.dates import parse_go_timestamp
 from osprey.worker.sinks.utils.acking_contexts_base import BaseAckingContext, NoopAckingContext
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 
 _T = TypeVar('_T')
 
 logger = logging.getLogger(__name__)
 
 
-class AsyncBaseInputStream(abc.ABC, Generic[_T]):
+class AsyncBaseInputStream[T](abc.ABC):
     """Async version of BaseInputStream. Uses async iteration."""
 
     def __aiter__(self) -> AsyncIterator[_T]:

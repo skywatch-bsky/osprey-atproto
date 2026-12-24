@@ -1,12 +1,10 @@
 # pattern: Imperative Shell
 import copy
 from contextlib import contextmanager
-from datetime import datetime, timezone
-from typing import Any, Generator, Sequence
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-from osprey.engine.language_types.entities import EntityT
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import (
     EntityLabels,
     LabelState,
@@ -21,6 +19,12 @@ from services.label_state import row_to_label_state as _row_to_label_state
 from services.ozone_client import OzoneClient
 from sqlalchemy import Column, DateTime, String, delete, select
 from sqlalchemy.dialects.postgresql import insert
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
+
+    from osprey.engine.language_types.entities import EntityT
+    from osprey.worker.lib.config import Config
 
 logger = get_logger(__name__)
 
@@ -76,7 +80,7 @@ class LocalDbLabelsService(LabelsServiceBase):
             )
             rows = session.scalars(stmt).all()
 
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             active = [row for row in rows if _row_is_active(row.exp, now)]
             if not active:
                 return EntityLabels()
@@ -105,7 +109,7 @@ class LocalDbLabelsService(LabelsServiceBase):
                 )
                 rows = session.scalars(stmt).all()
 
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 for row in rows:
                     if not _row_is_active(row.exp, now):
                         continue
@@ -118,9 +122,7 @@ class LocalDbLabelsService(LabelsServiceBase):
             return [Err(e) for _ in entities]
 
     @contextmanager
-    def read_modify_write_labels_atomically(
-        self, entity: EntityT[Any]
-    ) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels]:
         """
         Atomic read-modify-write with SELECT FOR UPDATE locking.
 
@@ -145,7 +147,7 @@ class LocalDbLabelsService(LabelsServiceBase):
                 )
                 rows = session.scalars(stmt).all()
 
-                now = datetime.now(timezone.utc)
+                now = datetime.now(UTC)
                 labels_dict: dict[str, LabelState] = {}
                 for row in rows:
                     if not _row_is_active(row.exp, now):
@@ -198,7 +200,7 @@ class LocalDbLabelsService(LabelsServiceBase):
                             src=self._labeler_did,
                             uri=entity_key,
                             val=val,
-                            cts=datetime.now(timezone.utc),
+                            cts=datetime.now(UTC),
                         )
                         stmt_ups = stmt_ups.on_conflict_do_update(
                             index_elements=['src', 'uri', 'val'],

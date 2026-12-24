@@ -3,14 +3,15 @@
 The graph shares one plan across actions. Each action creates separate schedule state.
 """
 
+from collections.abc import Mapping  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Mapping
+from typing import TYPE_CHECKING
 
-from osprey.engine.ast.grammar import Source
+from osprey.engine.ast.grammar import Source  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.utils.periodic_execution_yielder import maybe_periodic_yield
 
-from .dependency_chain import DependencyChain
+from .dependency_chain import DependencyChain  # noqa: TC001  # annotation runtime-resolved (get_type_hints)
 
 if TYPE_CHECKING:
     from .execution_graph import ExecutionGraph
@@ -27,7 +28,7 @@ class ExecutionPlan:
     source_indices: Mapping[Source, tuple[int, ...]]
 
     @classmethod
-    def from_graph(cls, graph: 'ExecutionGraph') -> 'ExecutionPlan':
+    def from_graph(cls, graph: ExecutionGraph) -> ExecutionPlan:
         chains_by_id: dict[int, DependencyChain] = {}
         source_chain_ids: dict[Source, tuple[int, ...]] = {}
         for source in graph.validated_sources.sources:
@@ -117,7 +118,7 @@ class LateDependencyActivationError(RuntimeError):
 class ExecutionPlanState:
     """Store the compact schedule state for one action."""
 
-    __slots__ = ('_plan', '_active', '_remaining', '_activation_rank', '_next_rank', '_ready')
+    __slots__ = ('_activation_rank', '_active', '_next_rank', '_plan', '_ready', '_remaining')
 
     def __init__(self, plan: ExecutionPlan) -> None:
         self._plan = plan

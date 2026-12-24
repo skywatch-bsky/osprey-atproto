@@ -5,9 +5,8 @@ import logging
 import logging.config
 import os
 import sys
-import types
+import types  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from logging.handlers import SysLogHandler
-from typing import Dict, Optional, Union
 
 import pythonjsonlogger.jsonlogger
 import pytz
@@ -81,7 +80,7 @@ class PrettyLogFormatter(logging.Formatter):
         record.asctime = datetime.datetime.fromtimestamp(record.created, pytz.UTC).strftime(
             '%y%m%d %H:%M:%S.%f'
         )
-        prefix = '[%(levelname)1.1s %(asctime)s %(module)s:%(lineno)d]' % record.__dict__
+        prefix = '[{levelname:.1} {asctime} {module}:{lineno}]'.format(**record.__dict__)
 
         if self._color:
             prefix = self._colors.get(record.levelno, self._normal) + prefix + self._normal
@@ -91,7 +90,7 @@ class PrettyLogFormatter(logging.Formatter):
             for tag_name in DATADOG_LOG_TAGS:
                 tag = getattr(record, tag_name, None)
                 if tag:
-                    log_tags.append('{}={}'.format(tag_name, tag))
+                    log_tags.append(f'{tag_name}={tag}')
 
             if log_tags:
                 prefix += ' [' + ' '.join(log_tags) + ']'
@@ -105,9 +104,8 @@ class PrettyLogFormatter(logging.Formatter):
                 return repr(value)
 
         formatted = prefix + ' ' + safe_unicode(record.message)
-        if record.exc_info:
-            if not record.exc_text:
-                record.exc_text = self.formatException(record.exc_info)
+        if record.exc_info and not record.exc_text:
+            record.exc_text = self.formatException(record.exc_info)
         if record.exc_text:
             lines = [formatted.rstrip()]
             lines.extend(safe_unicode(ln) for ln in record.exc_text.split('\n'))
@@ -116,7 +114,7 @@ class PrettyLogFormatter(logging.Formatter):
 
 
 class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: ignore
-    def __init__(self, *args, rename_fields: Optional[Dict[str, str]] = None, **kwargs):
+    def __init__(self, *args, rename_fields: dict[str, str] | None = None, **kwargs):
         """Support renaming fields in python-json-logger<2.0.1 and python_json_logger>=2.0.1
 
         In the latter version, `rename_fields` is supported in the superclass's constructor parameters. In
@@ -134,16 +132,16 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         self._skip_fields['taskName'] = None
         self._include_datadog = environ_bool('OSPREY_DD_LOGGING', True)
 
-    def formatTime(self, record: logging.LogRecord, datefmt: Optional[str] = None) -> str:
-        dt = datetime.datetime.fromtimestamp(record.created, tz=datetime.timezone.utc)
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        dt = datetime.datetime.fromtimestamp(record.created, tz=datetime.UTC)
         if datefmt:
             s = dt.strftime(datefmt)
         else:
             t = dt.strftime(self.default_time_format)
-            s = '%s.%03d' % (t, record.msecs)
+            s = f'{t}.{int(record.msecs):03d}'
         return s
 
-    def add_fields(self, log_record: Dict, record: logging.LogRecord, message_dict: Dict) -> None:  # type: ignore
+    def add_fields(self, log_record: dict, record: logging.LogRecord, message_dict: dict) -> None:  # type: ignore
         for field in self._required_fields:
             if field in self.rename_fields:
                 log_record[self.rename_fields[field]] = record.__dict__.get(field)
@@ -155,9 +153,7 @@ class JsonLogFormatter(pythonjsonlogger.jsonlogger.JsonFormatter):  # type: igno
         if self.timestamp:
             key = self.timestamp if type(self.timestamp) is str else 'timestamp'
             if 'timezone' in dir(datetime):
-                log_record[key] = datetime.datetime.fromtimestamp(
-                    record.created, tz=datetime.timezone.utc
-                )
+                log_record[key] = datetime.datetime.fromtimestamp(record.created, tz=datetime.UTC)
             else:
                 log_record[key] = datetime.datetime.utcnow()
 
@@ -185,7 +181,7 @@ def _remove_handlers_except(name: str, logger: logging.Logger) -> None:
 
 
 def configure_logging(
-    package: Union[types.ModuleType, str] = 'osprey.worker.lib.osprey_logging',
+    package: types.ModuleType | str = 'osprey.worker.lib.osprey_logging',
     handler_name: str = 'pretty_stderr',
 ) -> None:
     """Apply a global logging configuration YAML within the given package. If handler name is given as an argument, or

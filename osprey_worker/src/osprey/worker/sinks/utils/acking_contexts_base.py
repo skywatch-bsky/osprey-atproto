@@ -6,15 +6,17 @@ path never pulls the sync subscriber machinery. Base classes only.
 
 import abc
 from datetime import datetime
-from types import TracebackType
-from typing import Dict, Generic, Optional, Type, TypeVar, Union
+from typing import TYPE_CHECKING, Generic, TypeVar
 
-from osprey.rpc.common.v1.verdicts_pb2 import Verdicts
+if TYPE_CHECKING:
+    from types import TracebackType
+
+    from osprey.rpc.common.v1.verdicts_pb2 import Verdicts
 
 _T = TypeVar('_T')
 
 
-class BaseAckingContext(abc.ABC, Generic[_T]):
+class BaseAckingContext(abc.ABC, Generic[_T]):  # noqa: UP046  # subclasses subscript with legacy TypeVar; PEP 695 would change introspection
     """An acking context for handling single actions from input streams."""
 
     def __init__(self, item: _T) -> None:
@@ -22,7 +24,7 @@ class BaseAckingContext(abc.ABC, Generic[_T]):
         self._item: _T = item
         self._should_nack = False
         self._publish_time = datetime.now()
-        self._attributes: Optional[Dict[str, str]] = None
+        self._attributes: dict[str, str] | None = None
 
     @abc.abstractmethod
     def _ack(self) -> None:
@@ -37,7 +39,7 @@ class BaseAckingContext(abc.ABC, Generic[_T]):
         raise NotImplementedError
 
     @property
-    def attributes(self) -> Optional[Dict[str, str]]:
+    def attributes(self) -> dict[str, str] | None:
         return self._attributes
 
     def mark_as_nack(self) -> None:
@@ -53,9 +55,9 @@ class BaseAckingContext(abc.ABC, Generic[_T]):
 
     def __exit__(
         self,
-        exc_type: Union[Type[BaseException], None],
-        exc_value: Union[BaseException, None],
-        exc_traceback: Union[TracebackType, None],
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        exc_traceback: TracebackType | None,
     ) -> None:
         if self._should_nack:
             self._nack()
@@ -86,10 +88,10 @@ class VerdictsAckingContext(NoopAckingContext[_T]):
 
     def __init__(self, item: _T) -> None:
         super().__init__(item)
-        self._verdicts: Optional[Verdicts] = None
+        self._verdicts: Verdicts | None = None
 
     def set_verdicts(self, verdicts: Verdicts) -> None:
         self._verdicts = verdicts
 
-    def get_verdicts(self) -> Optional[Verdicts]:
+    def get_verdicts(self) -> Verdicts | None:
         return self._verdicts

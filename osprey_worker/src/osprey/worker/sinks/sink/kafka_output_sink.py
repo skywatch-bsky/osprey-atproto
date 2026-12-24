@@ -1,10 +1,12 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sentry_sdk
-from kafka import KafkaProducer
-from osprey.engine.executor.execution_context import ExecutionResult
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.sinks.sink.output_sink import BaseOutputSink
+
+if TYPE_CHECKING:
+    from kafka import KafkaProducer
+    from osprey.engine.executor.execution_context import ExecutionResult
 
 logger = get_logger()
 
@@ -27,7 +29,7 @@ class KafkaOutputSink(BaseOutputSink):
 
     @classmethod
     def push_err_to_sentry(cls, e: Exception) -> None:
-        logger.error(f'exception raised when pushing event to kafka: {str(e)}')
+        logger.error(f'exception raised when pushing event to kafka: {e!s}')
         sentry_sdk.capture_exception(error=e)
 
     def stop(self) -> None:

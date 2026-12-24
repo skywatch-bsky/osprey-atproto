@@ -1,12 +1,9 @@
 # pattern: Imperative Shell
 """native async `HasLabel`"""
 
-from typing import Any, Sequence, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from osprey.async_worker.adaptor.interfaces import AsyncBatchableUDFBase
-from osprey.async_worker.lib.external_service import AsyncExternalService
-from osprey.engine.executor.execution_context import ExecutionContext
-from osprey.engine.language_types.entities import EntityT
 from osprey.engine.stdlib.udfs.labels import (
     BatchableHasLabelArguments,
     HasLabelArguments,
@@ -14,9 +11,16 @@ from osprey.engine.stdlib.udfs.labels import (
 from osprey.engine.stdlib.udfs.labels import (
     HasLabel as SyncHasLabel,
 )
-from osprey.engine.udf.base import UDFBase
-from osprey.worker.lib.osprey_shared.labels import EntityLabels
 from result import Err, Ok, Result
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from osprey.async_worker.lib.external_service import AsyncExternalService
+    from osprey.engine.executor.execution_context import ExecutionContext
+    from osprey.engine.language_types.entities import EntityT
+    from osprey.engine.udf.base import UDFBase
+    from osprey.worker.lib.osprey_shared.labels import EntityLabels
 
 
 class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelArguments], SyncHasLabel):
@@ -48,7 +52,7 @@ class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelA
     ) -> bool:
         """look up labels for one entity and optional labeler"""
         label_provider = cast(
-            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels],
+            'AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels]',
             execution_context.get_udf_helper(self),
         )
         labeler = arguments.labeler.value if arguments.labeler is not None else None
@@ -77,7 +81,7 @@ class HasLabel(AsyncBatchableUDFBase[HasLabelArguments, bool, BatchableHasLabelA
             )
 
         label_provider = cast(
-            AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels],
+            'AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels]',
             execution_context.get_udf_helper(self),
         )
         entity, labeler = unique_keys.pop()

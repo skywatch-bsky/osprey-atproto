@@ -1,4 +1,5 @@
-from typing import Any, Callable
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast import grammar

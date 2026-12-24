@@ -1,25 +1,28 @@
-from typing import Any, Dict, Iterator, Optional, Type
+from typing import TYPE_CHECKING, Any
 
 from osprey.engine.udf.arguments import EXTRA_ARGS_ATTR
 
-from .base import UDFBase
+from .base import UDFBase  # noqa: TC001  # annotation runtime-resolved (get_type_hints)
 from .type_evaluator import is_compatible_type
 from .type_helpers import UnsupportedTypeError, get_osprey_generic_param, is_typevar, to_display_str
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class UDFRegistry:
     def __init__(self) -> None:
-        self._functions: Dict[str, Type[UDFBase[Any, Any]]] = {}
+        self._functions: dict[str, type[UDFBase[Any, Any]]] = {}
 
     @classmethod
-    def with_udfs(cls, *funcs: Type[UDFBase[Any, Any]]) -> 'UDFRegistry':
+    def with_udfs(cls, *funcs: type[UDFBase[Any, Any]]) -> UDFRegistry:
         instance = cls()
         for func in funcs:
             instance.register(func)
 
         return instance
 
-    def register(self, func: Type[UDFBase[Any, Any]]) -> Type[UDFBase[Any, Any]]:
+    def register(self, func: type[UDFBase[Any, Any]]) -> type[UDFBase[Any, Any]]:
         existing = self.get(func.__name__)
         if existing is not None:
             if existing is func:
@@ -45,14 +48,14 @@ class UDFRegistry:
         self._functions[func.__name__] = func
         return func
 
-    def iter_functions(self) -> Iterator[Type[UDFBase[Any, Any]]]:
+    def iter_functions(self) -> Iterator[type[UDFBase[Any, Any]]]:
         """Iterate over all registered functions."""
         return iter(self._functions.values())
 
     def iter_function_names(self) -> Iterator[str]:
         return iter(self._functions.keys())
 
-    def merge(self, other_registry: 'UDFRegistry') -> 'UDFRegistry':
+    def merge(self, other_registry: UDFRegistry) -> UDFRegistry:
         """Merges another registry into this one. Throws an error if there are any conflicting functions."""
         collisions = set(self._functions) & set(other_registry.iter_function_names())
 
@@ -72,11 +75,11 @@ class UDFRegistry:
 
         return self
 
-    def get(self, function_name: str) -> Optional[Type[UDFBase[Any, Any]]]:
+    def get(self, function_name: str) -> type[UDFBase[Any, Any]] | None:
         return self._functions.get(function_name)
 
 
-def _assert_valid_generic(func: Type[UDFBase[Any, Any]]) -> None:
+def _assert_valid_generic(func: type[UDFBase[Any, Any]]) -> None:
     if get_osprey_generic_param(func, kind='UDF') is None:
         return
 
@@ -84,7 +87,7 @@ def _assert_valid_generic(func: Type[UDFBase[Any, Any]]) -> None:
     _assert_valid_arguments_generic_type(func)
 
 
-def _assert_valid_return_generic_type(func: Type[UDFBase[Any, Any]]) -> None:
+def _assert_valid_return_generic_type(func: type[UDFBase[Any, Any]]) -> None:
     ret_type = func.get_rvalue_type()
     if is_typevar(ret_type):
         return
@@ -102,7 +105,7 @@ def _assert_valid_return_generic_type(func: Type[UDFBase[Any, Any]]) -> None:
         )
 
 
-def _assert_valid_arguments_generic_type(func: Type[UDFBase[Any, Any]]) -> None:
+def _assert_valid_arguments_generic_type(func: type[UDFBase[Any, Any]]) -> None:
     args_type = func.get_arguments_type()
     if args_type.get_generic_param() is None:
         return

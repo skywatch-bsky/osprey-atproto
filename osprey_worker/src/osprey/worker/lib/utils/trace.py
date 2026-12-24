@@ -1,13 +1,15 @@
 import gc
 from dataclasses import dataclass, field
 from time import time
-from typing import Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Literal
 
 from osprey.worker.lib.instruments import metrics
-from typing_extensions import Literal
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 PhaseType = Literal['start', 'stop']
-InfoType = Dict[str, int]
+InfoType = dict[str, int]
 
 _STAT_PREFIX = 'runtime.python.gc'
 _GC_RUN_GENX = f'{_STAT_PREFIX}.run'
@@ -23,8 +25,8 @@ class GCMetrics:
     This is probably very expensive and should only run on select nodes at a time.
     """
 
-    last_gc_start_ms: Optional[int] = None  # TODO: confirm that statd requires integers
-    tags: List[str] = field(default_factory=list)
+    last_gc_start_ms: int | None = None  # TODO: confirm that statd requires integers
+    tags: list[str] = field(default_factory=list)
 
     def configure(self, service_name: str = '', extra_tags: Sequence[str] = ()) -> None:
         self.tags.extend(extra_tags)

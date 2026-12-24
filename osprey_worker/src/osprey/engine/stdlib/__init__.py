@@ -1,12 +1,8 @@
-from typing import TYPE_CHECKING
-
+from osprey.engine.config.config_registry import ConfigRegistry  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.utils.imports import import_all_direct_children
 
-if TYPE_CHECKING:
-    from osprey.engine.config.config_registry import ConfigRegistry
 
-
-def get_config_registry() -> 'ConfigRegistry':
+def get_config_registry() -> ConfigRegistry:
     from . import configs
 
     import_all_direct_children(configs)

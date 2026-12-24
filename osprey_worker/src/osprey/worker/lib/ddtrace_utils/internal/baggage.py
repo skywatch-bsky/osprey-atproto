@@ -1,12 +1,11 @@
 # pattern: Imperative Shell
 
-from typing import Dict, List, Optional, Union
 
 from ddtrace.trace import Span, TraceFilter
 
 from ..constants import BaggagePrefix
 
-Baggage = Dict[str, str]
+Baggage = dict[str, str]
 
 DEFAULT_BAGGAGE_PREFIX = 'baggage.'
 
@@ -110,9 +109,9 @@ class _BaggageFilter(TraceFilter):
     def __init__(self, baggage_prefix: str = DEFAULT_BAGGAGE_PREFIX):
         self._baggage_prefix = baggage_prefix
 
-    def process_trace(self, trace: List[Span]) -> Optional[List[Span]]:
+    def process_trace(self, trace: list[Span]) -> list[Span] | None:
         for span in trace:
-            tags: Dict[Union[str, bytes], str] = {}
+            tags: dict[str | bytes, str] = {}
 
             for k, v in span.get_tags().items():
                 if isinstance(k, bytes):

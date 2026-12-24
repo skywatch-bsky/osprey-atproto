@@ -1,6 +1,6 @@
 """Independent field and runtime-type tables for UDF argument boundaries."""
 
-from typing import ClassVar, Optional
+from typing import ClassVar
 
 import pytest
 from hypothesis import example, given
@@ -23,7 +23,7 @@ class ParentArguments(ArgumentsBase):
 
 
 class ChildArguments(ParentArguments):
-    optional: Optional[str] = None
+    optional: str | None = None
 
 
 def call_node() -> Call:
@@ -117,7 +117,7 @@ def test_scalar_acceptance_matches_explicit_type_table(expected: type, value: ob
     assert checker.to_typing_type() is expected
     if accepted:
         assert checker.coerce(value) is value
-    elif value is None and expected is not bool or type(value) is bool and expected in (int, float):
+    elif (value is None and expected is not bool) or (type(value) is bool and expected in (int, float)):
         with pytest.raises(TypeError):
             checker.coerce(value)
 

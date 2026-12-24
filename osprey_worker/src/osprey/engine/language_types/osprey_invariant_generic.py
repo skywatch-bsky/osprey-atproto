@@ -1,9 +1,9 @@
-from typing import Any, Generic, Tuple, TypeVar, Union
+from typing import Any, Generic, TypeVar
 
 _T = TypeVar('_T')
 
 
-class OspreyInvariantGeneric(Generic[_T]):
+class OspreyInvariantGeneric(Generic[_T]):  # noqa: UP046  # engine generic introspection (registry) relies on typing.Generic
     """A special Generic that is allowed within Osprey Rules.
 
     This generic has a single inner type and that type is invariant, meaning it has to be exactly the same on two
@@ -11,9 +11,9 @@ class OspreyInvariantGeneric(Generic[_T]):
     Any as its inner type.
     """
 
-    def __class_getitem__(cls, args: Union[type, Tuple[type, ...]]) -> type:
+    def __class_getitem__(cls, args: type | tuple[type, ...]) -> type:
         generic_alias: Any = super().__class_getitem__(args)
-        params: Tuple[Any, ...] = generic_alias.__parameters__
+        params: tuple[Any, ...] = generic_alias.__parameters__
         if len(params) > 0:
             if len(params) != 1:
                 raise TypeError(f'Expected one or zero parameters, got ({params})')

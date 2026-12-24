@@ -1,20 +1,22 @@
 import inspect
 import textwrap
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, ClassVar, Generic, Optional, Sequence, Tuple, Type, TypeVar, cast
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, TypeVar, cast
 
 import typing_inspect
-from osprey.engine.executor.execution_context import ExecutionContext
 from pydantic import BaseModel
-from result import Result
 
 from .arguments import ArgumentsBase, ArgumentSpec
-from .rvalue_type_checker import RValueTypeChecker
 from .type_helpers import is_typevar, to_display_str
 
 if TYPE_CHECKING:
     from osprey.engine.ast_validator.validation_context import ValidationContext
+    from osprey.engine.executor.execution_context import ExecutionContext
     from osprey.engine.executor.node_executor.call_executor import CallExecutor
+    from result import Result
+
+    from .rvalue_type_checker import RValueTypeChecker
 
 
 Arguments = TypeVar('Arguments', bound=ArgumentsBase)
@@ -25,10 +27,10 @@ NoneType = type(None)
 
 class MethodSpec(BaseModel):
     name: str
-    doc: Optional[str]
+    doc: str | None
     argument_specs: Sequence[ArgumentSpec]
     return_type: str
-    category: Optional[str]
+    category: str | None
 
     def stub(self) -> str:
         arg_declarations = ', '.join(arg.declaration() for arg in self.argument_specs)
@@ -44,15 +46,12 @@ class MethodSpec(BaseModel):
         if '\n' in docstring:
             docstring += '\n'
 
-        if not docstring:
-            docstring = '    pass'
-        else:
-            docstring = textwrap.indent(f'"""{docstring}"""', '    ')
+        docstring = '    pass' if not docstring else textwrap.indent(f'"""{docstring}"""', '    ')
 
         return f'def {self.name}({arg_declarations}) -> {self.return_type}:\n{docstring}'
 
 
-class UDFBase(Generic[Arguments, RValue], ABC):
+class UDFBase(Generic[Arguments, RValue], ABC):  # noqa: UP046  # engine generic introspection (registry, rvalue checks) relies on typing.Generic
     """Represents a user defined function (UDF) in the Osprey language.
 
     A minimal UDF is defined by setting the `Arguments` and `RValue` generic type variables when inheriting from this
@@ -91,15 +90,15 @@ class UDFBase(Generic[Arguments, RValue], ABC):
     the `execute_async` field in `BaseNodeExecutor`.
     """
 
-    category: ClassVar[Optional[str]] = None
+    category: ClassVar[str | None] = None
     """If present, a string name for what category this UDF falls into. Can be used for, say, grouping UDFs
     in documentation."""
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
-        self._rvalue_type_checker: Optional[RValueTypeChecker] = None
+    def __init__(self, validation_context: ValidationContext, arguments: Arguments):
+        self._rvalue_type_checker: RValueTypeChecker | None = None
 
     def resolve_arguments(
-        self, execution_context: ExecutionContext, call_executor: 'CallExecutor'
+        self, execution_context: ExecutionContext, call_executor: CallExecutor
     ) -> Arguments:
         """Resolves the arguments once all dependent nodes have completed execution. The return value of this function
         is then passed to `execute`, and can be overridden to perform specialized argument resolution behavior within
@@ -110,7 +109,7 @@ class UDFBase(Generic[Arguments, RValue], ABC):
             )
             for k, v in call_executor.dependent_node_dict.items()
         }
-        return cast(Arguments, call_executor.unresolved_arguments.update_with_resolved(resolved))
+        return cast('Arguments', call_executor.unresolved_arguments.update_with_resolved(resolved))
 
     @abstractmethod
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> RValue:
@@ -119,7 +118,7 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         raise NotImplementedError
 
     @classmethod
-    def _get_udf_base_args(cls) -> Tuple[type, ...]:
+    def _get_udf_base_args(cls) -> tuple[type, ...]:
         for base in cls.__mro__:
             for generic_base in typing_inspect.get_generic_bases(base):
                 if typing_inspect.get_origin(generic_base) in (UDFBase, BatchableUDFBase, QueryUdfBase):
@@ -128,17 +127,17 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         raise TypeError(f'Class does not inherit from generic UDFBase: {cls!r}')
 
     @classmethod
-    def get_arguments_type(cls) -> Type[Arguments]:
+    def get_arguments_type(cls) -> type[Arguments]:
         arguments_type = cls._get_udf_base_args()[0]
-        return cast(Type[Arguments], arguments_type)
+        return cast('type[Arguments]', arguments_type)
 
     @classmethod
-    def get_rvalue_type(cls) -> Type[RValue]:
+    def get_rvalue_type(cls) -> type[RValue]:
         rvalue_type = cls._get_udf_base_args()[1]
-        if rvalue_type is type(None):  # noqa E721
+        if rvalue_type is type(None):
             rvalue_type = None  # type: ignore
 
-        return cast(Type[RValue], rvalue_type)
+        return cast('type[RValue]', rvalue_type)
 
     @classmethod
     def has_result(cls) -> bool:
@@ -172,7 +171,7 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         else:
             return cls.get_rvalue_type()[resolved_typevar_type]  # type: ignore # Runtime typing
 
-    def get_resolved_rvalue_type(self, resolved_typevar_type: Optional[type]) -> type:
+    def get_resolved_rvalue_type(self, resolved_typevar_type: type | None) -> type:
         if self.has_dynamic_result():
             assert resolved_typevar_type is None, (
                 'Should not have resolved generic type with dynamic result'
@@ -198,7 +197,7 @@ class UDFBase(Generic[Arguments, RValue], ABC):
                 self, expected_type=self._rvalue_type_checker.to_typing_type(), actual_type=type(result)
             )
 
-        return cast(RValue, result)
+        return cast('RValue', result)
 
     @classmethod
     def get_method_spec(cls) -> MethodSpec:
@@ -215,15 +214,15 @@ class UDFBase(Generic[Arguments, RValue], ABC):
         )
 
 
-class BatchableUDFBase(Generic[Arguments, RValue, BatchableArguments], UDFBase[Arguments, RValue]):
+class BatchableUDFBase(Generic[Arguments, RValue, BatchableArguments], UDFBase[Arguments, RValue]):  # noqa: UP046  # engine generic introspection (registry, rvalue checks) relies on typing.Generic
     """A base class for UDFs that can support batching"""
 
     execute_async = True
 
     @classmethod
-    def get_batchable_arguments_type(cls) -> Type[BatchableArguments]:
+    def get_batchable_arguments_type(cls) -> type[BatchableArguments]:
         arguments_type = cls._get_udf_base_args()[2]
-        return cast(Type[BatchableArguments], arguments_type)
+        return cast('type[BatchableArguments]', arguments_type)
 
     @abstractmethod
     def get_batchable_arguments(self, arguments: Arguments) -> BatchableArguments:
@@ -249,7 +248,7 @@ class BatchableUDFBase(Generic[Arguments, RValue, BatchableArguments], UDFBase[A
         return 'lovely'
 
 
-class QueryUdfBase(Generic[Arguments, RValue], UDFBase[Arguments, RValue]):
+class QueryUdfBase(Generic[Arguments, RValue], UDFBase[Arguments, RValue]):  # noqa: UP046  # engine generic introspection (registry, rvalue checks) relies on typing.Generic
     """A base class for all UDFs intended to be used in queries."""
 
     def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> RValue:

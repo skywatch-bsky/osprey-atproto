@@ -1,4 +1,5 @@
-from typing import Any, List
+import builtins  # noqa: TC003  # runtime-resolved argument annotation
+from typing import Any
 
 from osprey.engine.executor.execution_context import ExpectedUdfException
 
@@ -7,7 +8,7 @@ from .categories import UdfCategories
 
 
 class Arguments(ArgumentsBase):
-    list: List[Any] = []
+    list: builtins.list[Any] = []  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema
     index: int = 0
 
 

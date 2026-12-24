@@ -2,15 +2,17 @@
 from datetime import datetime
 from threading import RLock
 from time import time
-from typing import Any, Dict, List, Set
+from typing import TYPE_CHECKING, Any
 
 import clickhouse_connect
-from clickhouse_connect.driver.client import Client
-from osprey.engine.executor.execution_context import ExecutionResult
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.sinks.sink.output_sink import BaseOutputSink
 from shared.metrics import prom_metrics
+
+if TYPE_CHECKING:
+    from clickhouse_connect.driver.client import Client
+    from osprey.engine.executor.execution_context import ExecutionResult
+    from osprey.worker.lib.config import Config
 
 logger = get_logger('clickhouse_execution_results_sink')
 
@@ -39,11 +41,11 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
             password=ch_pass,
         )
 
-        self._batch: List[Dict[str, Any]] = []
+        self._batch: list[dict[str, Any]] = []
         self._batch_lock = RLock()
         self._schema_lock = RLock()
 
-        self._known_columns: Set[str] = self._get_schema()
+        self._known_columns: set[str] = self._get_schema()
         logger.info(
             f'Initialized Clickhouse sink with {len(self._known_columns)} known columns in the schema'
         )
@@ -53,7 +55,7 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
 
     def push(self, result: ExecutionResult) -> None:
         """Add result to batch and insert when batch is full"""
-        row: Dict[str, Any] = {}
+        row: dict[str, Any] = {}
         row.update(result.extracted_features)
 
         batch_to_flush = None
@@ -66,7 +68,7 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
         if batch_to_flush:
             self._flush_batch(batch_to_flush)
 
-    def _flush_batch(self, batch: List[Dict[str, Any]]) -> None:
+    def _flush_batch(self, batch: list[dict[str, Any]]) -> None:
         """Insert a batch into Clickhouse"""
         if not batch:
             return
@@ -74,7 +76,7 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
         status = 'error'
         start_time = time()
 
-        all_fields: Set[str] = set()
+        all_fields: set[str] = set()
         for row in batch:
             all_fields.update(row.keys())
 
@@ -92,9 +94,9 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
                     self._batch.extend(batch)
                 raise
 
-        col_names: List[str] = sorted(self._known_columns)
+        col_names: list[str] = sorted(self._known_columns)
 
-        data_rows: List[List[Any]] = []
+        data_rows: list[list[Any]] = []
         for row in batch:
             data_row = []
             for col in col_names:
@@ -125,12 +127,12 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
             prom_metrics.clickhouse_inserts.labels(status=status).inc(amount=len(batch))
             prom_metrics.clickhouse_insert_duration.labels(status=status).observe(time() - start_time)
 
-    def _get_schema(self) -> Set[str]:
+    def _get_schema(self) -> set[str]:
         """Get the current schema of the Clickhouse table"""
         try:
             result = self._ch_client.query(f'DESCRIBE TABLE {self._ch_database}.{self._ch_table}')
-            self._array_columns: Set[str] = {row[0] for row in result.result_rows if 'Array' in row[1]}
-            self._column_types: Dict[str, str] = {row[0]: row[1] for row in result.result_rows}
+            self._array_columns: set[str] = {row[0] for row in result.result_rows if 'Array' in row[1]}
+            self._column_types: dict[str, str] = {row[0]: row[1] for row in result.result_rows}
             return {row[0] for row in result.result_rows}
         except Exception as e:
             logger.warning(f'Could not get current schema: {e}')
@@ -138,12 +140,12 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
             self._column_types = {}
             return set()
 
-    def _add_columns(self, new_fields: Set[str], batch_sample: List[Dict[str, Any]]) -> None:
+    def _add_columns(self, new_fields: set[str], batch_sample: list[dict[str, Any]]) -> None:
         """Add new columns to the Clickhouse table"""
         if not new_fields:
             return
 
-        alter_statements: List[str] = []
+        alter_statements: list[str] = []
         for field_name in new_fields:
             column_type = self._infer_column_type(field_name, batch_sample)
             alter_statements.append(f'ADD COLUMN IF NOT EXISTS `{field_name}` {column_type}')
@@ -164,7 +166,7 @@ class ClickhouseExecutionResultsSink(BaseOutputSink):
             logger.error(f'Error adding columns {new_fields}: {e}')
             raise
 
-    def _infer_column_type(self, field_name: str, batch_sample: List[Dict[str, Any]]) -> str:
+    def _infer_column_type(self, field_name: str, batch_sample: list[dict[str, Any]]) -> str:
         """Infer Clickhouse column type from sample data"""
         sample_value = None
         for row in batch_sample:

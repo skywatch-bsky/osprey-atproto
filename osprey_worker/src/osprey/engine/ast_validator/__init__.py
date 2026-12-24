@@ -1,8 +1,8 @@
-from osprey.engine.ast.sources import Sources
-from osprey.engine.udf.registry import UDFRegistry
+from osprey.engine.ast.sources import Sources  # noqa: TC002  # runtime package API
+from osprey.engine.udf.registry import UDFRegistry  # noqa: TC002  # runtime package API
 
 from .validation_context import ValidatedSources, ValidationContext
-from .validator_registry import ValidatorRegistry
+from .validator_registry import ValidatorRegistry  # noqa: TC001  # runtime package API
 
 
 def validate_sources(

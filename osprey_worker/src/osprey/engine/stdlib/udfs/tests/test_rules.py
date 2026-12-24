@@ -1,13 +1,14 @@
 import dataclasses
 import json
+from collections.abc import Callable, Mapping, Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Mapping, Sequence
+from typing import Any
 
 import osprey.engine.stdlib.udfs.rules as rules_module
 import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
-from osprey.engine.conftest import (
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
     CheckFailureFunction,
     ExecuteFunction,
     ExecuteWithResultFunction,
@@ -50,7 +51,7 @@ class FailingString(UDFBase[ArgumentsBase, str]):
         raise ValueError('intentional failure')
 
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_udf_registry(
         UDFRegistry.with_udfs(
             Entity,
@@ -68,9 +69,9 @@ pytestmark: List[Callable[[Any], Any]] = [
 ]
 
 
-def _capture_gap_metric(monkeypatch: pytest.MonkeyPatch) -> List[List[str]]:
+def _capture_gap_metric(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Record osprey.enforcement_gap emissions without calling statsd."""
-    calls: List[List[str]] = []
+    calls: list[list[str]] = []
 
     def _record(metric_name: str, value: int = 1, tags: Sequence[str] = ()) -> None:
         if metric_name == 'osprey.enforcement_gap':
@@ -80,7 +81,7 @@ def _capture_gap_metric(monkeypatch: pytest.MonkeyPatch) -> List[List[str]]:
     return calls
 
 
-def _gap_tag(calls: List[List[str]]) -> str:
+def _gap_tag(calls: list[list[str]]) -> str:
     assert len(calls) == 1, f'expected exactly one enforcement_gap emission, got {calls}'
     return next(tag for tag in calls[0] if tag.startswith('gap:'))
 
@@ -601,10 +602,10 @@ def _sort_entity_mutations(
 
 def _to_simple_dict(
     label_effects: Mapping[EntityT[Any], Sequence[EntityLabelMutation]],
-) -> Dict[object, object]:
+) -> dict[object, object]:
     """Converts effects to bare dicts, so py.test can display them better in failure output!"""
 
-    def entity_mutation_to_dict(mutation: EntityLabelMutation) -> Dict[str, Any]:
+    def entity_mutation_to_dict(mutation: EntityLabelMutation) -> dict[str, Any]:
         expires_at_timestamp = (
             mutation.expires_at.timestamp() if mutation.expires_at is not None else None
         )
@@ -641,7 +642,7 @@ def _compare_effects(
 
 
 class _StaticLabelProvider(LabelsProvider):
-    def __init__(self, entity_labels: Dict[EntityT[Any], EntityLabels]) -> None:
+    def __init__(self, entity_labels: dict[EntityT[Any], EntityLabels]) -> None:
         self._entity_labels = entity_labels
 
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:
@@ -653,12 +654,12 @@ class _StaticLabelProvider(LabelsProvider):
         return [Result.Ok(self.get_from_service(key)) for key in keys]
 
     def apply_entity_mutation(
-        self, entity_key: EntityT[Any], mutations: List[EntityLabelMutation]
+        self, entity_key: EntityT[Any], mutations: list[EntityLabelMutation]
     ) -> EntityLabelMutationsResult:
         return self.apply_entity_label_mutations(entity_key, mutations)
 
 
-def _bulk_follow_dedup_sources() -> Dict[str, str]:
+def _bulk_follow_dedup_sources() -> dict[str, str]:
     """Fixture mirroring the combined gate + apply_if pattern of the production fix."""
     return {
         'main.sml': """

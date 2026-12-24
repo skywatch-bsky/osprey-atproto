@@ -1,11 +1,9 @@
-from __future__ import absolute_import
-
 import time
 
 from osprey.worker.lib.backoff import Backoff
 
 
-class ExpiringBackoffHandler(object):
+class ExpiringBackoffHandler:
     """
     Simplifies working with a Backoff if you want to have attempt count
     and time limit restrictions applied.

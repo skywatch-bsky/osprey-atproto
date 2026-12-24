@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -9,7 +9,7 @@ from services.label_cache import FILL_SCRIPT, CachedLabelRow, LabelCache
 
 pytestmark = pytest.mark.asyncio
 URI = 'at://did:plc:test/app.bsky.feed.post/test'
-ROWS = [CachedLabelRow('did:plc:source', 'spam', None, datetime(2026, 1, 1, tzinfo=timezone.utc), None)]
+ROWS = [CachedLabelRow('did:plc:source', 'spam', None, datetime(2026, 1, 1, tzinfo=UTC), None)]
 
 
 @pytest.mark.parametrize('uri', [URI, 'did:plc:test', f'{URI}/{{untrusted-tag}}'])

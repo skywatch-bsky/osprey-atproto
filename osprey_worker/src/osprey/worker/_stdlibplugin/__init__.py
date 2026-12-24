@@ -6,9 +6,7 @@ including the async worker, which only needs `udf_register` and
 registration time, so lazy attributes work for direct imports too.
 """
 
-from typing import List
-
-__all__ = ['register_udfs', 'register_ast_validators']
+__all__ = ['register_ast_validators', 'register_udfs']
 
 
 def __getattr__(name: str):
@@ -23,5 +21,5 @@ def __getattr__(name: str):
     raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 
-def __dir__() -> List[str]:
+def __dir__() -> list[str]:
     return sorted(__all__)

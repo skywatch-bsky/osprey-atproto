@@ -95,7 +95,7 @@ Sliding-window velocity UDFs (`IncrementWindow`, `GetWindowCount`) and `Cache*` 
 
 ## Further reading
 
-- Authoring async UDFs and output sinks: [Integrations](../integration/integrations.md)
+- Authoring async UDFs and output sinks: [Integrations](integrations.md)
 - Label service and cache invariants: [`skywatch_plugins/src/services/AGENTS.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/services/AGENTS.md)
 - Output sink invariants: [`skywatch_plugins/src/output_sinks/AGENTS.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/output_sinks/AGENTS.md)
-- Setup and runtime issues: [Troubleshooting](troubleshooting.md)
+- Setup and runtime issues: [Troubleshooting](../development/troubleshooting.md)

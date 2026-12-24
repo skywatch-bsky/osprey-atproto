@@ -116,6 +116,7 @@ the UDF is enabled by default with an env kill switch
 """
 
 import asyncio
+import contextlib
 import hashlib
 import logging
 import math
@@ -124,14 +125,16 @@ import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.ast_validator.validation_context import ValidationContext
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.worker.lib.singletons import CONFIG
 from shared.metrics import prom_metrics
+
+if TYPE_CHECKING:
+    from osprey.engine.ast_validator.validation_context import ValidationContext
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = logging.getLogger(__name__)
 
@@ -143,10 +146,8 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     forbids observability (logging included) from altering an execution's
     outcome. Never recursively logs its own failure.
     """
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
 _now = time.monotonic
@@ -249,7 +250,7 @@ def _parse_lang_timeout(value: Any, default: float = _DEFAULT_LANG_TIMEOUT) -> f
     return float(value)
 
 
-def _iso_code(language: Any) -> Optional[str]:
+def _iso_code(language: Any) -> str | None:
     """Lowercase ISO code for a lingua ``Language``: 639-1 when present,
     639-3 otherwise (all 75 languages in lingua 2.2.0 carry a 639-1 code —
     the fallback is defensive against future language additions)."""
@@ -261,7 +262,7 @@ def _iso_code(language: Any) -> Optional[str]:
     return iso.name.lower()
 
 
-def _score_text(detector: Any, text: str) -> Tuple[Optional[str], Optional[float]]:
+def _score_text(detector: Any, text: str) -> tuple[str | None, float | None]:
     """``(iso_code, top_confidence)`` for one text, or ``(None, None)`` when
     the result is unusable (empty ranking or a non-finite confidence).
 
@@ -283,9 +284,9 @@ def _score_text(detector: Any, text: str) -> Tuple[Optional[str], Optional[float
 
 
 _LOCK = threading.Lock()
-_DETECTOR: Optional[Any] = None
-_DETECTOR_LOAD_FAILED_AT: Optional[float] = None
-_LAST_LOAD_OUTCOME: Optional[str] = None
+_DETECTOR: Any | None = None
+_DETECTOR_LOAD_FAILED_AT: float | None = None
+_LAST_LOAD_OUTCOME: str | None = None
 _DEPENDENCY_WARNED = False
 
 
@@ -321,7 +322,7 @@ def _build_detector() -> Any:
     return LanguageDetectorBuilder.from_all_languages().build()
 
 
-def _get_loaded_detector() -> Tuple[Optional[Any], Optional[str]]:
+def _get_loaded_detector() -> tuple[Any | None, str | None]:
     """Return ``(detector, load_outcome)``; ``detector is None`` iff
     ``load_outcome`` is not None.
 
@@ -388,14 +389,14 @@ def _get_loaded_detector() -> Tuple[Optional[Any], Optional[str]]:
         return None, outcome
 
 
-_MEMO: 'OrderedDict[bytes, Tuple[str, float]]' = OrderedDict()
+_MEMO: OrderedDict[bytes, tuple[str, float]] = OrderedDict()
 _MEMO_LOCK = threading.Lock()
 
 
 def _memo_key(text: str) -> bytes:
     """Bounded-size memo key: a 16-byte blake2b digest of the text.
 
-    Text keys would let a hostile stream pin entry-count × input-bound
+    Text keys would let a hostile stream pin entry-count x input-bound
     characters of RSS (measured up to ~128 MiB at the caps); digests hold
     the memo under ~1 MiB. Detection is deterministic, so digest equality
     is text equality for every practical purpose (128-bit collision
@@ -404,7 +405,7 @@ def _memo_key(text: str) -> bytes:
     return hashlib.blake2b(text.encode('utf-8'), digest_size=16).digest()
 
 
-def _memo_get(text: str) -> Optional[Tuple[str, float]]:
+def _memo_get(text: str) -> tuple[str, float] | None:
     """Return the memoized ``(code, confidence)`` for ``text``, or ``None``.
 
     A hit moves the entry to the end (insertion order is LRU order). The
@@ -472,7 +473,7 @@ def _reset_admission() -> None:
 _LANG_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='lang-detect')
 
 
-def _worker_execute(text: str) -> Tuple[str, Optional[str], Optional[float], Optional[float]]:
+def _worker_execute(text: str) -> tuple[str, str | None, float | None, float | None]:
     """Thread-side worker wrapper: load (single-flight) + score.
 
     Returns a structured ``(outcome, code, confidence, duration)`` result
@@ -524,11 +525,11 @@ class SkywatchDetectLanguageArguments(ArgumentsBase):
     text: str
     """The text to classify: post text, embed-card title/description, or profile description (unwrapped to str first)"""
 
-    when_all: List[bool]
+    when_all: list[bool]
     """The model is only called when all values in this list are True"""
 
 
-class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optional[str]]):
+class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optional[str]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
     """Detect the language of a text with lingua and return its lowercase
     ISO 639-1 code (ISO 639-3 when a language has no two-letter code).
 
@@ -546,7 +547,7 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
     timeout = _CLASS_TIMEOUT
 
     def __init__(
-        self, validation_context: 'ValidationContext', arguments: SkywatchDetectLanguageArguments
+        self, validation_context: ValidationContext, arguments: SkywatchDetectLanguageArguments
     ):
         super().__init__(validation_context, arguments)
 
@@ -603,9 +604,9 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
     def _publish_decision(
         self,
         outcome: str,
-        code: Optional[str],
-        confidence: Optional[float],
-        duration: Optional[float],
+        code: str | None,
+        confidence: float | None,
+        duration: float | None,
     ) -> None:
         """Record decision observability, exactly once per published outcome.
 
@@ -627,7 +628,7 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
 
     async def async_execute(
         self, execution_context: ExecutionContext, arguments: SkywatchDetectLanguageArguments
-    ) -> Optional[str]:
+    ) -> str | None:
         if not self.enabled:
             self._publish(OUTCOME_SKIPPED_DISABLED)
             return None
@@ -694,7 +695,7 @@ class SkywatchDetectLanguage(AsyncUDFBase[SkywatchDetectLanguageArguments, Optio
             outcome, code, confidence, duration = await asyncio.wait_for(
                 asyncio.shield(inner), timeout=self.lang_timeout
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self._publish(OUTCOME_INFERENCE_TIMEOUT)
             return None
         except asyncio.CancelledError:

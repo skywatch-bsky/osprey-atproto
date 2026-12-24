@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import Any, Generator, Optional, Sequence
+from typing import TYPE_CHECKING, Any
 
 from osprey.engine.executor.external_service_utils_base import ExternalService
 from osprey.engine.language_types.entities import EntityT
@@ -20,6 +20,9 @@ from osprey.worker.lib.osprey_shared.labels import (
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from result import Err, Ok, Result
 from tenacity import retry, stop_after_attempt, wait_exponential
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
 
 logger = get_logger(__name__)
 
@@ -79,9 +82,7 @@ class LabelsServiceBase(ABC):
 
     @abstractmethod
     @contextmanager
-    def read_modify_write_labels_atomically(
-        self, entity: EntityT[Any]
-    ) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels]:
         """
         Context manager for atomic read-modify-write operations. This generator should yield EntityLabels upon reading
         and should write the EntityLabels post-yield.
@@ -129,12 +130,12 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             if label_name in mutations_by_label_name:
                 other_mutation = mutations_by_label_name[label_name][0]
                 if mutation.status.value > other_mutation.status.value:
-                    for mut in mutations_by_label_name[label_name]:
-                        dropped_mutations.append(
-                            DroppedEntityLabelMutation(
-                                mutation=mut, reason=MutationDropReason.CONFLICTING_MUTATION
-                            )
+                    dropped_mutations.extend(
+                        DroppedEntityLabelMutation(
+                            mutation=mut, reason=MutationDropReason.CONFLICTING_MUTATION
                         )
+                        for mut in mutations_by_label_name[label_name]
+                    )
                     mutations_by_label_name[label_name] = [mutation]
                     continue
                 elif mutation.status.value < other_mutation.status.value:
@@ -273,7 +274,7 @@ class LabelsProvider(ExternalService[EntityT[Any], EntityLabels]):
             logger.error(f'Could not read-modify-write labels for entity {entity.__repr__()}:', e)
             raise e
 
-    def cache_ttl(self) -> Optional[timedelta]:
+    def cache_ttl(self) -> timedelta | None:
         return timedelta(minutes=1)
 
     def get_from_service(self, key: EntityT[Any]) -> EntityLabels:

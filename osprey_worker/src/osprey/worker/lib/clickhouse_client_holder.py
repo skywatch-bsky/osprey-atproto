@@ -1,22 +1,24 @@
 import threading
-from typing import Optional
+from typing import TYPE_CHECKING
 
 import clickhouse_connect
-from clickhouse_connect.driver.client import Client
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.singleton import Singleton
 from osprey.worker.lib.singletons import CONFIG
+
+if TYPE_CHECKING:
+    from clickhouse_connect.driver.client import Client
+    from osprey.worker.lib.config import Config
 
 
 class ClickhouseClientHolder:
     def __init__(self):
         self._local = threading.local()
-        self._host: Optional[str] = None
-        self._port: Optional[int] = None
-        self._user: Optional[str] = None
-        self._password: Optional[str] = None
-        self._database: Optional[str] = None
-        self._table: Optional[str] = None
+        self._host: str | None = None
+        self._port: int | None = None
+        self._user: str | None = None
+        self._password: str | None = None
+        self._database: str | None = None
+        self._table: str | None = None
         CONFIG.instance().register_configuration_callback(self.init_from_config)
 
     def init_from_config(self, config: Config) -> None:

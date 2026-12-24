@@ -1,14 +1,13 @@
 import abc
 from collections import defaultdict
-from datetime import datetime
-from typing import Any, DefaultDict, Mapping, Optional
+from collections.abc import Mapping  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from datetime import datetime  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
-from osprey.engine.executor.execution_context import (
-    ExecutionResult,
-)
-from osprey.engine.language_types.entities import EntityT
+from osprey.engine.executor.execution_context import ExecutionResult  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.language_types.entities import EntityT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.language_types.labels import LabelEffect
-from osprey.engine.stdlib.udfs.rules import RuleT
+from osprey.engine.stdlib.udfs.rules import RuleT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.osprey_shared.labels import EntityLabelMutation
 from osprey.worker.lib.osprey_shared.logging import DynamicLogSampler, get_logger
 
@@ -38,7 +37,7 @@ class BaseOutputSink(abc.ABC):
 class StdoutOutputSink(BaseOutputSink):
     """An output sink that prints to standard out!"""
 
-    def __init__(self, log_sampler: Optional[DynamicLogSampler] = None):
+    def __init__(self, log_sampler: DynamicLogSampler | None = None):
         self.logger = get_logger('StdoutOutputSink', log_sampler)
 
     def will_do_work(self, result: ExecutionResult) -> bool:
@@ -52,7 +51,7 @@ class StdoutOutputSink(BaseOutputSink):
 
 
 def _create_entity_mutation(
-    label_effect: LabelEffect, rule: RuleT, expires_at: Optional[datetime]
+    label_effect: LabelEffect, rule: RuleT, expires_at: datetime | None
 ) -> EntityLabelMutation:
     return EntityLabelMutation(
         label_name=label_effect.name,
@@ -67,7 +66,7 @@ def _create_entity_mutation(
 def _get_label_effects_from_result(
     result: ExecutionResult,
 ) -> Mapping[EntityT[Any], list[EntityLabelMutation]]:
-    effects: DefaultDict[EntityT[Any], list[EntityLabelMutation]] = defaultdict(list)
+    effects: defaultdict[EntityT[Any], list[EntityLabelMutation]] = defaultdict(list)
 
     for label_effect in result.effects.get(LabelEffect, []):
         assert isinstance(label_effect, LabelEffect), (

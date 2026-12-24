@@ -2,11 +2,15 @@
 
 import asyncio
 import logging
-from typing import Sequence
+from typing import TYPE_CHECKING
 
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
-from osprey.engine.executor.execution_context import ExecutionResult
 from osprey.worker.lib.instruments import metrics
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from osprey.engine.executor.execution_context import ExecutionResult
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +25,7 @@ class AsyncMultiOutputSink(AsyncBaseOutputSink):
         return any(sink.will_do_work(result) for sink in self._sinks)
 
     async def push(self, result: ExecutionResult) -> None:
-        tasks = []
-        for sink in self._sinks:
-            if sink.will_do_work(result):
-                tasks.append(self._push_one(sink, result))
+        tasks = [self._push_one(sink, result) for sink in self._sinks if sink.will_do_work(result)]
         if tasks:
             await asyncio.gather(*tasks)
 

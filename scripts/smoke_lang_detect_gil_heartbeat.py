@@ -42,13 +42,17 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import itertools
 import json
 import statistics
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 HEARTBEAT_INTERVAL_SECONDS = 0.005
 TRAILING_SAMPLE_SECONDS = 0.25
@@ -91,9 +95,9 @@ class Heartbeat:
     """
 
     def __init__(self) -> None:
-        self.samples: List[float] = []
+        self.samples: list[float] = []
         self._stop = asyncio.Event()
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run())
@@ -122,10 +126,10 @@ class Heartbeat:
         window = self.samples[low : end_index + 1]
         if len(window) < 2:
             return 0.0
-        return max(b - a for a, b in zip(window, window[1:]))
+        return max(b - a for a, b in itertools.pairwise(window))
 
 
-async def _phase(hb: Heartbeat, label: str, work: Callable[[], Any]) -> Dict[str, Any]:
+async def _phase(hb: Heartbeat, label: str, work: Callable[[], Any]) -> dict[str, Any]:
     """Run ``work`` as one measured phase: dispatch → await → trailing sample."""
     start = hb.mark()
     wall_start = time.monotonic()
@@ -140,7 +144,7 @@ async def _phase(hb: Heartbeat, label: str, work: Callable[[], Any]) -> Dict[str
     }
 
 
-def _percentiles(latencies: List[float]) -> Dict[str, Any]:
+def _percentiles(latencies: list[float]) -> dict[str, Any]:
     if not latencies:
         return {'n': 0}
     ordered = sorted(latencies)
@@ -159,7 +163,7 @@ def _percentiles(latencies: List[float]) -> Dict[str, Any]:
     }
 
 
-def _detect_one(detector: Any, text: str, latencies: List[float]) -> Any:
+def _detect_one(detector: Any, text: str, latencies: list[float]) -> Any:
     """Thread-side detection with per-call latency, mirroring the UDF worker."""
     started = time.monotonic()
     values = detector.compute_language_confidence_values(text)
@@ -175,10 +179,10 @@ async def run_scenario(scenario: str, budget_ms: float) -> int:
     executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='lang-detect-smoke')
     hb = Heartbeat()
     await hb.start()
-    phases: List[Dict[str, Any]] = []
-    warm_latencies: List[float] = []
-    cold_latencies: List[float] = []
-    sanity: List[Dict[str, Any]] = []
+    phases: list[dict[str, Any]] = []
+    warm_latencies: list[float] = []
+    cold_latencies: list[float] = []
+    sanity: list[dict[str, Any]] = []
     exit_code = 0
 
     try:

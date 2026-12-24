@@ -14,7 +14,7 @@ class RandomInt(UDFBase[Arguments, int]):
 
     category = UdfCategories.RANDOM
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
+    def __init__(self, validation_context: ValidationContext, arguments: Arguments):
         super().__init__(validation_context, arguments)
         if arguments.start.value >= arguments.end.value:
             validation_context.add_error(

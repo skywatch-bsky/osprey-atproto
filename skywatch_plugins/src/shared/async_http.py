@@ -15,18 +15,15 @@ variables (mirrors ``verify.py``'s per-fetch ``trust_env=False`` requirement).
 
 import asyncio
 import weakref
-from typing import Optional
 
 import aiohttp
 
 _SESSION_TIMEOUT_SAFETY_NET = 60.0
 
-_sessions: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, aiohttp.ClientSession]' = (
+_sessions: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, aiohttp.ClientSession] = (
     weakref.WeakKeyDictionary()
 )
-_locks: 'weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]' = (
-    weakref.WeakKeyDictionary()
-)
+_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = weakref.WeakKeyDictionary()
 
 
 def _lock_for(loop: asyncio.AbstractEventLoop) -> asyncio.Lock:
@@ -40,7 +37,7 @@ def _lock_for(loop: asyncio.AbstractEventLoop) -> asyncio.Lock:
 async def get_shared_session() -> aiohttp.ClientSession:
     """Return the calling loop's shared session, creating it on first use."""
     loop = asyncio.get_running_loop()
-    session: Optional[aiohttp.ClientSession] = _sessions.get(loop)
+    session: aiohttp.ClientSession | None = _sessions.get(loop)
     if session is not None and not session.closed:
         return session
     async with _lock_for(loop):

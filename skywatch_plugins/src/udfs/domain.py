@@ -1,7 +1,11 @@
 # pattern: Functional Core
-from osprey.engine.executor.execution_context import ExecutionContext
+from typing import TYPE_CHECKING
+
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 
 class DomainBaseArguments(ArgumentsBase):

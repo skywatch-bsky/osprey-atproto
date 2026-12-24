@@ -1,17 +1,12 @@
 import copy
+from collections.abc import (
+    Callable,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+    Iterator,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+    Sequence,  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+)
 from typing import (
     Any,
-    Callable,
-    Dict,
-    Iterator,
-    List,
-    Optional,
-    Sequence,
-    Set,
-    Tuple,
-    Type,
     TypeVar,
-    Union,
 )
 
 from .grammar import ASTNode, Root, Statement
@@ -19,7 +14,7 @@ from .grammar import ASTNode, Root, Statement
 T = TypeVar('T', bound='ASTNode')
 
 
-def iter_fields(node: 'ASTNode') -> Iterator[str]:
+def iter_fields(node: ASTNode) -> Iterator[str]:
     """Figure out the fields to iterate over from a given class, given its
     annotations to define ordering.
     """
@@ -34,7 +29,7 @@ def iter_fields(node: 'ASTNode') -> Iterator[str]:
 
     traverse_mro(node.__class__)
 
-    seen_fields: Set[str] = set()
+    seen_fields: set[str] = set()
 
     for klass in ordered_mro:
         for field in getattr(klass, '__annotations__', ()):
@@ -48,11 +43,11 @@ def iter_fields(node: 'ASTNode') -> Iterator[str]:
 
 
 def _make_memoized_field_values_iterator() -> Callable[
-    ['ASTNode'], Iterator[Tuple[str, Union['ASTNode', Sequence['ASTNode']]]]
+    [ASTNode], Iterator[tuple[str, ASTNode | Sequence[ASTNode]]]
 ]:
-    _field_cache: Dict[Type['ASTNode'], List[str]] = {}
+    _field_cache: dict[type[ASTNode], list[str]] = {}
 
-    def _iter_field_values(node: ASTNode) -> Iterator[Tuple[str, Union['ASTNode', Sequence['ASTNode']]]]:
+    def _iter_field_values(node: ASTNode) -> Iterator[tuple[str, ASTNode | Sequence[ASTNode]]]:
         klass = node.__class__
         if klass not in _field_cache:
             _field_cache[klass] = list(iter_fields(node))
@@ -73,11 +68,11 @@ iter_field_values.__doc__ = (
 )
 
 
-def iter_nodes(root: 'ASTNode') -> Iterator['ASTNode']:
+def iter_nodes(root: ASTNode) -> Iterator[ASTNode]:
     """Given a root node, iterate over all the nodes within that root node in
     order of appearance."""
 
-    def _iter_inner(node: 'ASTNode') -> Iterator['ASTNode']:
+    def _iter_inner(node: ASTNode) -> Iterator[ASTNode]:
         yield node
         for _field_name, field_value in iter_field_values(node):
             if isinstance(field_value, ASTNode):
@@ -89,8 +84,8 @@ def iter_nodes(root: 'ASTNode') -> Iterator['ASTNode']:
     return _iter_inner(root)
 
 
-def filter_nodes(
-    root: 'ASTNode', ty: Type[T], filter_fn: Optional[Callable[[T], bool]] = None
+def filter_nodes[T: 'ASTNode'](
+    root: ASTNode, ty: type[T], filter_fn: Callable[[T], bool] | None = None
 ) -> Iterator[T]:
     """Given a root, iterate over nodes, filtering out those whose types do not
     match the given `ty`.
@@ -99,12 +94,11 @@ def filter_nodes(
     the node, and return a bool.
     """
     for node in iter_nodes(root):
-        if isinstance(node, ty):
-            if filter_fn is None or filter_fn(node):
-                yield node
+        if isinstance(node, ty) and (filter_fn is None or filter_fn(node)):
+            yield node
 
 
-def replace_from_root(source: 'ASTNode', replacement: 'ASTNode') -> Statement:
+def replace_from_root(source: ASTNode, replacement: ASTNode) -> Statement:
     """Given a source node, traverse to the root statement, and replace all instances of `source` with `replacement`,
     returning the root statement. This is useful if you want to perform some AST mutation to provide as a suggestion
     to the end-user."""
@@ -121,7 +115,7 @@ def replace_from_root(source: 'ASTNode', replacement: 'ASTNode') -> Statement:
         # as well as their spans are equal.
         return isinstance(node, ASTNode) and node.span == source.span and node == source
 
-    def _replace_inner(root: 'ASTNode') -> None:
+    def _replace_inner(root: ASTNode) -> None:
         for field_name, field_value in iter_field_values(root):
             if is_source(field_value):
                 setattr(root, field_name, replacement)

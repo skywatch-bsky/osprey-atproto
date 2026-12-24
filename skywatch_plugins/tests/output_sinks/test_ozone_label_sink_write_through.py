@@ -1,7 +1,5 @@
-from __future__ import absolute_import
-
-from datetime import datetime, timedelta, timezone
-from typing import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import output_sinks.ozone_label_sink as ozone_sink_mod
@@ -219,9 +217,9 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
         expiration_in_hours=expiration_hours,
     )
 
-    before_call = datetime.now(timezone.utc)
+    before_call = datetime.now(UTC)
     ozone_sink._apply_label(action_id=4, effect=effect)
-    after_call = datetime.now(timezone.utc)
+    after_call = datetime.now(UTC)
 
     rows = (
         sqlite_session.query(LabelsModel)
@@ -235,7 +233,7 @@ def test_write_through_with_expiration(sqlite_session: Session, ozone_sink: Ozon
     assert len(rows) == 1
     row = rows[0]
     assert row.exp is not None
-    row_exp = row.exp if row.exp.tzinfo else row.exp.replace(tzinfo=timezone.utc)
+    row_exp = row.exp if row.exp.tzinfo else row.exp.replace(tzinfo=UTC)
 
     expected_min = before_call + timedelta(hours=expiration_hours)
     expected_max = after_call + timedelta(hours=expiration_hours)
@@ -332,7 +330,7 @@ def test_negation_deletes_only_own_label_after_success(
         (_LABELER_DID, entity, 'other'),
         (_LABELER_DID, 'did:plc:other', 'spam'),
     ]:
-        sqlite_session.add(LabelsModel(src=src, uri=uri, val=val, cts=datetime.now(timezone.utc)))
+        sqlite_session.add(LabelsModel(src=src, uri=uri, val=val, cts=datetime.now(UTC)))
     sqlite_session.commit()
     if ozone_fails:
         ozone_sink._client.add_or_remove_label.side_effect = RuntimeError('ozone unavailable')

@@ -1,15 +1,15 @@
-from typing import Callable, Type
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 
-from osprey.engine.config.config_registry import ConfigRegistry
-from osprey.engine.config.config_subkey_handler import ModelT
+from osprey.engine.config.config_registry import ConfigRegistry  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.config.config_subkey_handler import ModelT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.utils.imports import import_all_direct_children
 from osprey.worker.lib.singletons import CONFIG_REGISTRY
 
 
-def register_config_subkey(subkey: str) -> Callable[[Type[ModelT]], Type[ModelT]]:
+def register_config_subkey(subkey: str) -> Callable[[type[ModelT]], type[ModelT]]:
     """A decorator to register a Pydantic class to validate and parse a subkey of the config."""
 
-    def _do_register(model: Type[ModelT]) -> Type[ModelT]:
+    def _do_register(model: type[ModelT]) -> type[ModelT]:
         CONFIG_REGISTRY.instance().register(subkey, model)
         return model
 

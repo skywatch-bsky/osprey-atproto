@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-from typing import Any, Callable, Dict, List, Type
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
-from osprey.engine.ast_validator.validation_context import ValidationContext
+from osprey.engine.ast_validator.validation_context import ValidationContext  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
-from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
-from osprey.engine.executor.execution_context import ExecutionContext
+from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.executor.execution_context import ExecutionContext  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.arguments import ArgumentsBase, ConstExpr
 from osprey.engine.udf.base import UDFBase
-from osprey.engine.udf.registry import UDFRegistry
+from osprey.engine.udf.registry import UDFRegistry  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators([ValidateCallKwargs, UniqueStoredNames]),
     pytest.mark.use_osprey_stdlib,
 ]
@@ -28,7 +29,7 @@ def test_validate_call_kwargs_no_errors(run_validation: RunValidationFunction) -
 
 
 @pytest.fixture
-def udf_with_usub() -> Type[UDFBase[Any, Any]]:
+def udf_with_usub() -> type[UDFBase[Any, Any]]:
     class DocArguments(ArgumentsBase):
         foo: ConstExpr[int] = ConstExpr.for_default('bar', 6)
 
@@ -44,7 +45,7 @@ def udf_with_usub() -> Type[UDFBase[Any, Any]]:
 def test_validate_call_kwargs_with_unary_ops(
     run_validation: RunValidationFunction,
     udf_registry: UDFRegistry,
-    udf_with_usub: Type[UDFBase[Any, Any]],
+    udf_with_usub: type[UDFBase[Any, Any]],
 ) -> None:
     udf_registry.register(udf_with_usub)
 
@@ -66,7 +67,7 @@ def test_validate_call_kwargs_with_unary_ops_error(
     run_validation: RunValidationFunction,
     udf_registry: UDFRegistry,
     check_failure: CheckFailureFunction,
-    udf_with_usub: Type[UDFBase[Any, Any]],
+    udf_with_usub: type[UDFBase[Any, Any]],
 ) -> None:
     udf_registry.register(udf_with_usub)
 
@@ -123,13 +124,13 @@ def test_missing_keyword_argument(
 class UnexpectedArgsArguments(ArgumentsBase):
     required: str
     optional: str = 'hello'
-    extra_arguments: Dict[str, str]
+    extra_arguments: dict[str, str]
 
 
 class UnexpectedArgsUdfBase:
     def execute(
         self, execution_context: ExecutionContext, arguments: UnexpectedArgsArguments
-    ) -> List[str]:
+    ) -> list[str]:
         return [
             i
             for kv in {
@@ -150,10 +151,10 @@ class UnexpectedArgsUdfBase:
     ],
 )
 def test_allow_unexpected_args(
-    extra_arguments: Dict[str, str], execute: ExecuteFunction, udf_registry: UDFRegistry
+    extra_arguments: dict[str, str], execute: ExecuteFunction, udf_registry: UDFRegistry
 ) -> None:
     @udf_registry.register
-    class UnexpectedArgsUdf(UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, List[str]]):
+    class UnexpectedArgsUdf(UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, list[str]]):
         pass
 
     extra_arguments_str = ', '.join(f'{k}={v!r}' for k, v in extra_arguments.items())
@@ -176,14 +177,14 @@ def test_allow_unexpected_args(
     ],
 )
 def test_allow_unexpected_respects_type(
-    extra_arguments: Dict[str, str],
+    extra_arguments: dict[str, str],
     execute: ExecuteFunction,
     check_failure: CheckFailureFunction,
     udf_registry: UDFRegistry,
 ) -> None:
     @udf_registry.register
     class ValidatingUnexpectedArgsUdf(
-        UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, List[str]]
+        UnexpectedArgsUdfBase, UDFBase[UnexpectedArgsArguments, list[str]]
     ):
         def __init__(self, validation_context: ValidationContext, arguments: UnexpectedArgsArguments):
             assert set(arguments.get_extra_arguments_ast().keys()) == {'unexpected'}

@@ -1,4 +1,4 @@
-from typing import Mapping, Type, Union
+from collections.abc import Mapping  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 
 from osprey.engine.ast.grammar import Number, UnaryOperation, UnaryOperator, USub
 from osprey.engine.executor.node_executor.unary_operation_executor import _UNARY_OPERATORS
@@ -10,24 +10,24 @@ class OspreyUnaryExecutor:
     This provides an interface to do that by running simple validations and executing the UnaryOperations.
     """
 
-    _valid_unary_ops_to_type: Mapping[Type[UnaryOperator], Type[Number]] = {USub: Number}
+    _valid_unary_ops_to_type: Mapping[type[UnaryOperator], type[Number]] = {USub: Number}
 
     def __init__(self, node: UnaryOperation):
         self._node = node
         self._executed_value = self._execute_unary_operation()
 
-    def get_execution_value(self) -> Union[int, float]:
+    def get_execution_value(self) -> int | float:
         return self._executed_value
 
     def get_modified_node(self) -> UnaryOperation:
         return self._node
 
-    def _execute_unary_operation(self) -> Union[int, float]:
+    def _execute_unary_operation(self) -> int | float:
         if self._validate_unary_operation():
             assert isinstance(
                 self._node.operand, self._valid_unary_ops_to_type[self._node.operator.__class__]
             )
-            executed_value: Union[int, float] = _UNARY_OPERATORS[self._node.operator.__class__](
+            executed_value: int | float = _UNARY_OPERATORS[self._node.operator.__class__](
                 self._node.operand.value
             )
             self._node.operand.value = executed_value
@@ -36,8 +36,9 @@ class OspreyUnaryExecutor:
             raise Exception('Validation error when executing UnaryOperation.')
 
     def _validate_unary_operation(self) -> bool:
-        if self._node.operator.__class__ in self._valid_unary_ops_to_type and isinstance(
-            self._node.operand, self._valid_unary_ops_to_type[self._node.operator.__class__]
-        ):
-            return True
-        return False
+        return bool(
+            self._node.operator.__class__ in self._valid_unary_ops_to_type
+            and isinstance(
+                self._node.operand, self._valid_unary_ops_to_type[self._node.operator.__class__]
+            )
+        )

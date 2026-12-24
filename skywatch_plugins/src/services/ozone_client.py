@@ -2,11 +2,10 @@
 import asyncio
 import threading
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 import requests
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelReasons, LabelState, LabelStatus
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from services.get_repo_model import OzoneGetRepoResponse
@@ -19,6 +18,9 @@ from services.ozone_payloads import (
 from services.ozone_session import AsyncOzoneSession, OzoneSession
 from shared.async_http import get_shared_session
 
+if TYPE_CHECKING:
+    from osprey.worker.lib.config import Config
+
 logger = get_logger('ozone_session')
 
 _REQUEST_TIMEOUT = 10
@@ -27,7 +29,7 @@ _RETRY_BACKOFF = 0.5
 
 
 class OzoneClient:
-    _instance: 'OzoneClient | None' = None
+    _instance: OzoneClient | None = None
     _init_lock = threading.Lock()
 
     def __init__(self, config: Config):
@@ -35,7 +37,7 @@ class OzoneClient:
         self._pds_url = config.get_str('OSPREY_BLUESKY_PDS_URL', 'https://bsky.social')
 
     @classmethod
-    def get_instance(cls, config: Config) -> 'OzoneClient':
+    def get_instance(cls, config: Config) -> OzoneClient:
         if cls._instance is None:
             with cls._init_lock:
                 if cls._instance is None:
@@ -229,7 +231,7 @@ def create_empty_entity_labels():
 class AsyncOzoneClient:
     """aiohttp Ozone client mirroring ``OzoneClient`` for the async runtime.
 
-    Same retry counts (2 transient retries), backoff shape (0.5 s × attempt),
+    Same retry counts (2 transient retries), backoff shape (0.5 s x attempt),
     10 s request timeout; non-retryable failures and retry exhaustion raise to
     the caller (sinks catch and log with effect context). Payloads come from
     the shared pure builders so both transports stay in lockstep. Transient
@@ -238,7 +240,7 @@ class AsyncOzoneClient:
     lock because construction happens in the sync hookimpl.
     """
 
-    _instance: 'AsyncOzoneClient | None' = None
+    _instance: AsyncOzoneClient | None = None
     _init_lock = threading.Lock()
 
     def __init__(self, config: Config):
@@ -246,7 +248,7 @@ class AsyncOzoneClient:
         self._pds_url = config.get_str('OSPREY_BLUESKY_PDS_URL', 'https://bsky.social')
 
     @classmethod
-    def get_instance(cls, config: Config) -> 'AsyncOzoneClient':
+    def get_instance(cls, config: Config) -> AsyncOzoneClient:
         if cls._instance is None:
             with cls._init_lock:
                 if cls._instance is None:
@@ -275,7 +277,7 @@ class AsyncOzoneClient:
                 )
                 response.raise_for_status()
                 return
-            except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as e:
+            except (TimeoutError, aiohttp.ClientConnectionError) as e:
                 last_exc = e
                 if attempt < _MAX_RETRIES:
                     await asyncio.sleep(_RETRY_BACKOFF * (attempt + 1))
@@ -349,7 +351,7 @@ class AsyncOzoneClient:
                 )
                 response.raise_for_status()
                 return
-            except (aiohttp.ClientConnectionError, asyncio.TimeoutError) as e:
+            except (TimeoutError, aiohttp.ClientConnectionError) as e:
                 last_exc = e
                 if attempt < _MAX_RETRIES:
                     await asyncio.sleep(_RETRY_BACKOFF * (attempt + 1))

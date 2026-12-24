@@ -1,4 +1,4 @@
-from typing import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from unittest.mock import patch
 
 import pytest
@@ -10,7 +10,7 @@ from osprey.worker.lib.storage.bulk_action_task import (
     BulkActionTaskStatus,
 )
 from osprey.worker.lib.storage.postgres import scoped_session
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 
 @pytest.fixture

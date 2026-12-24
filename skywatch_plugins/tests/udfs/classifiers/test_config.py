@@ -71,7 +71,7 @@ VALID_LLM = {
 }
 
 
-def _parse_one(entry) -> 'ClassifierSpec | ConfigError':
+def _parse_one(entry) -> ClassifierSpec | ConfigError:
     return parse_classifiers_yaml({'classifiers': {'under-test': entry}})['under-test']
 
 

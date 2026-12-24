@@ -1,5 +1,4 @@
 import dataclasses
-from typing import Optional
 
 from osprey.engine.utils.types import add_slots
 
@@ -12,7 +11,7 @@ class AccessAuditLog:
     """
 
     id: int
-    requester_email: Optional[str]
+    requester_email: str | None
     request_method: str
     request_path: str
     request_headers: str

@@ -145,7 +145,7 @@ class TestRegistration:
 
         base = ResolveHostIps.__orig_bases__[0]
         result_type = typing.get_args(base)[1]
-        assert result_type == typing.List[str]
+        assert result_type == list[str]
 
     def test_execute_async_is_true(self):
         assert ResolveHostIps.execute_async is True
@@ -466,7 +466,7 @@ class TestNormalization:
 
     def test_malformed_scheme_input_returns_empty(self, mock_cache, mock_resolver):
         """Malformed authorities raise inside urlparse; the UDF must fail open."""
-        for host in ('https://[', 'https://[::1', 'https://[bad]', 'https://foo／bar'):
+        for host in ('https://[', 'https://[::1', 'https://[bad]', 'https://foo／bar'):  # noqa: RUF001  # fullwidth solidus is the fixture under test
             result = _exec(_make_udf(host=host), _mock_args(host=host))
             assert result == []
         mock_cache.get_str.assert_not_called()

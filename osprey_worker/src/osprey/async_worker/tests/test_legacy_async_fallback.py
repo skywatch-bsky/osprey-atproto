@@ -1,5 +1,5 @@
 import pytest
-from osprey.engine.executor.execution_context import ExecutionContext
+from osprey.engine.executor.execution_context import ExecutionContext  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.engine.udf.registry import UDFRegistry

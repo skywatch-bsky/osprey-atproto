@@ -27,7 +27,7 @@ class EmailDomain(UDFBase[Arguments, str]):
 
         tld = get_tld(normalized_domain, fail_silently=True, fix_protocol=True)
         if tld is not None and tld != normalized_domain:
-            tld = cast(str, tld)  # mypy isn't quite smart enough to infer this
+            tld = cast('str', tld)  # mypy isn't quite smart enough to infer this
             without_tld = normalized_domain[: -(len(tld) + 1)]
             top_subdomain = without_tld.split('.')[-1]
             normalized_domain = f'{top_subdomain}.{tld}'

@@ -1,39 +1,40 @@
 # pattern: Functional Core
-
 from dataclasses import dataclass
-from typing import List, Optional, Self, cast
+from typing import TYPE_CHECKING, Self, cast
 
 from ddtrace.internal.logger import get_logger
 from osprey.engine.executor.custom_extracted_features import CustomExtractedFeature
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.language_types.effects import EffectToCustomExtractedFeatureBase
 from osprey.engine.language_types.rules import RuleT
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.engine.utils.types import add_slots
 
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
+
 logger = get_logger('atproto_labels')
 
 
 class AtprotoLabelArguments(ArgumentsBase):
     entity: str
-    cid: Optional[str] = ''
+    cid: str | None = ''
     label: str
     comment: str
-    expiration_in_hours: Optional[int]
-    neg: Optional[bool] = False
+    expiration_in_hours: int | None
+    neg: bool | None = False
     """If true, remove the label instead of adding it."""
-    apply_if: Optional[RuleT] = None
+    apply_if: RuleT | None = None
 
 
 @dataclass
-class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
+class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[list[str]]):
     """Effect emitted by WhenRules(...) to apply a label mutation after classification."""
 
     entity: str
     """The entity that the effect will be applied on."""
 
-    cid: Optional[str]
+    cid: str | None
     """The cid of the entity that is being labeled, if it is a record"""
 
     label: str
@@ -42,10 +43,10 @@ class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
     comment: str
     """The comment to add to the label event."""
 
-    expiration_in_hours: Optional[int] = None
+    expiration_in_hours: int | None = None
     """Optional: Hours until the label expires."""
 
-    dependent_rule: Optional[RuleT] = None
+    dependent_rule: RuleT | None = None
     """If set, the effect will only be applied if the dependent rule evaluates to true."""
 
     suppressed: bool = False
@@ -59,21 +60,21 @@ class AtprotoLabelEffect(EffectToCustomExtractedFeatureBase[List[str]]):
 
     @classmethod
     def build_custom_extracted_feature_from_list(
-        cls, values: List[Self]
-    ) -> CustomExtractedFeature[List[str]]:
-        return AtprotoLabelEffectsExtractedFeature(effects=cast(List[AtprotoLabelEffect], values))
+        cls, values: list[Self]
+    ) -> CustomExtractedFeature[list[str]]:
+        return AtprotoLabelEffectsExtractedFeature(effects=cast('list[AtprotoLabelEffect]', values))
 
 
 @add_slots
 @dataclass
-class AtprotoLabelEffectsExtractedFeature(CustomExtractedFeature[List[str]]):
-    effects: List[AtprotoLabelEffect]
+class AtprotoLabelEffectsExtractedFeature(CustomExtractedFeature[list[str]]):
+    effects: list[AtprotoLabelEffect]
 
     @classmethod
     def feature_name(cls) -> str:
         return 'atproto_label'
 
-    def get_serializable_feature(self) -> List[str] | None:
+    def get_serializable_feature(self) -> list[str] | None:
         return [effect.to_str() for effect in self.effects]
 
 

@@ -1,10 +1,13 @@
 import itertools
-from typing import Callable, Generic, TypeVar
+from typing import TYPE_CHECKING, TypeVar
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 T = TypeVar('T')
 
 
-class GrpcClientPool(Generic[T]):
+class GrpcClientPool[T]:
     """
     A basic gRPC client pool.
 

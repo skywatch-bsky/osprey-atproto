@@ -1,6 +1,6 @@
 import logging
 
-from osprey.engine.ast.sources import Sources
+from osprey.engine.ast.sources import Sources  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.ast_validator import validate_sources
 from osprey.engine.ast_validator.validation_context import (
     ValidationFailed,

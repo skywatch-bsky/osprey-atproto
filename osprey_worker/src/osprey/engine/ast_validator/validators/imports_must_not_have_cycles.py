@@ -1,5 +1,6 @@
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, List, Sequence, Tuple, cast
+from typing import TYPE_CHECKING, cast
 
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.grammar import Call, Source, Span
@@ -7,9 +8,6 @@ from osprey.engine.utils.graph import CyclicDependencyError, Graph
 
 from ..base_validator import BaseValidator, HasResult
 from .validate_call_kwargs import UDFNodeMapping, ValidateCallKwargs
-
-if TYPE_CHECKING:
-    from ..validation_context import ValidationContext
 
 
 @dataclass
@@ -33,13 +31,13 @@ class ImportsMustNotHaveCycles(BaseValidator, HasResult[ImportGraphResult]):
     _udf_node_mapping: UDFNodeMapping
     """Cached result of  ValidateCallKwargs"""
 
-    _pairs: Dict[Tuple[Source, Source], Span]
+    _pairs: dict[tuple[Source, Source], Span]
     """A mapping of XSource imported YSource -> Span, that will be used to build the error message if a cyclic
     dependency is found."""
 
     _sorted_imports: Sequence[Source]
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
         self._udf_node_mapping = self.context.get_validator_result(ValidateCallKwargs)
         self._graph = Graph()
@@ -53,9 +51,9 @@ class ImportsMustNotHaveCycles(BaseValidator, HasResult[ImportGraphResult]):
         try:
             self._sorted_imports = self._graph.topological_sort()
         except CyclicDependencyError as e:
-            cycle_path = cast(List[Source], list(e.path))
+            cycle_path = cast('list[Source]', list(e.path))
 
-            spans: List[Span] = []
+            spans: list[Span] = []
 
             traversing_path = list(cycle_path)
             while len(traversing_path) >= 2:
@@ -88,3 +86,7 @@ class ImportsMustNotHaveCycles(BaseValidator, HasResult[ImportGraphResult]):
 
     def get_result(self) -> ImportGraphResult:
         return ImportGraphResult(self._sorted_imports, self._graph)
+
+
+if TYPE_CHECKING:
+    from ..validation_context import ValidationContext

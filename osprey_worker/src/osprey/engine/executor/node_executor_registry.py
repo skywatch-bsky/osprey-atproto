@@ -1,8 +1,7 @@
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Type, TypeVar
-
-from osprey.engine.ast.grammar import ASTNode
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 if TYPE_CHECKING:
+    from osprey.engine.ast.grammar import ASTNode
     from osprey.engine.ast_validator.validation_context import ValidatedSources
 
     from .node_executor._base_node_executor import BaseNodeExecutor
@@ -14,10 +13,10 @@ class NodeExecutorRegistry:
     """Holds a mapping of ASTNode -> BaseNodeExecutor, which will be used by the execution graph to build the
     dependency chains."""
 
-    _instance: ClassVar[Optional['NodeExecutorRegistry']] = None
+    _instance: ClassVar[NodeExecutorRegistry | None] = None
 
     @classmethod
-    def get_instance(cls) -> 'NodeExecutorRegistry':
+    def get_instance(cls) -> NodeExecutorRegistry:
         """Gets the global singleton node executor registry."""
         if cls._instance is None:
             cls._instance = cls()
@@ -25,14 +24,14 @@ class NodeExecutorRegistry:
         return cls._instance
 
     @classmethod
-    def register_globally(cls, node_executor: Type[BaseNodeExecutorT]) -> Type[BaseNodeExecutorT]:
+    def register_globally(cls, node_executor: type[BaseNodeExecutorT]) -> type[BaseNodeExecutorT]:
         """Registers a node executor with the global node executor registry."""
         return cls.get_instance().register(node_executor)
 
     def __init__(self) -> None:
-        self._registered_executors: Dict[Type[ASTNode], Type['BaseNodeExecutor[Any, Any]']] = {}
+        self._registered_executors: dict[type[ASTNode], type[BaseNodeExecutor[Any, Any]]] = {}
 
-    def register(self, node_executor: Type[BaseNodeExecutorT]) -> Type[BaseNodeExecutorT]:
+    def register(self, node_executor: type[BaseNodeExecutorT]) -> type[BaseNodeExecutorT]:
         """Registers a node executor with this node executor registry, throwing an error if an executor has already
         been registered for a given node-type."""
         node_type = node_executor.node_type
@@ -45,7 +44,7 @@ class NodeExecutorRegistry:
         return node_executor
 
     def construct_executor_for(
-        self, node: ASTNode, validated_sources: 'ValidatedSources'
-    ) -> 'BaseNodeExecutor[Any, Any]':
+        self, node: ASTNode, validated_sources: ValidatedSources
+    ) -> BaseNodeExecutor[Any, Any]:
         """Constructs an executor for an AST node using the registered executor for that node type."""
         return self._registered_executors[node.__class__](node, validated_sources)

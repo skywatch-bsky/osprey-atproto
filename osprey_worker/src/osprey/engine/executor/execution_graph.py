@@ -1,5 +1,6 @@
 import logging
-from typing import TYPE_CHECKING, Any, Dict, Hashable, Iterator, List, Optional, Sequence, Set, TypeVar
+from collections.abc import Hashable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from osprey.engine.ast.grammar import Assign, ASTNode, Load, Name, Source, Statement
 from osprey.engine.utils.periodic_execution_yielder import maybe_periodic_yield
@@ -12,7 +13,6 @@ if TYPE_CHECKING:
 
     from .node_executor._base_node_executor import BaseNodeExecutor
     from .node_executor_registry import NodeExecutorRegistry
-
 logger = logging.getLogger(__name__)
 
 
@@ -25,39 +25,39 @@ class ExecutionGraph:
     be used."""
 
     __slots__ = (
-        '_root_node_executor_mapping',
         '_assignment_executor_mapping',
-        '_node_executor_registry',
-        '_validated_sources',
-        '_sorted_dependency_chains',
-        '_nodes_to_unwrap',
         '_execution_plan',
+        '_node_executor_registry',
+        '_nodes_to_unwrap',
+        '_root_node_executor_mapping',
+        '_sorted_dependency_chains',
+        '_validated_sources',
     )
 
-    _root_node_executor_mapping: Dict[int, DependencyChain]
+    _root_node_executor_mapping: dict[int, DependencyChain]
     """This is a mapping of the node to its dependency chain. """
 
-    _assignment_executor_mapping: Dict[str, DependencyChain]
+    _assignment_executor_mapping: dict[str, DependencyChain]
     """This is a mapping of an identifier (stored Name), to the dependency chain which would execute it."""
 
-    _node_executor_registry: 'NodeExecutorRegistry'
+    _node_executor_registry: NodeExecutorRegistry
     """The node executor registry that will be used to construct executors for the AST nodes within the
     validated sources."""
 
-    _validated_sources: 'ValidatedSources'
+    _validated_sources: ValidatedSources
     """The validated sources that this execution graph was constructed from."""
 
-    _sorted_dependency_chains: Dict[Source, Sequence[DependencyChain]]
+    _sorted_dependency_chains: dict[Source, Sequence[DependencyChain]]
     """A dict of sources to sorted dependency chains."""
 
-    _nodes_to_unwrap: Set[int]
+    _nodes_to_unwrap: set[int]
     """ID's for nodes that need to be unwrapped to their inner type when used."""
 
     def __init__(
         self,
-        node_executor_registry: 'NodeExecutorRegistry',
-        sources: 'ValidatedSources',
-        nodes_to_unwrap: Set[int],
+        node_executor_registry: NodeExecutorRegistry,
+        sources: ValidatedSources,
+        nodes_to_unwrap: set[int],
     ):
         self._root_node_executor_mapping = {}
         self._assignment_executor_mapping = {}
@@ -65,13 +65,13 @@ class ExecutionGraph:
         self._validated_sources = sources
         self._sorted_dependency_chains = {}
         self._nodes_to_unwrap = nodes_to_unwrap
-        self._execution_plan: Optional[ExecutionPlan] = None
+        self._execution_plan: ExecutionPlan | None = None
 
     @property
-    def validated_sources(self) -> 'ValidatedSources':
+    def validated_sources(self) -> ValidatedSources:
         return self._validated_sources
 
-    def get_execution_plan(self) -> Optional[ExecutionPlan]:
+    def get_execution_plan(self) -> ExecutionPlan | None:
         """The immutable shared schedule built at compile time, or None when the
         plan failed validation and the executor must fall back to the
         per-context TopologicalSorter path."""
@@ -99,7 +99,7 @@ class ExecutionGraph:
         """Whether we need to unwrap the value that is represented by this node before using it."""
         return id(node) in self._nodes_to_unwrap
 
-    def _get_executor_for(self, node: ASTNode) -> 'BaseNodeExecutor[Any, Any]':
+    def _get_executor_for(self, node: ASTNode) -> BaseNodeExecutor[Any, Any]:
         return self._node_executor_registry.construct_executor_for(
             node, validated_sources=self._validated_sources
         )
@@ -129,8 +129,8 @@ class ExecutionGraph:
 
 
 def compile_execution_graph(
-    validated_sources: 'ValidatedSources',
-    node_executor_registry: Optional['NodeExecutorRegistry'] = None,
+    validated_sources: ValidatedSources,
+    node_executor_registry: NodeExecutorRegistry | None = None,
 ) -> ExecutionGraph:
     """Given a validated sources collection, compiles it into an execution graph that can then be used by
     the executor."""
@@ -149,7 +149,7 @@ def compile_execution_graph(
     except KeyError:
         sorted_sources = []
     try:
-        nodes_to_unwrap: Set[int] = validated_sources.get_validator_result(
+        nodes_to_unwrap: set[int] = validated_sources.get_validator_result(
             ValidateStaticTypes
         ).nodes_to_unwrap
     except KeyError:
@@ -160,7 +160,7 @@ def compile_execution_graph(
         sources=validated_sources,
         nodes_to_unwrap=nodes_to_unwrap,
     )
-    ordered_sources: List[Source] = list(
+    ordered_sources: list[Source] = list(
         chain_dedupe(iter(sorted_sources), iter(validated_sources.sources))
     )
 
@@ -185,8 +185,8 @@ def compile_execution_graph(
     return instance
 
 
-def chain_dedupe(a: Iterator[T], b: Iterator[T]) -> Iterator[T]:
-    seen: Set[T] = set()
+def chain_dedupe[T: Hashable](a: Iterator[T], b: Iterator[T]) -> Iterator[T]:
+    seen: set[T] = set()
 
     for iterator in (a, b):
         for item in iterator:
@@ -201,7 +201,7 @@ def _topologically_sort_dependency_chain_for(
     execution_graph: ExecutionGraph, source: Source
 ) -> Sequence[DependencyChain]:
     sorted_chain = []
-    visited: Set[DependencyChain] = set()
+    visited: set[DependencyChain] = set()
 
     def do_topological_sort(chain: DependencyChain) -> None:
         for dependency in chain.dependent_on:

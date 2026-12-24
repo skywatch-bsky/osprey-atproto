@@ -6,9 +6,9 @@ for single-value cache entries and in-flight dedup.
 
 import asyncio
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from datetime import datetime, timedelta
-from typing import Generic, Hashable, TypeVar, cast
+from typing import TypeVar, cast
 
 from result import Err, Ok, Result
 
@@ -16,7 +16,7 @@ KeyT = TypeVar('KeyT', bound=Hashable)
 ValueT = TypeVar('ValueT')
 
 
-class AsyncExternalService(ABC, Generic[KeyT, ValueT]):
+class AsyncExternalService[KeyT: Hashable, ValueT](ABC):
     @abstractmethod
     async def get_from_service(self, key: KeyT) -> ValueT:
         raise NotImplementedError
@@ -53,7 +53,7 @@ class AsyncExternalService(ABC, Generic[KeyT, ValueT]):
         raise error
 
 
-class ExternalServiceAccessor(Generic[KeyT, ValueT]):
+class ExternalServiceAccessor[KeyT: Hashable, ValueT]:
     """Facilitates accessing an async external service in a way that caches and debounces requests based on a key."""
 
     def __init__(self, service: AsyncExternalService[KeyT, ValueT]):
@@ -108,7 +108,7 @@ class ExternalServiceAccessor(Generic[KeyT, ValueT]):
                 if result.is_ok():
                     future.set_result(result.unwrap())
                 else:
-                    future.set_exception(cast(BaseException, result.value))
+                    future.set_exception(cast('BaseException', result.value))
         except asyncio.CancelledError:
             for key, future in zip(keys, futures):
                 cache_entry = self._cache.get(key)
@@ -148,7 +148,7 @@ class ExternalServiceAccessor(Generic[KeyT, ValueT]):
             return await asyncio.shield(cache_entry[0])
         except Exception:
             if self._service.count_error_once() and cache_entry[2] and not is_creator:
-                return cast(ValueT, None)
+                return cast('ValueT', None)
             raise
 
     async def batch_get(self, keys: Sequence[KeyT]) -> Sequence[Result[ValueT, Exception]]:

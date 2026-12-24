@@ -1,27 +1,27 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, Dict, Generic, Hashable, Type, TypeVar, cast
-
-from osprey.engine.executor.external_service_utils_base import (
-    ExternalService,
-    PlainExternalServiceAccessor,
-)
+from collections.abc import Hashable
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 if TYPE_CHECKING:
     from osprey.engine.executor.execution_context import ExecutionContext
+    from osprey.engine.executor.external_service_utils_base import (
+        ExternalService,
+        PlainExternalServiceAccessor,
+    )
 HelperT = TypeVar('HelperT')
 KeyT = TypeVar('KeyT', bound=Hashable)
 ValueT = TypeVar('ValueT')
 
 
-class HasHelperInternal(Generic[HelperT]):
+class HasHelperInternal[HelperT]:
     """Internal HasHelper that can be used for artisanally created providers.
     Not intended to be used directly.
     """
 
     def accessor_get(self, execution_context: ExecutionContext, key: KeyT, lock: bool = False) -> ValueT:  # type: ignore[type-var]
-        udf = cast(HasHelperInternal[ExternalService[KeyT, ValueT]], self)
+        udf = cast('HasHelperInternal[ExternalService[KeyT, ValueT]]', self)
         provider: ExternalService[KeyT, ValueT] = execution_context.get_udf_helper(udf)
         accessor: PlainExternalServiceAccessor[KeyT, ValueT] = (
             execution_context.get_external_service_accessor(provider)
@@ -43,13 +43,11 @@ class UDFHelpers:
     """Holds a set of helpers necessary for UDFs to execute, such as an accessor for an external service."""
 
     def __init__(self) -> None:
-        self._helpers: Dict[Type[HasHelperInternal[Any]], object] = {}
+        self._helpers: dict[type[HasHelperInternal[Any]], object] = {}
 
-    def set_udf_helper(
-        self, udf_class: Type[HasHelperInternal[HelperT]], helper: HelperT
-    ) -> 'UDFHelpers':
+    def set_udf_helper(self, udf_class: type[HasHelperInternal[HelperT]], helper: HelperT) -> UDFHelpers:
         self._helpers[udf_class] = helper
         return self
 
     def get_udf_helper(self, udf: HasHelperInternal[HelperT]) -> HelperT:
-        return cast(HelperT, self._helpers[type(udf)])
+        return cast('HelperT', self._helpers[type(udf)])

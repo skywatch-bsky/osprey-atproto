@@ -64,11 +64,12 @@ _MIGRATION_DOC_ALLOWLIST = (
 
 
 def _legacy_env_offenders(rel_path: str, text: str) -> list[str]:
-    offenders: list[str] = []
-    for line_no, line in enumerate(text.splitlines(), start=1):
-        for prefix in _LEGACY_SCORER_ENV_PREFIXES:
-            if prefix in line:
-                offenders.append(f'{rel_path}:{line_no}: legacy env prefix {prefix}*')
+    offenders = [
+        f'{rel_path}:{line_no}: legacy env prefix {prefix}*'
+        for line_no, line in enumerate(text.splitlines(), start=1)
+        for prefix in _LEGACY_SCORER_ENV_PREFIXES
+        if prefix in line
+    ]
     return offenders
 
 

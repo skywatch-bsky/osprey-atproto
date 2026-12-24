@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from typing import Callable, ClassVar, Dict, List, Optional, Sequence, Tuple, Type, TypeVar, Union
+from collections.abc import Callable, Sequence
+from typing import ClassVar, TypeVar, Union
 
 from osprey.engine.ast.grammar import Annotation, Annotations, AnnotationWithVariants, Assign, Span
 from osprey.engine.language_types.entities import EntityT
@@ -27,7 +28,7 @@ class RValueTypeChecker(ABC):
         raise TypeError(f'Cannot coerce `{obj!r}` to {to_display_str(self.to_typing_type())}')
 
 
-_AnnotationMaybeWithVariantT = Union[Annotation, AnnotationWithVariants]
+_AnnotationMaybeWithVariantT = Union[Annotation, AnnotationWithVariants]  # noqa: UP007  # engine type checks compare typing.Union objects  # noqa: UP007  # engine type checks compare typing.Union objects
 TypeConstructorT = Callable[[_AnnotationMaybeWithVariantT, str], RValueTypeChecker]
 
 
@@ -42,20 +43,20 @@ class GenericTypeChecker(RValueTypeChecker, ABC):
     @classmethod
     @abstractmethod
     def parse(
-        cls: Type[_Self], node: AnnotationWithVariants, type_constructor: TypeConstructorT
+        cls: type[_Self], node: AnnotationWithVariants, type_constructor: TypeConstructorT
     ) -> _Self:
         pass
 
 
-_GenericType = TypeVar('_GenericType', bound=Type[GenericTypeChecker])
+_GenericType = TypeVar('_GenericType', bound=type[GenericTypeChecker])
 
 
 class TypeRegistry:
     """Holds information about generic and non-generic types that can be checked at runtime."""
 
     def __init__(self) -> None:
-        self._non_generic_types: Dict[str, RValueTypeChecker] = {}
-        self._generic_types: Dict[str, Type[GenericTypeChecker]] = {}
+        self._non_generic_types: dict[str, RValueTypeChecker] = {}
+        self._generic_types: dict[str, type[GenericTypeChecker]] = {}
 
     def register_non_generic(self, name: str, type_checker: RValueTypeChecker) -> None:
         self._non_generic_types[name] = type_checker
@@ -64,13 +65,13 @@ class TypeRegistry:
         self._generic_types[type_checker.name()] = type_checker
         return type_checker
 
-    def get_non_generic(self, node: Annotation) -> Optional[RValueTypeChecker]:
+    def get_non_generic(self, node: Annotation) -> RValueTypeChecker | None:
         return self._non_generic_types.get(node.identifier)
 
-    def get_generic(self, node: AnnotationWithVariants) -> Optional[Type[GenericTypeChecker]]:
+    def get_generic(self, node: AnnotationWithVariants) -> type[GenericTypeChecker] | None:
         return self._generic_types.get(node.identifier)
 
-    def generic_names(self) -> List[str]:
+    def generic_names(self) -> list[str]:
         return list(self._generic_types.keys())
 
 
@@ -93,7 +94,7 @@ class InstanceTypeChecker(RValueTypeChecker):
         if self.check(obj):
             return obj
 
-        if self.valid_type is type(None):  # noqa: E721
+        if self.valid_type is type(None):
             raise TypeError(f'Cannot coerce non-None `{obj!r}` to `None`')
 
         if obj is None and self.valid_type is not bool:
@@ -120,9 +121,7 @@ class UnionTypeChecker(GenericTypeChecker):
         return Annotations.Union.value
 
     @classmethod
-    def parse(
-        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
-    ) -> 'UnionTypeChecker':
+    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> UnionTypeChecker:
         if len(node.variants) == 1:
             variant = node.variants[0]
             parent = node.parent
@@ -136,7 +135,7 @@ class UnionTypeChecker(GenericTypeChecker):
                 hint=hint,
             )
 
-        seen_types: Dict[str, Span] = {}
+        seen_types: dict[str, Span] = {}
         inner_types = []
         for variant in node.variants:
             if variant.identifier in seen_types:
@@ -152,13 +151,13 @@ class UnionTypeChecker(GenericTypeChecker):
 
         return UnionTypeChecker(tuple(inner_types))
 
-    def __init__(self, inner_types: Tuple[RValueTypeChecker, ...]):
+    def __init__(self, inner_types: tuple[RValueTypeChecker, ...]):
         assert len(inner_types) > 1, (
             f'Tried to create union with {len(inner_types)} inner types: {inner_types}'
         )
         self.inner_types = inner_types
 
-    def _find_working_inner_type(self, obj: object) -> Optional[RValueTypeChecker]:
+    def _find_working_inner_type(self, obj: object) -> RValueTypeChecker | None:
         for inner_type in self.inner_types:
             if inner_type.check(obj):
                 return inner_type
@@ -183,7 +182,7 @@ class UnionTypeChecker(GenericTypeChecker):
     def to_typing_type(self) -> type:
         # Mypy doesn't like runtime types like this
         # noinspection PyTypeChecker
-        return Union[tuple(inner.to_typing_type() for inner in self.inner_types)]  # type: ignore
+        return Union[tuple(inner.to_typing_type() for inner in self.inner_types)]  # type: ignore # noqa: UP007  # runtime typing.Union construction # noqa: UP007  # runtime typing.Union construction
 
 
 @REGISTRY.register_generic
@@ -195,7 +194,7 @@ class OptionalTypeChecker(UnionTypeChecker):
     @classmethod
     def parse(
         cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
-    ) -> 'OptionalTypeChecker':
+    ) -> OptionalTypeChecker:
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message='`Optional` must have exactly one argument',
@@ -209,7 +208,7 @@ class OptionalTypeChecker(UnionTypeChecker):
 
 
 class BaseWrapperTypeChecker(GenericTypeChecker):
-    wrapped_type: ClassVar[Optional[Annotations]] = None
+    wrapped_type: ClassVar[Annotations | None] = None
 
     @classmethod
     def name(cls) -> str:
@@ -219,7 +218,7 @@ class BaseWrapperTypeChecker(GenericTypeChecker):
     @classmethod
     def parse(
         cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
-    ) -> 'BaseWrapperTypeChecker':
+    ) -> BaseWrapperTypeChecker:
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message=f'`{cls.name()}` must have exactly one argument',
@@ -234,7 +233,7 @@ class BaseWrapperTypeChecker(GenericTypeChecker):
             inner_type = type_constructor(variant, f'expected simple type in `{cls.name()}`')
         return cls((inner_type,))
 
-    def __init__(self, inner_types: Tuple[RValueTypeChecker, ...]):
+    def __init__(self, inner_types: tuple[RValueTypeChecker, ...]):
         assert len(inner_types) == 1, (
             f'Tried to create `{self.name()}` with {len(inner_types)} inner types: {inner_types}'
         )
@@ -270,9 +269,7 @@ class ListTypeChecker(GenericTypeChecker):
         return 'List'
 
     @classmethod
-    def parse(
-        cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
-    ) -> 'ListTypeChecker':
+    def parse(cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT) -> ListTypeChecker:
         [first_variant, *unexpected_variants] = node.variants
         if unexpected_variants:
             [first, *rest] = [n.span for n in unexpected_variants]
@@ -306,7 +303,7 @@ class ListTypeChecker(GenericTypeChecker):
 
     def to_typing_type(self) -> type:
         # noinspection PyTypeChecker
-        return List[self.item_checker.to_typing_type()]  # type: ignore # Doesn't like runtime types like this
+        return list[self.item_checker.to_typing_type()]  # type: ignore # Doesn't like runtime types like this
 
 
 @REGISTRY.register_generic
@@ -318,7 +315,7 @@ class EntityTypeChecker(GenericTypeChecker):
     @classmethod
     def parse(
         cls, node: AnnotationWithVariants, type_constructor: TypeConstructorT
-    ) -> 'EntityTypeChecker':
+    ) -> EntityTypeChecker:
         if len(node.variants) != 1:
             raise AnnotationConversionError(
                 message=f'`{cls.name()}` must have exactly one argument',
@@ -362,7 +359,7 @@ def _get_default_error_message() -> str:
 
 
 def _convert_simple_annotation_to_typechecker(
-    node: _AnnotationMaybeWithVariantT, error_message: Optional[str] = None
+    node: _AnnotationMaybeWithVariantT, error_message: str | None = None
 ) -> RValueTypeChecker:
     assert not isinstance(node, AnnotationWithVariants), 'expected simple annotation'
     checker = REGISTRY.get_non_generic(node)

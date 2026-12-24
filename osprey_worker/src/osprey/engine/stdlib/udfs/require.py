@@ -18,7 +18,7 @@ class Require(UDFBase[Arguments, None]):
 
     category = UdfCategories.ENGINE
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
+    def __init__(self, validation_context: ValidationContext, arguments: Arguments):
         super().__init__(validation_context, arguments)
 
         rule_ast_node = arguments.get_argument_ast('rule')

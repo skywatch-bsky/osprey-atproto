@@ -5,9 +5,11 @@ path stays free of dynamic-provider machinery. Base classes only.
 """
 
 import abc
-from typing import Callable
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
-from osprey.engine.ast.sources import Sources
+if TYPE_CHECKING:
+    from osprey.engine.ast.sources import Sources
 
 SourcesWatcherCallback = Callable[[], None]
 

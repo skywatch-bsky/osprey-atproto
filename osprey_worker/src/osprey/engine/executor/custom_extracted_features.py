@@ -1,14 +1,16 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Dict, Generic, List, TypeVar, Union
+from datetime import datetime  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any, TypeVar
 
 SerializableT = TypeVar(
-    'SerializableT', bound=Union[str, int, float, bool, None, List[Any], Dict[str, Any]], covariant=True
+    'SerializableT', bound=str | int | float | bool | list[Any] | dict[str, Any] | None, covariant=True
 )
 
 
-class CustomExtractedFeature(ABC, Generic[SerializableT]):
+class CustomExtractedFeature[
+    SerializableT: str | int | float | bool | list[Any] | dict[str, Any] | None
+](ABC):
     """
     An abstract class used to define custom extracted features, which can be serialized to JSON.
 

@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Any, List
+from typing import TYPE_CHECKING, Any
 
 from osprey.engine.ast.grammar import ASTNode, Load, Name
 
@@ -15,14 +15,14 @@ if TYPE_CHECKING:
 class NameExecutor(BaseNodeExecutor[Name, Any]):
     node_type = Name
 
-    def __init__(self, node: Name, sources: 'ValidatedSources'):
+    def __init__(self, node: Name, sources: ValidatedSources):
         super().__init__(node=node, sources=sources)
         assert isinstance(node.context, Load), (
             'Name executor cannot operate on Store name nodes. See AssignExecutor'
         )
 
-    def execute(self, execution_context: 'ExecutionContext') -> Any:
+    def execute(self, execution_context: ExecutionContext) -> Any:
         return execution_context.resolved(self._node)
 
-    def get_dependent_nodes(self) -> List[ASTNode]:
+    def get_dependent_nodes(self) -> list[ASTNode]:
         return [self._node]

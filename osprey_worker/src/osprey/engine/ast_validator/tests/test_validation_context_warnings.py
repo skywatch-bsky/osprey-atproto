@@ -2,11 +2,15 @@ import pytest
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.grammar import Source, String
 from osprey.engine.ast_validator.base_validator import SourceValidator
-from osprey.engine.conftest import CheckFailureFunction, CheckOutputFunction, RunValidationFunction
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    CheckFailureFunction,
+    CheckOutputFunction,
+    RunValidationFunction,  # annotation runtime-resolved (get_type_hints)
+)
 
 
 class WarnOnStringLiteralsThatContainJake(SourceValidator):
-    def validate_source(self, source: 'Source') -> None:
+    def validate_source(self, source: Source) -> None:
         for string_literal in filter_nodes(source.ast_root, ty=String):
             if 'jake' in string_literal.value.lower():
                 self.context.add_warning(

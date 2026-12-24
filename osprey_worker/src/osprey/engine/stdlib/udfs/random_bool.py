@@ -13,7 +13,7 @@ class RandomBool(UDFBase[Arguments, bool]):
 
     category = UdfCategories.RANDOM
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: Arguments):
+    def __init__(self, validation_context: ValidationContext, arguments: Arguments):
         super().__init__(validation_context, arguments)
         if arguments.percentage.value < 0.0 or arguments.percentage.value > 1.0:
             validation_context.add_error(

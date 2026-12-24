@@ -1,7 +1,8 @@
-from typing import Sequence, Tuple, Union
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Protocol
 
 import pytest
-from osprey.engine.ast_validator.validation_context import ValidatedSources
+from osprey.engine.ast_validator.validation_context import ValidatedSources  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
@@ -10,18 +11,17 @@ from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotate
 )
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 from osprey.engine.ast_validator.validators.variables_must_be_defined import VariablesMustBeDefined
-from osprey.engine.conftest import RunValidationFunction
+from osprey.engine.conftest import RunValidationFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.query_language.ast_validator import REGISTRY
-from typing_extensions import Protocol
 
 
 class MakeRulesSourcesFunction(Protocol):
-    def __call__(self, names: Sequence[Union[str, Tuple[str, str]]]) -> ValidatedSources: ...
+    def __call__(self, names: Sequence[str | tuple[str, str]]) -> ValidatedSources: ...
 
 
 @pytest.fixture()
 def make_rules_sources(run_validation: RunValidationFunction) -> MakeRulesSourcesFunction:
-    def _make_rules_sources(names: Sequence[Union[str, Tuple[str, str]]]) -> ValidatedSources:
+    def _make_rules_sources(names: Sequence[str | tuple[str, str]]) -> ValidatedSources:
         source_lines = []
         for name_and_value in names:
             if isinstance(name_and_value, tuple):

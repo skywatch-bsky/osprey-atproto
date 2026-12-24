@@ -18,6 +18,7 @@ No network: aiohttp sessions are mock objects routed by exact URL at the
 import asyncio
 import dataclasses
 import inspect
+import itertools
 import json
 import logging
 import math
@@ -312,10 +313,10 @@ class TestComputeBinaryScore:
         points = [x * 0.5 for x in range(-20, 21)]
         for n in (-2.0, 0.0, 3.0):
             scores = [_compute_binary_score(y, n) for y in points]
-            assert all(a <= b for a, b in zip(scores, scores[1:]))
+            assert all(a <= b for a, b in itertools.pairwise(scores))
         for y in (-2.0, 0.0, 3.0):
             scores = [_compute_binary_score(y, n) for n in points]
-            assert all(a >= b for a, b in zip(scores, scores[1:]))
+            assert all(a >= b for a, b in itertools.pairwise(scores))
 
     def test_large_positive_diff(self):
         assert _compute_binary_score(0.0, -800.0) == 1.0
@@ -1254,14 +1255,14 @@ class TestHttpLayer:
 
     async def test_connect_timeout_classified_distinctly(self):
         session = _routed_session(
-            [(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), asyncio.TimeoutError()))]
+            [(ENDPOINT, aiohttp.ClientConnectorError(MagicMock(), TimeoutError()))]
         )
         backend = _make_backend(session=session, scoring='topk')
         result = await backend.evaluate(DOCUMENT)
         assert result.outcome == 'connect_timeout'
 
     async def test_plain_timeout_classified_as_read_timeout(self):
-        session = _routed_session([(ENDPOINT, asyncio.TimeoutError())])
+        session = _routed_session([(ENDPOINT, TimeoutError())])
         backend = _make_backend(session=session, scoring='topk')
         assert (await backend.evaluate(DOCUMENT)).outcome == 'read_timeout'
 
@@ -1311,7 +1312,7 @@ class TestHttpLayer:
     @pytest.mark.parametrize(
         'json_exc,expected_outcome',
         [
-            (asyncio.TimeoutError(), 'read_timeout'),
+            (TimeoutError(), 'read_timeout'),
             (aiohttp.ServerTimeoutError(), 'read_timeout'),
             (aiohttp.ClientPayloadError('truncated chunk'), 'connection_error'),
             (aiohttp.ServerDisconnectedError(), 'connection_error'),
@@ -1332,7 +1333,7 @@ class TestHttpLayer:
     @pytest.mark.parametrize(
         'json_exc,expected_outcome',
         [
-            (asyncio.TimeoutError(), 'read_timeout'),
+            (TimeoutError(), 'read_timeout'),
             (aiohttp.ClientPayloadError('truncated chunk'), 'connection_error'),
         ],
     )
@@ -1680,7 +1681,7 @@ class TestInFlightAndDuration:
         assert backend._in_flight.snapshot() == (0, 1)
 
     async def test_in_flight_decrements_on_parse_failure(self):
-        backend, session = _exact_session(_resp(200, {}))
+        backend, _session = _exact_session(_resp(200, {}))
         await backend.evaluate(DOCUMENT)
         assert backend._in_flight.snapshot() == (0, 1)
 
@@ -1694,7 +1695,7 @@ class TestInFlightAndDuration:
         assert backend._in_flight.snapshot() == (0, 1)
 
     async def test_duration_set_only_on_fresh_success(self):
-        backend, session = _exact_session(_exact_success_resp())
+        backend, _session = _exact_session(_exact_success_resp())
         fresh = await backend.evaluate(DOCUMENT)
         assert fresh.duration is not None
         assert fresh.duration >= 0

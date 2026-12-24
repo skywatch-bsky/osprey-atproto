@@ -1,6 +1,9 @@
 import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import (
+    CheckFailureFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+)
 
 pytestmark = pytest.mark.use_validators([UniqueStoredNames])
 

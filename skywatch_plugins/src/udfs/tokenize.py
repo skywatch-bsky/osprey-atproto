@@ -1,12 +1,14 @@
 # pattern: Functional Core
 import re
 import unicodedata
-from typing import List, Optional
+from typing import TYPE_CHECKING
 
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('tokenize')
 
@@ -25,7 +27,7 @@ def normalize_unicode(text: str) -> str:
     return unicodedata.normalize('NFC', without_marks)
 
 
-def tokenize_text_with_regex(text: str, non_token_chars_regex: re.Pattern[str]) -> List[str]:
+def tokenize_text_with_regex(text: str, non_token_chars_regex: re.Pattern[str]) -> list[str]:
     """
     Splits free-form text into tokens, including lower-case, unicode normalization, and some unicode folding.
 
@@ -47,14 +49,14 @@ def tokenize_text_with_regex(text: str, non_token_chars_regex: re.Pattern[str]) 
     return norm.split()
 
 
-def tokenize_text(text: str) -> List[str]:
+def tokenize_text(text: str) -> list[str]:
     """
     Tokenizes text using the standard non-token characters regex.
     """
     return tokenize_text_with_regex(text, non_token_chars)
 
 
-def tokenize_text_skipping_censor_chars(text: str) -> List[str]:
+def tokenize_text_skipping_censor_chars(text: str) -> list[str]:
     """
     Tokenizes text while preserving certain censor characters (#, *, _, -).
     """
@@ -78,12 +80,12 @@ class TokenizeArguments(ArgumentsBase):
     skip_censor_chars: bool = False
     """Preserve the censor characters (#, *, _, -) instead of treating them as separators"""
 
-    skip_regex: Optional[str] = None
+    skip_regex: str | None = None
     """Regex matching the characters to treat as non-token characters, replacing the standard pattern"""
 
 
-class Tokenize(UDFBase[TokenizeArguments, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: TokenizeArguments) -> List[str]:
+class Tokenize(UDFBase[TokenizeArguments, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: TokenizeArguments) -> list[str]:
         if arguments.skip_censor_chars:
             return tokenize_text_skipping_censor_chars(arguments.s)
         elif arguments.skip_regex is not None:

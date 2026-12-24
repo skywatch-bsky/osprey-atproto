@@ -44,13 +44,16 @@ Failures are never memoized. Only caller cancellation propagates out of
 """
 
 import asyncio
+import contextlib
 import hashlib
 import logging
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +63,8 @@ MEMO_MAX_ENTRIES = 256
 
 def _safe_log(level: int, message: str, *args: object) -> None:
     """Log without ever raising: observability must not alter the outcome."""
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, message, *args)
-    except Exception:
-        pass
 
 
 def text_sha256(text: str) -> str:

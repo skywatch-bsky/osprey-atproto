@@ -1,11 +1,13 @@
 # pattern: Functional Core
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse, urlunparse
 
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('facets')
 
@@ -14,13 +16,13 @@ class FacetsArguments(ArgumentsBase):
     pass
 
 
-class LinksFromFacets(UDFBase[FacetsArguments, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> List[str]:
+class LinksFromFacets(UDFBase[FacetsArguments, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> list[str]:
         facets = get_facets_from_execution_context(execution_context)
         if not facets:
             return []
 
-        links: List[str] = []
+        links: list[str] = []
 
         for facet in facets:
             features = get_features_from_facet(facet)
@@ -37,13 +39,13 @@ class LinksFromFacets(UDFBase[FacetsArguments, List[str]]):
         return links
 
 
-class MentionsFromFacets(UDFBase[FacetsArguments, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> List[str]:
+class MentionsFromFacets(UDFBase[FacetsArguments, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> list[str]:
         facets = get_facets_from_execution_context(execution_context)
         if not facets:
             return []
 
-        dids: List[str] = []
+        dids: list[str] = []
 
         for facet in facets:
             features = get_features_from_facet(facet)
@@ -60,13 +62,13 @@ class MentionsFromFacets(UDFBase[FacetsArguments, List[str]]):
         return dids
 
 
-class TagsFromFacets(UDFBase[FacetsArguments, List[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> List[str]:
+class TagsFromFacets(UDFBase[FacetsArguments, list[str]]):
+    def execute(self, execution_context: ExecutionContext, arguments: FacetsArguments) -> list[str]:
         facets = get_facets_from_execution_context(execution_context)
         if not facets:
             return []
 
-        tags: List[str] = []
+        tags: list[str] = []
 
         for facet in facets:
             features = get_features_from_facet(facet)
@@ -105,7 +107,7 @@ def _normalize_uri(uri: str) -> str:
 
 def get_facets_from_execution_context(
     execution_context: ExecutionContext,
-) -> Optional[List[Dict[str, Any]]]:
+) -> list[dict[str, Any]] | None:
     data = execution_context.get_data()
 
     if (
@@ -119,7 +121,7 @@ def get_facets_from_execution_context(
     return None
 
 
-def get_features_from_facet(facet: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+def get_features_from_facet(facet: dict[str, Any]) -> list[dict[str, Any]] | None:
     if 'features' not in facet:
         logger.warning(f'attempted to extract features from facet without features: {facet}')
         return None
@@ -127,7 +129,7 @@ def get_features_from_facet(facet: Dict[str, Any]) -> Optional[List[Dict[str, An
     return facet['features']
 
 
-def get_feature_type(feature: Dict[str, Any]) -> Optional[str]:
+def get_feature_type(feature: dict[str, Any]) -> str | None:
     if '$type' not in feature:
         logger.warning(f'attempted to extract type from feature without type: {feature}')
         return None

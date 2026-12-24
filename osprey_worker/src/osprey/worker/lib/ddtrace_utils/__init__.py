@@ -1,12 +1,11 @@
 # pattern: Imperative Shell
-
 import functools
-import sys
-from typing import Any, Callable, Dict, Optional, TypeVar, Union
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 import ddtrace
 from ddtrace.trace import Span
-from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage
+from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.ddtrace_utils.internal.globals import baggage_manager, baggage_propagator  # noqa: F401
 
 F = TypeVar('F', bound=Callable[..., Any])
@@ -14,10 +13,10 @@ F = TypeVar('F', bound=Callable[..., Any])
 
 def trace(
     name: str,
-    service: Optional[str] = None,
-    resource: Optional[str] = None,
-    span_type: Optional[str] = None,
-    tags: Optional[Dict[Union[str, bytes], str]] = None,
+    service: str | None = None,
+    resource: str | None = None,
+    span_type: str | None = None,
+    tags: dict[str | bytes, str] | None = None,
 ) -> Span:
     span = ddtrace.tracer.trace(name, service, resource, span_type) or _noop_span()
     if tags:
@@ -41,15 +40,8 @@ def noop_span() -> Span:
     return _noop_span()
 
 
-if sys.version_info < (3, 11):
-
-    def _noop_span() -> Span:
-        return Span(None, 'no-op')
-
-else:
-
-    def _noop_span() -> Span:
-        return Span('no-op')
+def _noop_span() -> Span:
+    return Span('no-op')
 
 
 def with_tracing_context(ctx=None):

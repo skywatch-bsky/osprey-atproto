@@ -88,12 +88,13 @@ cannot pin a bounded connector slot.
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Mapping  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any
 
 import aiohttp
 from osprey.worker.lib.singletons import CONFIG
@@ -107,7 +108,6 @@ from udfs.classifiers.breaker import (
     CircuitBreaker,
     Outcome,
 )
-from udfs.classifiers.config import SystemOneClassifierSpec
 from udfs.classifiers.shared_fetch import (
     ScoreMemo,
     SingleFlight,
@@ -115,6 +115,10 @@ from udfs.classifiers.shared_fetch import (
     text_sha256,
 )
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from udfs.classifiers.config import SystemOneClassifierSpec
 logger = logging.getLogger(__name__)
 
 
@@ -125,13 +129,11 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     contract forbids observability (logging included) from altering an
     execution's outcome. Never recursively logs its own failure.
     """
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
-def _release_response(response: Optional[aiohttp.ClientResponse]) -> None:
+def _release_response(response: aiohttp.ClientResponse | None) -> None:
     """Hand a response's connector slot back on every path past the POST.
 
     A status error, parse failure, or caller cancellation that abandons the
@@ -146,10 +148,8 @@ def _release_response(response: Optional[aiohttp.ClientResponse]) -> None:
     """
     if response is None:
         return
-    try:
+    with contextlib.suppress(Exception):
         response.release()
-    except Exception:
-        pass
 
 
 _now = time.monotonic
@@ -264,7 +264,7 @@ def _parse_timeout(value: Any, classifier_id: str, default: float = _DEFAULT_TIM
     return float(value)
 
 
-def _validate_noul(raw: object) -> Optional[float]:
+def _validate_noul(raw: object) -> float | None:
     """Validate one ``answers.<kind>.noul`` value: numeric (bool excluded),
     finite, and within [0.0, 1.0] — a P(yes) probability. Anything else is
     an unusable response. The finiteness check is overflow-safe."""
@@ -312,7 +312,7 @@ class SystemOneBackend:
         self,
         spec: SystemOneClassifierSpec,
         *,
-        clock: Optional[Callable[[], float]] = None,
+        clock: Callable[[], float] | None = None,
         failure_threshold: int = DEFAULT_FAILURE_THRESHOLD,
         cooldown_seconds: float = DEFAULT_COOLDOWN_SECONDS,
     ):
@@ -342,7 +342,7 @@ class SystemOneBackend:
         parse tier already enforced the ≤26 Noul-question request limit)."""
         return tuple(self.kinds_map)
 
-    def _resolve_api_key(self, api_key_env: Optional[str]) -> Optional[str]:
+    def _resolve_api_key(self, api_key_env: str | None) -> str | None:
         """Resolve the credential VALUE from the env var NAMED in the spec,
         at construction, through ``CONFIG.instance()``. Unreadable config
         means no credential (header omitted) — never a crash and never a
@@ -360,7 +360,7 @@ class SystemOneBackend:
             )
             return None
 
-    def _fail(self, outcome: Outcome, permit: Optional[int], cell: dict) -> None:
+    def _fail(self, outcome: Outcome, permit: int | None, cell: dict) -> None:
         """Record a failed-open inference: breaker resolution + log — no-throw.
         The breaker resolves FIRST so terminal completion never depends on
         logging health. The outcome lands in THIS invocation's cell (never a
@@ -395,7 +395,7 @@ class SystemOneBackend:
         )
         return None
 
-    async def evaluate(self, text: str, kind: Optional[str] = None) -> LocalScoreResult:
+    async def evaluate(self, text: str, kind: str | None = None) -> LocalScoreResult:
         """Score ``text`` for ``kind`` (``None`` → the spec's primary kind),
         fail-open; only caller cancellation propagates.
 
@@ -430,7 +430,7 @@ class SystemOneBackend:
         }
         return {'model': self.model, 'state': state, 'questions': questions}
 
-    async def _fetch_all(self, text: str, cell: dict) -> Optional[_FetchResult]:
+    async def _fetch_all(self, text: str, cell: dict) -> _FetchResult | None:
         """One breaker-gated POST round trip answering every declared kind;
         ``None`` on any failure. Never raises except caller cancellation
         (which abandons a granted HALF_OPEN probe before propagating)."""
@@ -451,7 +451,7 @@ class SystemOneBackend:
             )
             return self._fail(Outcome.MALFORMED_RESPONSE, permit, cell)
 
-    async def _fetch_cycle(self, text: str, permit: int, cell: dict) -> Optional[_FetchResult]:
+    async def _fetch_cycle(self, text: str, permit: int, cell: dict) -> _FetchResult | None:
         headers = {'Content-Type': 'application/json', 'User-Agent': _USER_AGENT}
         if self.api_key:
             headers['Authorization'] = f'Bearer {self.api_key}'
@@ -467,8 +467,8 @@ class SystemOneBackend:
             start = None
 
         session = await get_shared_session()
-        transport_outcome: Optional[Outcome] = None
-        response: Optional[aiohttp.ClientResponse] = None
+        transport_outcome: Outcome | None = None
+        response: aiohttp.ClientResponse | None = None
         try:
             response = await session.post(
                 _systemone_url(self.base_url),
@@ -481,7 +481,7 @@ class SystemOneBackend:
             transport_outcome = (
                 Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             transport_outcome = Outcome.READ_TIMEOUT
         except aiohttp.ClientConnectionError as exc:
             transport_outcome = (
@@ -510,7 +510,7 @@ class SystemOneBackend:
                 data = await response.json()
             except ValueError, aiohttp.ContentTypeError:
                 return self._fail(Outcome.INVALID_JSON, permit, cell)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 return self._fail(Outcome.READ_TIMEOUT, permit, cell)
             except aiohttp.ClientPayloadError:
                 return self._fail(Outcome.CONNECTION_ERROR, permit, cell)

@@ -160,7 +160,7 @@ class TestCircuitBreaker:
         assert cb.allow_request() is not None
 
     def test_stale_success_while_open_ignored(self):
-        cb, clock = self._breaker(threshold=2, cooldown=60.0)
+        cb, _clock = self._breaker(threshold=2, cooldown=60.0)
         stale_permit = cb.allow_request()
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())
         cb.record_failure(FailureKind.CONNECTION_ERROR, cb.allow_request())

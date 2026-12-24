@@ -9,17 +9,14 @@ from __future__ import annotations
 import asyncio
 import gc
 import logging
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from time import time
-from typing import TypedDict, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
-from ddtrace.trace import Span as TracerSpan
 from osprey.async_worker.executor import execute as async_execute
 from osprey.engine.ast.ast_utils import iter_nodes
 from osprey.engine.ast.grammar import Assign, Span, parsed_ast_root_cache
-from osprey.engine.ast.sources import SourcesConfig
 from osprey.engine.ast_validator import validate_sources
 from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
 from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping import (
@@ -36,15 +33,21 @@ from osprey.engine.ast_validator.validators.validate_static_types import (
     ValidateStaticTypes,
 )
 from osprey.engine.config.config_subkey_handler import ConfigSubkeyHandler, ModelT
-from osprey.engine.executor.execution_context import Action, ExecutionResult
 from osprey.engine.executor.execution_graph import ExecutionGraph, compile_execution_graph
-from osprey.engine.executor.udf_execution_helpers import UDFHelpers
-from osprey.engine.udf.registry import UDFRegistry
 from osprey.engine.utils.periodic_execution_yielder import periodic_execution_yield
 from osprey.worker.lib.instruments import metrics
 from osprey.worker.lib.singletons import CONFIG
 from osprey.worker.lib.sources_config import get_config_registry
-from osprey.worker.lib.sources_provider_base import BaseSourcesProvider
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ddtrace.trace import Span as TracerSpan
+    from osprey.engine.ast.sources import SourcesConfig
+    from osprey.engine.executor.execution_context import Action, ExecutionResult
+    from osprey.engine.executor.udf_execution_helpers import UDFHelpers
+    from osprey.engine.udf.registry import UDFRegistry
+    from osprey.worker.lib.sources_provider_base import BaseSourcesProvider
 
 log = logging.getLogger(__name__)
 
@@ -99,7 +102,7 @@ class AsyncOspreyEngine:
         # async provider (AsyncEtcdSourcesProvider) awaits an awaitable result, so a
         # coroutine callback is valid at runtime. Cast to satisfy the narrower base type.
         self._sources_provider.set_sources_watcher(
-            cast(Callable[[], None], self._handle_updated_sources)
+            cast('Callable[[], None]', self._handle_updated_sources)
         )
         self._config_subkey_handler = ConfigSubkeyHandler(
             config_registry, self._execution_graph.validated_sources
@@ -121,7 +124,7 @@ class AsyncOspreyEngine:
         starvation compounds — compile pegs CPU, CFS throttles, and every
         in-flight coroutine stalls until compile finishes.
 
-        With yields: compile takes ~6× longer wall-clock (~42s) but uses
+        With yields: compile takes ~6x longer wall-clock (~42s) but uses
         only ~16% of one core's CPU duty cycle, leaving plenty of headroom
         for the rest of the worker.
         """

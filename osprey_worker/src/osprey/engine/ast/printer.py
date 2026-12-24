@@ -1,4 +1,4 @@
-from . import grammar
+from . import grammar  # noqa: TC001  # annotation runtime-resolved (get_type_hints)
 
 
 # noinspection PyUnusedLocal

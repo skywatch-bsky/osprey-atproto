@@ -1,11 +1,10 @@
 # pattern: Imperative Shell
 import time
 import uuid
-from collections.abc import Sequence
-from typing import Any, List, Optional, Tuple, cast
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import TYPE_CHECKING, Any, cast
 
 from ddtrace.internal.logger import get_logger
-from osprey.worker.lib.config import Config
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from redis.asyncio import RedisCluster as AsyncRedisCluster
@@ -13,6 +12,8 @@ from redis.asyncio import Sentinel as AsyncSentinel
 from redis.cluster import ClusterNode, RedisCluster
 from redis.sentinel import Sentinel
 
+if TYPE_CHECKING:
+    from osprey.worker.lib.config import Config
 logger = get_logger('cache_client')
 
 SECOND = 1
@@ -25,7 +26,7 @@ DAY = HOUR * 24
 WEEK = DAY * 7
 
 
-def _cluster_startup_nodes(servers: Sequence[Tuple[str, int]]) -> list[ClusterNode]:
+def _cluster_startup_nodes(servers: Sequence[tuple[str, int]]) -> list[ClusterNode]:
     return [ClusterNode(host, port) for host, port in servers]
 
 
@@ -44,7 +45,7 @@ class CacheClient:
         password = config.get_optional_str('OSPREY_REDIS_PASSWORD')
         db = config.get_int('OSPREY_REDIS_DB', 0)
 
-        servers: List[Tuple[str, int]] = []
+        servers: list[tuple[str, int]] = []
         for server_str in cfg_servers:
             pts = server_str.split(':')
             if len(pts) != 2:
@@ -168,7 +169,7 @@ class CacheClient:
         self,
         key: str,
         window_seconds: float,
-        max_ttl_seconds: Optional[float] = None,
+        max_ttl_seconds: float | None = None,
         max_events_cap: int = 10_000,
     ) -> int:
         """
@@ -225,7 +226,7 @@ class CacheClient:
         window_start = current_time - window_seconds
 
         try:
-            count = cast(int, self.client.zcount(key, window_start, '+inf'))
+            count = cast('int', self.client.zcount(key, window_start, '+inf'))
             return count
 
         except Exception as e:
@@ -263,7 +264,7 @@ class AsyncCacheClient:
         password = config.get_optional_str('OSPREY_REDIS_PASSWORD')
         db = config.get_int('OSPREY_REDIS_DB', 0)
 
-        servers: List[Tuple[str, int]] = []
+        servers: list[tuple[str, int]] = []
         for server_str in cfg_servers:
             pts = server_str.split(':')
             if len(pts) != 2:
@@ -405,7 +406,7 @@ class AsyncCacheClient:
         self,
         key: str,
         window_seconds: float,
-        max_ttl_seconds: Optional[float] = None,
+        max_ttl_seconds: float | None = None,
         max_events_cap: int = 10_000,
     ) -> int:
         """Sliding-window increment over a sorted set; mirrors the sync client.

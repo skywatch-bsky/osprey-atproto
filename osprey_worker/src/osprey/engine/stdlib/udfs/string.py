@@ -4,7 +4,7 @@ import re
 import string
 import unicodedata
 from itertools import chain
-from typing import Dict, Iterator, List, Literal, Optional, Set, cast
+from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import ParseResult, urlparse, urlunparse
 
 from osprey.engine.stdlib.udfs._prelude import (
@@ -16,6 +16,9 @@ from osprey.engine.stdlib.udfs._prelude import (
 from unidecode import unidecode
 
 from .categories import UdfCategories
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class StringArguments(ArgumentsBase):
@@ -67,7 +70,7 @@ class StringEndsWith(UDFBase[StringEndsWithArgument, bool]):
 
 
 class StringStripArguments(StringArguments):
-    chars: Optional[str] = None
+    chars: str | None = None
 
 
 class StringStrip(UDFBase[StringStripArguments, str]):
@@ -104,7 +107,7 @@ class StringReplace(UDFBase[StringReplaceArguments, str]):
 
 
 class StringJoinArguments(StringArguments):
-    iterable: List[str]
+    iterable: list[str]
 
 
 class StringJoin(UDFBase[StringJoinArguments, str]):
@@ -115,14 +118,14 @@ class StringJoin(UDFBase[StringJoinArguments, str]):
 
 
 class StringSplitArguments(StringArguments):
-    sep: Optional[str] = None
+    sep: str | None = None
     maxsplit: int = -1
 
 
-class StringSplit(UDFBase[StringSplitArguments, List[str]]):
+class StringSplit(UDFBase[StringSplitArguments, list[str]]):
     category = UdfCategories.STRING
 
-    def execute(self, execution_context: ExecutionContext, arguments: StringSplitArguments) -> List[str]:
+    def execute(self, execution_context: ExecutionContext, arguments: StringSplitArguments) -> list[str]:
         return arguments.s.split(arguments.sep, arguments.maxsplit)
 
 
@@ -150,7 +153,7 @@ class StringCleaningArguments(StringArguments):
     remove_punctuation: bool = False
 
 
-TranslationT = Dict[int, Optional[int]]
+TranslationT = dict[int, int | None]
 
 
 _SPACE_PATTERN: re.Pattern[str] = re.compile(r'\s+')
@@ -300,7 +303,7 @@ class StringClean(UDFBase[StringCleaningArguments, str]):
             s = s.translate(_HOMOGLYPHS_TRANSLATION_TABLE)  # needs to go after l33t regex work
 
         if arguments.unicode_normalize:
-            arguments.form = cast(Literal['NFC', 'NFKC', 'NFD', 'NFKD'], arguments.form)
+            arguments.form = cast('Literal["NFC", "NFKC", "NFD", "NFKD"]', arguments.form)
             new_s = unicodedata.normalize(arguments.form, s)
 
             if len(s) != len(new_s):
@@ -326,7 +329,7 @@ class StringClean(UDFBase[StringCleaningArguments, str]):
         return s
 
 
-def _safe_urlparse(url: str) -> Optional[ParseResult]:
+def _safe_urlparse(url: str) -> ParseResult | None:
     """Safely parse a URL, returning None for malformed URLs (e.g., invalid IPv6)."""
     try:
         return urlparse(url)
@@ -334,7 +337,7 @@ def _safe_urlparse(url: str) -> Optional[ParseResult]:
         return None
 
 
-class StringExtractDomains(UDFBase[StringArguments, List[str]]):
+class StringExtractDomains(UDFBase[StringArguments, list[str]]):
     """
     Used to extract a list of potential URL domains from a string of tokens. Returns a list
     of candidate domains encountered in the input string. Should be used in conjunction with
@@ -343,8 +346,8 @@ class StringExtractDomains(UDFBase[StringArguments, List[str]]):
 
     category = UdfCategories.STRING
 
-    def execute(self, execution_context: ExecutionContext, arguments: StringArguments) -> List[str]:
-        potential_urls: Iterator[Optional[ParseResult]] = (
+    def execute(self, execution_context: ExecutionContext, arguments: StringArguments) -> list[str]:
+        potential_urls: Iterator[ParseResult | None] = (
             _safe_urlparse(token) for token in re.findall('(https?:\/\/[^\/\s][^\s\)>]+)', arguments.s)
         )
 
@@ -355,7 +358,7 @@ class StringExtractDomains(UDFBase[StringArguments, List[str]]):
                     return netloc[: bracket_end + 1]
             return netloc.split(':')[0]
 
-        valid_domains: Set[str] = set(
+        valid_domains: set[str] = set(
             extract_host(url.netloc)
             for url in potential_urls
             if url is not None and url.scheme and url.netloc
@@ -364,7 +367,7 @@ class StringExtractDomains(UDFBase[StringArguments, List[str]]):
         return list(valid_domains)
 
 
-class StringExtractURLs(UDFBase[StringArguments, List[str]]):
+class StringExtractURLs(UDFBase[StringArguments, list[str]]):
     """
     Used to extract a list of potential URLs from a string of tokens. Returns a list
     of candidate URLs encountered in the input string. Should be used in conjunction with
@@ -373,12 +376,12 @@ class StringExtractURLs(UDFBase[StringArguments, List[str]]):
 
     category = UdfCategories.STRING
 
-    def execute(self, execution_context: ExecutionContext, arguments: StringArguments) -> List[str]:
-        potential_urls: Iterator[Optional[ParseResult]] = (
+    def execute(self, execution_context: ExecutionContext, arguments: StringArguments) -> list[str]:
+        potential_urls: Iterator[ParseResult | None] = (
             _safe_urlparse(token) for token in re.findall('(https?:\/\/[^\/\s][^\s\)>]+)', arguments.s)
         )
 
-        valid_urls: Set[str] = set(
+        valid_urls: set[str] = set(
             urlunparse(parsed_url)
             for parsed_url in potential_urls
             if parsed_url is not None and parsed_url.scheme and parsed_url.netloc

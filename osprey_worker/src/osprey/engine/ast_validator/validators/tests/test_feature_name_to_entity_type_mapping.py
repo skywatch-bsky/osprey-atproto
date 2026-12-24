@@ -4,7 +4,7 @@ from osprey.engine.ast_validator.validators.feature_name_to_entity_type_mapping 
 )
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
 from osprey.engine.ast_validator.validators.validate_call_kwargs import ValidateCallKwargs
-from osprey.engine.conftest import RunValidationFunction
+from osprey.engine.conftest import RunValidationFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 pytestmark = [
     pytest.mark.use_validators([FeatureNameToEntityTypeMapping, ValidateCallKwargs, UniqueStoredNames]),

@@ -1,6 +1,5 @@
 import json
 import textwrap
-from typing import Dict
 from unittest.mock import MagicMock
 
 import pytest
@@ -10,7 +9,10 @@ from osprey.engine.ast_validator.validation_context import ValidatedSources
 from osprey.engine.ast_validator.validator_registry import ValidatorRegistry
 from osprey.engine.config.config_registry import ConfigRegistry, ConfigSubkey
 from osprey.engine.config.config_subkey_handler import ConfigSubkeyHandler
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import (
+    CheckFailureFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+)
 from pydantic.error_wrappers import ValidationError as PydanticValidationError
 from pydantic.main import BaseModel
 
@@ -43,7 +45,7 @@ def handler(registry: ConfigRegistry) -> ConfigSubkeyHandler:
     return ConfigSubkeyHandler(registry, make_validated_sources_with_config({}))
 
 
-def make_validated_sources_with_config(raw_config: Dict[str, object]) -> ValidatedSources:
+def make_validated_sources_with_config(raw_config: dict[str, object]) -> ValidatedSources:
     main = Source(path=SOURCE_ENTRY_POINT_PATH, contents='', actual_path=None)
     sources = Sources(
         sources={SOURCE_ENTRY_POINT_PATH: main},

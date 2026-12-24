@@ -60,11 +60,12 @@ def _reachable_files() -> set[Path]:
             continue
         reachable.add(current)
         text = _strip_comments(current.read_text(encoding='utf-8'))
-        for match in IMPORT_BLOCK_RE.finditer(text):
-            for path in IMPORT_PATH_RE.finditer(match.group(1)):
-                queue.append(RULES_DIR / path.group(1))
-        for match in REQUIRE_PATH_RE.finditer(text):
-            queue.append(RULES_DIR / match.group(1))
+        queue.extend(
+            RULES_DIR / path.group(1)
+            for match in IMPORT_BLOCK_RE.finditer(text)
+            for path in IMPORT_PATH_RE.finditer(match.group(1))
+        )
+        queue.extend(RULES_DIR / match.group(1) for match in REQUIRE_PATH_RE.finditer(text))
     return reachable
 
 
@@ -307,9 +308,11 @@ def test_capability_coverage() -> None:
                 )
 
     dispatch_text = _strip_comments(_read('rules/record/index.sml'))
-    for collection in REQUIRED_COLLECTIONS:
-        if collection not in dispatch_text:
-            failures.append(f'record-event separation: collection {collection} has no Require dispatch')
+    failures.extend(
+        f'record-event separation: collection {collection} has no Require dispatch'
+        for collection in REQUIRED_COLLECTIONS
+        if collection not in dispatch_text
+    )
 
     assert not failures, 'capability coverage failures:\n' + '\n'.join(failures)
 

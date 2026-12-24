@@ -957,7 +957,7 @@ class TestRuntimeDegradation:
             SequenceClassificationBackend(_make_sequence_spec(d, score_timeout=45)).score_timeout == 45.0
         )
         assert _MAX_SCORE_TIMEOUT == 60.0
-        assert 30.0 < _MAX_SCORE_TIMEOUT
+        assert _MAX_SCORE_TIMEOUT > 30.0
 
     def test_max_in_flight_degrades_independently(self, tmp_path):
         d = str(tmp_path)

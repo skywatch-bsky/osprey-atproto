@@ -11,19 +11,18 @@ engine; the three ``read_modify_write_labels_atomically`` cases exercise the
 retained sync service over the same database.
 """
 
-from __future__ import absolute_import
-
 import asyncio
 import json
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import Any, Iterator, cast
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import services.async_local_db_labels_service as async_ldb
 import services.local_db_labels_service as ldb
-from osprey.engine.language_types.entities import EntityT
+from osprey.engine.language_types.entities import EntityT  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelStatus
 from services.async_local_db_labels_service import AsyncLabelsModel, AsyncLocalDbLabelsService
@@ -100,7 +99,7 @@ def _entity(entity_id: str) -> Any:
 
 
 def _seed(session: Session, uri: str, val: str, *, src: str = _LABELER_DID, exp: Any = None) -> None:
-    session.add(LabelsModel(src=src, uri=uri, val=val, cts=datetime.now(timezone.utc), exp=exp))
+    session.add(LabelsModel(src=src, uri=uri, val=val, cts=datetime.now(UTC), exp=exp))
     session.commit()
 
 
@@ -141,7 +140,7 @@ def test_ac4_2_expired_labels_are_excluded(
 ) -> None:
     """AC4.2: labels with exp in the past are excluded."""
     uri = 'did:plc:testuser2'
-    _seed(sqlite_session, uri, 'expired-label', exp=datetime.now(timezone.utc) - timedelta(hours=1))
+    _seed(sqlite_session, uri, 'expired-label', exp=datetime.now(UTC) - timedelta(hours=1))
 
     result = labels_service.read_labels(_entity(uri))
 
@@ -217,7 +216,7 @@ def test_future_expiration_labels_are_included(
     sqlite_session: Session, labels_service: LocalDbLabelsService
 ) -> None:
     uri = 'did:plc:testuser_future'
-    _seed(sqlite_session, uri, 'future-expiring', exp=datetime.now(timezone.utc) + timedelta(hours=1))
+    _seed(sqlite_session, uri, 'future-expiring', exp=datetime.now(UTC) + timedelta(hours=1))
 
     result = labels_service.read_labels(_entity(uri))
 
@@ -297,7 +296,7 @@ async def _async_seed(engine, uri: str, val: str, *, src: str = _LABELER_DID, ex
     async with engine.begin() as conn:
         await conn.execute(
             AsyncLabelsModel.__table__.insert().values(
-                src=src, uri=uri, val=val, cts=datetime.now(timezone.utc), exp=exp
+                src=src, uri=uri, val=val, cts=datetime.now(UTC), exp=exp
             )
         )
 
@@ -320,7 +319,7 @@ async def test_async_service_excludes_expired_and_untrusted(
         async_engine,
         'did:plc:asyncuser2',
         'expired',
-        exp=datetime.now(timezone.utc) - timedelta(hours=1),
+        exp=datetime.now(UTC) - timedelta(hours=1),
     )
     await _async_seed(async_engine, 'did:plc:asyncuser2', 'untrusted', src='did:plc:untrusted')
     await _async_seed(async_engine, 'did:plc:asyncuser2', 'live')
@@ -373,7 +372,7 @@ async def test_async_service_cache_ttl_is_none(async_service: AsyncLocalDbLabels
 async def test_async_write_through_label_upserts(
     async_service: AsyncLocalDbLabelsService, async_engine
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     await async_service.write_through_label(
         src=_LABELER_DID, uri='did:plc:wt', val='spam', cid='bafy', cts=now, exp=None
     )
@@ -536,7 +535,7 @@ async def test_cached_empty_read_is_invalidated_by_write_and_delete(
     key = (_entity(uri), None)
     assert not (await cached_service.get_from_service(key)).labels
     await cached_service.write_through_label(
-        src=_LABELER_DID, uri=uri, val='spam', cid=None, cts=datetime.now(timezone.utc), exp=None
+        src=_LABELER_DID, uri=uri, val='spam', cid=None, cts=datetime.now(UTC), exp=None
     )
     assert set((await cached_service.get_from_service(key)).labels) == {'spam'}
     await cached_service.delete_label(src=_LABELER_DID, uri=uri, val='spam')
@@ -554,7 +553,7 @@ async def test_cache_invalidation_failure_does_not_rollback_write(
         uri='did:plc:redisdown',
         val='spam',
         cid=None,
-        cts=datetime.now(timezone.utc),
+        cts=datetime.now(UTC),
         exp=None,
     )
     assert [row.val for row in await async_service._select_rows('did:plc:redisdown')] == ['spam']
@@ -590,7 +589,7 @@ async def test_batch_sql_errors_are_per_uri(async_service, monkeypatch) -> None:
 async def test_cached_expiry_is_rechecked_on_each_read(
     cached_service, async_engine, monkeypatch
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     uri = 'did:plc:expiresincache'
     await _async_seed(async_engine, uri, 'temporary', exp=now + timedelta(minutes=1))
     assert set((await cached_service.get_from_service((_entity(uri), None))).labels) == {'temporary'}
@@ -638,7 +637,7 @@ async def test_stale_select_cannot_refill_after_completed_write(
         await asyncio.wait_for(selected.wait(), timeout=2)
         writer = AsyncLocalDbLabelsService(mock_config, async_engine, LabelCache(fake_async_cache, 60))
         await writer.write_through_label(
-            src=_LABELER_DID, uri=uri, val='new', cid=None, cts=datetime.now(timezone.utc), exp=None
+            src=_LABELER_DID, uri=uri, val='new', cid=None, cts=datetime.now(UTC), exp=None
         )
         resume.set()
         assert not (await asyncio.wait_for(reader, timeout=2)).labels

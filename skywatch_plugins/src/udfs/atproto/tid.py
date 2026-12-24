@@ -1,13 +1,15 @@
 # pattern: Functional Core
-from datetime import timezone
-from typing import Optional
+from datetime import UTC
+from typing import TYPE_CHECKING, Optional
 
 from dateutil import parser as dateutil_parser
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.stdlib.udfs.categories import UdfCategories
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('tid_timestamp')
 
@@ -23,7 +25,7 @@ def _decode_tid_to_microseconds(tid: str) -> int:
     return val >> 10
 
 
-def _tid_to_epoch_seconds(tid: str) -> Optional[int]:
+def _tid_to_epoch_seconds(tid: str) -> int | None:
     if len(tid) != _TID_LENGTH:
         return None
     if not all(c in _TID_CHAR_MAP for c in tid):
@@ -32,17 +34,17 @@ def _tid_to_epoch_seconds(tid: str) -> Optional[int]:
 
 
 class TidTimestampSecondsArguments(ArgumentsBase):
-    tid: Optional[str]
+    tid: str | None
 
 
-class TidTimestampSeconds(UDFBase[TidTimestampSecondsArguments, Optional[int]]):
+class TidTimestampSeconds(UDFBase[TidTimestampSecondsArguments, Optional[int]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
     """Extract the Unix timestamp (seconds) encoded in an AT Protocol TID."""
 
     category = UdfCategories.DATETIME
 
     def execute(
         self, execution_context: ExecutionContext, arguments: TidTimestampSecondsArguments
-    ) -> Optional[int]:
+    ) -> int | None:
         if arguments.tid is None:
             return None
 
@@ -53,7 +55,7 @@ class TidTimestampSeconds(UDFBase[TidTimestampSecondsArguments, Optional[int]]):
             return None
 
 
-def _rkey_from_path(path: str) -> Optional[str]:
+def _rkey_from_path(path: str) -> str | None:
     parts = path.rsplit('/', 1)
     if len(parts) != 2:
         return None
@@ -61,11 +63,11 @@ def _rkey_from_path(path: str) -> Optional[str]:
 
 
 class TidCreatedAtDriftSecondsArguments(ArgumentsBase):
-    record_path: Optional[str]
-    created_at: Optional[str]
+    record_path: str | None
+    created_at: str | None
 
 
-class TidCreatedAtDriftSeconds(UDFBase[TidCreatedAtDriftSecondsArguments, Optional[int]]):
+class TidCreatedAtDriftSeconds(UDFBase[TidCreatedAtDriftSecondsArguments, Optional[int]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
     """Return (createdAt epoch - TID epoch) in seconds.
 
     Accepts the record path (collection/rkey) and extracts the TID from it.
@@ -80,7 +82,7 @@ class TidCreatedAtDriftSeconds(UDFBase[TidCreatedAtDriftSecondsArguments, Option
 
     def execute(
         self, execution_context: ExecutionContext, arguments: TidCreatedAtDriftSecondsArguments
-    ) -> Optional[int]:
+    ) -> int | None:
         if arguments.record_path is None or arguments.created_at is None:
             return None
 
@@ -95,9 +97,9 @@ class TidCreatedAtDriftSeconds(UDFBase[TidCreatedAtDriftSecondsArguments, Option
 
             created_at_dt = dateutil_parser.parse(arguments.created_at)
             if created_at_dt.tzinfo is None:
-                created_at_dt = created_at_dt.replace(tzinfo=timezone.utc)
+                created_at_dt = created_at_dt.replace(tzinfo=UTC)
             else:
-                created_at_dt = created_at_dt.astimezone(timezone.utc)
+                created_at_dt = created_at_dt.astimezone(UTC)
             created_at_seconds = int(created_at_dt.timestamp())
 
             return created_at_seconds - tid_seconds

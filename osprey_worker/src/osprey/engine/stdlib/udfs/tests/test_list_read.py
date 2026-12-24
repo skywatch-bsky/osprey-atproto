@@ -1,7 +1,7 @@
-from typing import Any, List, Optional
+from typing import Any
 
 import pytest
-from osprey.engine.conftest import ExecuteFunction
+from osprey.engine.conftest import ExecuteFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.stdlib.udfs.list_read import ListRead
 from osprey.engine.udf.registry import UDFRegistry
 
@@ -19,7 +19,7 @@ pytestmark = [pytest.mark.use_udf_registry(UDFRegistry.with_udfs(ListRead))]
     ],
 )
 def test_list_read(
-    execute: ExecuteFunction, input: Optional[List[Any]], expected_str: str, index: int
+    execute: ExecuteFunction, input: list[Any] | None, expected_str: str, index: int
 ) -> None:
     data = execute(
         f"""
@@ -37,7 +37,7 @@ def test_list_read(
     ],
 )
 def test_list_read_failures(
-    execute: ExecuteFunction, input_fail: Optional[List[Any]], index_fail: int
+    execute: ExecuteFunction, input_fail: list[Any] | None, index_fail: int
 ) -> None:
     data = execute(
         f"""

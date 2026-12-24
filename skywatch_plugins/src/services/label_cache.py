@@ -3,14 +3,15 @@
 
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from hashlib import sha256
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from shared.cache import AsyncCacheClient
-
+if TYPE_CHECKING:
+    from shared.cache import AsyncCacheClient
 logger = logging.getLogger(__name__)
 
 READ_DEADLINE_SCRIPT = """

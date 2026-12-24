@@ -1,4 +1,5 @@
-from typing import Any, Sequence, Type
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 from osprey.engine.stdlib.udfs.domain_chopper import DomainChopper
 from osprey.engine.stdlib.udfs.domain_tld import DomainTld
@@ -59,12 +60,12 @@ from osprey.engine.stdlib.udfs.time_bucket import (
 from osprey.engine.stdlib.udfs.time_delta import TimeDelta
 from osprey.engine.stdlib.udfs.time_since import TimeSince
 from osprey.engine.stdlib.udfs.verdicts import DeclareVerdict
-from osprey.engine.udf.base import UDFBase
+from osprey.engine.udf.base import UDFBase  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.adaptor.constants import hookimpl_osprey
 
 
 @hookimpl_osprey
-def register_udfs() -> Sequence[Type[UDFBase[Any, Any]]]:
+def register_udfs() -> Sequence[type[UDFBase[Any, Any]]]:
     """
     Registers all stdlib UDFs.
     Does not need to be called directly, as its hook is called by the plugin manager.

@@ -9,7 +9,7 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from osprey.engine.ast.grammar import Source
 from osprey.engine.executor.dependency_chain import DependencyChain
-from osprey.engine.executor.execution_graph import ExecutionGraph
+from osprey.engine.executor.execution_graph import ExecutionGraph  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.executor.execution_plan import (
     ExecutionPlan,
     ExecutionPlanState,
@@ -55,7 +55,7 @@ def build_plan(dag: Dag) -> tuple[ExecutionPlan, tuple[Source, ...], tuple[Depen
             chains[i] for i in dag.sources[sources.index(source)]
         ),
     )
-    return ExecutionPlan.from_graph(cast(ExecutionGraph, graph)), sources, tuple(chains)
+    return ExecutionPlan.from_graph(cast('ExecutionGraph', graph)), sources, tuple(chains)
 
 
 @given(dags())

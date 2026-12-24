@@ -1,5 +1,3 @@
-from typing import Dict, Tuple
-
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.grammar import Load, Name, Source, Store
 
@@ -11,8 +9,8 @@ class NoUnusedLocals(SourceValidator):
     Validates that all locals that are defined are read at least once.
     """
 
-    def validate_source(self, source: 'Source') -> None:
-        seen_locals: Dict[str, Tuple[int, Name]] = {}
+    def validate_source(self, source: Source) -> None:
+        seen_locals: dict[str, tuple[int, Name]] = {}
 
         for name in filter_nodes(source.ast_root, Name, lambda n: n.is_local):
             if isinstance(name.context, Store):

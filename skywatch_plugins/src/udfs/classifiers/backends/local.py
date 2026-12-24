@@ -69,6 +69,7 @@ one malformed value never skips the others.
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -78,9 +79,12 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, Callable, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
-from udfs.classifiers.config import PooledStudentSpec, SequenceClassificationSpec
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from udfs.classifiers.config import PooledStudentSpec, SequenceClassificationSpec
 
 logger = logging.getLogger(__name__)
 
@@ -92,10 +96,8 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     contract forbids observability (logging included) from altering an
     execution's outcome. Never recursively logs its own failure.
     """
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
 _now = time.monotonic
@@ -257,8 +259,8 @@ class LocalScoreResult:
     """
 
     outcome: str
-    score: Optional[float] = None
-    duration: Optional[float] = None
+    score: float | None = None
+    duration: float | None = None
 
 
 def _sequence_artifacts_present(model_dir: str) -> bool:
@@ -296,16 +298,16 @@ class _SequenceIdentity:
     family carries no literal ``num_labels``) and the index of the
     configured primary label."""
 
-    __slots__ = ('label_names', 'label_indices', 'primary_index')
+    __slots__ = ('label_indices', 'label_names', 'primary_index')
 
-    def __init__(self, label_names: Tuple[str, ...], primary_index: int):
+    def __init__(self, label_names: tuple[str, ...], primary_index: int):
         self.label_names = label_names
         self.label_indices = {name: i for i, name in enumerate(label_names)}
         self.primary_index = primary_index
 
 
 def _read_sequence_identity(
-    model_dir: str, expected_sha256: Optional[str] = None, primary_label: str = ''
+    model_dir: str, expected_sha256: str | None = None, primary_label: str = ''
 ) -> _SequenceIdentity:
     """Validate the staged sequence-classification checkpoint before any
     heavy work.
@@ -396,16 +398,14 @@ class _StudentIdentity:
     """Validated identity card of a pooled-student checkpoint: calibrated
     temperature and the lab model id from manifest.json."""
 
-    __slots__ = ('temperature', 'model_id')
+    __slots__ = ('model_id', 'temperature')
 
-    def __init__(self, temperature: float, model_id: Optional[str]):
+    def __init__(self, temperature: float, model_id: str | None):
         self.temperature = temperature
         self.model_id = model_id
 
 
-def _read_student_identity(
-    checkpoint_dir: str, expected_sha256: Optional[str] = None
-) -> _StudentIdentity:
+def _read_student_identity(checkpoint_dir: str, expected_sha256: str | None = None) -> _StudentIdentity:
     """Validate the checkpoint's identity card before any heavy work.
 
     Required files present, temperature finite/positive and identical in
@@ -476,7 +476,7 @@ def _is_finite_number(value: Any) -> bool:
         return False
 
 
-def _temperature_sigmoid(logit: float, temperature: float) -> Optional[float]:
+def _temperature_sigmoid(logit: float, temperature: float) -> float | None:
     """Calibrated probability ``sigmoid(logit / temperature)``.
 
     Returns ``None`` when either input is non-finite (NaN/±Inf/huge ints) or
@@ -501,13 +501,13 @@ class _SequenceModel:
     by ``_build_sequence_model`` (torch present)."""
 
     __slots__ = (
-        '_tokenizer',
         '_model',
+        '_tokenizer',
         '_torch',
-        'label_names',
         'label_indices',
-        'primary_index',
+        'label_names',
         'max_length',
+        'primary_index',
     )
 
     def __init__(
@@ -526,12 +526,12 @@ class _SequenceModel:
         self.primary_index = identity.primary_index
         self.max_length = max_length
 
-    def label_index(self, kind: str) -> Optional[int]:
+    def label_index(self, kind: str) -> int | None:
         """The logits column for a requested kind (a label name), or None
         when the kind is not one of the checkpoint's labels."""
         return self.label_indices.get(kind)
 
-    def score(self, text: str, index: int) -> Optional[float]:
+    def score(self, text: str, index: int) -> float | None:
         """P(label[index]) for one text, or None on a non-finite probability.
 
         Tokenize (truncate at the configured cap), forward under no_grad,
@@ -562,10 +562,10 @@ class _StudentModel:
     temperature. Constructed only by ``_build_student_model`` (torch
     present)."""
 
-    __slots__ = ('_tokenizer', '_model', '_torch', 'temperature', 'model_id')
+    __slots__ = ('_model', '_tokenizer', '_torch', 'model_id', 'temperature')
 
     def __init__(
-        self, tokenizer: Any, model: Any, torch_mod: Any, temperature: float, model_id: Optional[str]
+        self, tokenizer: Any, model: Any, torch_mod: Any, temperature: float, model_id: str | None
     ):
         self._tokenizer = tokenizer
         self._model = model
@@ -573,7 +573,7 @@ class _StudentModel:
         self.temperature = temperature
         self.model_id = model_id
 
-    def score(self, text: str) -> Optional[float]:
+    def score(self, text: str) -> float | None:
         """Calibrated probability for one raw text, or None on a non-finite
         logit.
 
@@ -600,7 +600,7 @@ def _build_sequence_model(
     model_dir: str,
     threads: int,
     primary_label: str,
-    expected_sha256: Optional[str] = None,
+    expected_sha256: str | None = None,
     max_length: int = _DEFAULT_TRUNCATION_MAX_LENGTH,
 ) -> _SequenceModel:
     """Build and load the sequence classifier. All torch/transformers
@@ -642,7 +642,7 @@ def _build_student_model(
     checkpoint_dir: str,
     encoder_dir: str,
     threads: int,
-    expected_sha256: Optional[str] = None,
+    expected_sha256: str | None = None,
 ) -> _StudentModel:
     """Build and load the pooled-student classifier. All torch/transformers
     imports live inside this body. Construction mirrors the lab integration
@@ -715,7 +715,7 @@ class LocalBackend:
         torch_threads: Any = None,
         score_timeout: Any = None,
         max_in_flight: Any = None,
-        model_factory: Optional[Callable[[], Any]] = None,
+        model_factory: Callable[[], Any] | None = None,
     ):
         self.classifier_id = classifier_id
         self.torch_threads = _parse_torch_threads(torch_threads, classifier_id)
@@ -724,21 +724,21 @@ class LocalBackend:
         self._model_factory = model_factory
 
         self._executor_lock = threading.Lock()
-        self._executor_instance: Optional[ThreadPoolExecutor] = None
+        self._executor_instance: ThreadPoolExecutor | None = None
 
         self._admission_lock = threading.Lock()
         self._in_flight = 0
 
         self._load_lock = threading.Lock()
-        self._model: Optional[Any] = None
-        self._model_load_failed_at: Optional[float] = None
-        self._last_load_outcome: Optional[str] = None
+        self._model: Any | None = None
+        self._model_load_failed_at: float | None = None
+        self._last_load_outcome: str | None = None
 
     def _artifacts_present(self) -> bool:
         raise NotImplementedError
 
     @property
-    def kinds(self) -> Optional[Tuple[str, ...]]:
+    def kinds(self) -> tuple[str, ...] | None:
         """Kinds this backend can score, when known without loading.
         ``None`` means unknown-until-loaded (sequence classification derives
         kinds from id2label at load)."""
@@ -789,7 +789,7 @@ class LocalBackend:
             raise NotImplementedError('subclass must provide a model factory')
         return factory()
 
-    def _get_loaded_model(self) -> Tuple[Optional[Any], Optional[str]]:
+    def _get_loaded_model(self) -> tuple[Any | None, str | None]:
         """Return ``(model, load_outcome)``; ``model is None`` iff
         ``load_outcome`` is not None.
 
@@ -862,17 +862,13 @@ class LocalBackend:
         names only — never document content, paths, or credentials)."""
         return type(model).__name__
 
-    def _resolve_and_score(
-        self, model: Any, text: str, kind: Optional[str]
-    ) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(self, model: Any, text: str, kind: str | None) -> tuple[str, float | None]:
         """Resolve ``kind`` against the loaded model and score. Returns
         ``(OUTCOME_SKIPPED_INVALID_KIND, None)`` for a kind the loaded model
         cannot answer; any exception propagates for the wrapper to classify."""
         raise NotImplementedError
 
-    def _worker_execute(
-        self, text: str, kind: Optional[str]
-    ) -> Tuple[str, Optional[float], Optional[float]]:
+    def _worker_execute(self, text: str, kind: str | None) -> tuple[str, float | None, float | None]:
         """Thread-side worker wrapper: load (single-flight) + score.
 
         Returns a structured ``(outcome, score, duration)`` result and
@@ -935,11 +931,11 @@ class LocalBackend:
         finally:
             self._release()
 
-    def _loaded_kind_names(self, model: Any) -> Tuple[str, ...]:
+    def _loaded_kind_names(self, model: Any) -> tuple[str, ...]:
         """Kind names the loaded model can answer (for diagnostics logs)."""
         return ()
 
-    async def evaluate(self, text: str, kind: Optional[str] = None) -> LocalScoreResult:
+    async def evaluate(self, text: str, kind: str | None = None) -> LocalScoreResult:
         """Score ``text`` (optionally a non-primary ``score_kind``), fail-open.
 
         Guard order: presence guard (zero side effects — no admission, no
@@ -969,7 +965,7 @@ class LocalBackend:
             outcome, score, duration = await asyncio.wait_for(
                 asyncio.shield(inner), timeout=self.score_timeout
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             return LocalScoreResult(OUTCOME_INFERENCE_TIMEOUT)
         except asyncio.CancelledError:
             raise
@@ -994,7 +990,7 @@ class SequenceClassificationBackend(LocalBackend):
     def __init__(
         self,
         spec: SequenceClassificationSpec,
-        model_factory: Optional[Callable[[], Any]] = None,
+        model_factory: Callable[[], Any] | None = None,
     ):
         super().__init__(
             spec.classifier_id,
@@ -1022,21 +1018,19 @@ class SequenceClassificationBackend(LocalBackend):
         return _sequence_artifacts_present(self.model_dir)
 
     @property
-    def kinds(self) -> Optional[Tuple[str, ...]]:
+    def kinds(self) -> tuple[str, ...] | None:
         model = self._model
         if model is None:
             return None
         return model.label_names
 
-    def _resolve_and_score(
-        self, model: Any, text: str, kind: Optional[str]
-    ) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(self, model: Any, text: str, kind: str | None) -> tuple[str, float | None]:
         index = model.primary_index if kind is None else model.label_index(kind)
         if index is None:
             return OUTCOME_SKIPPED_INVALID_KIND, None
         return OUTCOME_SCORE, model.score(text, index)
 
-    def _loaded_kind_names(self, model: Any) -> Tuple[str, ...]:
+    def _loaded_kind_names(self, model: Any) -> tuple[str, ...]:
         return model.label_names
 
     def _describe_model(self, model: Any) -> str:
@@ -1051,7 +1045,7 @@ class PooledStudentBackend(LocalBackend):
     def __init__(
         self,
         spec: PooledStudentSpec,
-        model_factory: Optional[Callable[[], Any]] = None,
+        model_factory: Callable[[], Any] | None = None,
     ):
         super().__init__(
             spec.classifier_id,
@@ -1075,17 +1069,15 @@ class PooledStudentBackend(LocalBackend):
         return _student_artifacts_present(self.checkpoint_dir, self.encoder_dir)
 
     @property
-    def kinds(self) -> Optional[Tuple[str, ...]]:
+    def kinds(self) -> tuple[str, ...] | None:
         return (POOLED_STUDENT_KIND,)
 
-    def _resolve_and_score(
-        self, model: Any, text: str, kind: Optional[str]
-    ) -> Tuple[str, Optional[float]]:
+    def _resolve_and_score(self, model: Any, text: str, kind: str | None) -> tuple[str, float | None]:
         if kind is not None and kind != POOLED_STUDENT_KIND:
             return OUTCOME_SKIPPED_INVALID_KIND, None
         return OUTCOME_SCORE, model.score(text)
 
-    def _loaded_kind_names(self, model: Any) -> Tuple[str, ...]:
+    def _loaded_kind_names(self, model: Any) -> tuple[str, ...]:
         return (POOLED_STUDENT_KIND,)
 
     def _describe_model(self, model: Any) -> str:

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import AbstractSet, Any, Tuple, TypeVar, Union
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
-from typing_extensions import Protocol, TypeAlias
+if TYPE_CHECKING:
+    from collections.abc import Set as AbstractSet
 
 T = TypeVar('T')
 T_contra = TypeVar('T_contra', contravariant=True)
@@ -11,7 +12,7 @@ VT_co = TypeVar('VT_co', covariant=True)
 
 
 class SupportsItems(Protocol[KT_co, VT_co]):
-    def items(self) -> AbstractSet[Tuple[KT_co, VT_co]]:
+    def items(self) -> AbstractSet[tuple[KT_co, VT_co]]:
         pass
 
 
@@ -36,5 +37,5 @@ class SupportsAllComparisons(
 ): ...
 
 
-SupportsRichComparison: TypeAlias = Union[SupportsDunderLT[Any], SupportsDunderGT[Any]]
+type SupportsRichComparison = SupportsDunderLT[Any] | SupportsDunderGT[Any]
 SupportsRichComparisonT = TypeVar('SupportsRichComparisonT', bound=SupportsRichComparison)

@@ -1,4 +1,4 @@
-from osprey.engine.language_types.time_delta import TimeDeltaT
+from osprey.engine.language_types.time_delta import TimeDeltaT  # noqa: TC002  # runtime-resolved argument annotation
 from osprey.worker.lib.snowflake import Snowflake
 
 from ._prelude import ArgumentsBase, ConstExpr, ExecutionContext, UDFBase, ValidationContext
@@ -15,7 +15,7 @@ class GetTimedeltaBucket(UDFBase[TimedeltaArguments, int]):
 
     category = UdfCategories.DATETIME
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: TimedeltaArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: TimedeltaArguments):
         super().__init__(validation_context, arguments)
 
         if arguments.granularity_seconds.value < 3600:
@@ -40,7 +40,7 @@ class GetTimestampBucket(UDFBase[TimestampArguments, int]):
 
     category = UdfCategories.DATETIME
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: TimestampArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: TimestampArguments):
         super().__init__(validation_context, arguments)
         if arguments.granularity_seconds.value < 3600:
             validation_context.add_error(
@@ -63,7 +63,7 @@ class GetSnowflakeBucket(UDFBase[SnowflakeArguments, int]):
 
     category = UdfCategories.DATETIME
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: SnowflakeArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: SnowflakeArguments):
         super().__init__(validation_context, arguments)
         if arguments.granularity_seconds.value < 3600:
             validation_context.add_error(

@@ -1,9 +1,9 @@
-from typing import Any, Dict, TypeVar
+from typing import Any, TypeVar
 
 from jsonpath_rw import JSONPath, parse
 from osprey.engine.executor.execution_context import ExpectedUdfException
-from osprey.engine.udf.arguments import ConstExpr
-from osprey.engine.udf.rvalue_type_checker import RValueTypeChecker
+from osprey.engine.udf.arguments import ConstExpr  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.udf.rvalue_type_checker import RValueTypeChecker  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.type_helpers import to_display_str
 
 
@@ -43,7 +43,7 @@ _T = TypeVar('_T')
 
 def get_from_data(
     expr: JSONPath,
-    data: Dict[str, object],
+    data: dict[str, object],
     required: bool,
     coerce_type: bool,
     rvalue_type_checker: RValueTypeChecker,

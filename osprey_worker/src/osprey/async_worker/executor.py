@@ -12,21 +12,21 @@ they must be ported to AsyncUDFBase.
 import asyncio
 import os
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from typing import Any
 
 import sentry_sdk
 from ddtrace import tracer
-from ddtrace.trace import Span as TracerSpan
+from ddtrace.trace import Span as TracerSpan  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.async_worker.adaptor.interfaces import AsyncBatchableUDFBase, AsyncUDFBase
-from osprey.engine.ast.grammar import ASTNode
+from osprey.engine.ast.grammar import ASTNode  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.executor.custom_extracted_features import (
     ActionIdExtractedFeature,
     ErrorCountExtractedFeature,
     SampleRateExtractedFeature,
     TimestampExtractedFeature,
 )
-from osprey.engine.executor.dependency_chain import DependencyChain
+from osprey.engine.executor.dependency_chain import DependencyChain  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.executor.execution_context import (
     Action,
     ExecutionContext,
@@ -36,11 +36,11 @@ from osprey.engine.executor.execution_context import (
     NodeFailurePropagationException,
     NodeResult,
 )
-from osprey.engine.executor.execution_graph import ExecutionGraph
+from osprey.engine.executor.execution_graph import ExecutionGraph  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.executor.node_executor.call_executor import CallExecutor
-from osprey.engine.executor.udf_execution_helpers import UDFHelpers
+from osprey.engine.executor.udf_execution_helpers import UDFHelpers  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.stdlib.udfs.json_utils import MissingJsonPath
-from osprey.engine.udf.arguments import ArgumentsBase
+from osprey.engine.udf.arguments import ArgumentsBase  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.base import BatchableUDFBase
 from osprey.worker.lib.instruments import metrics
 from osprey.worker.lib.osprey_shared.logging import get_logger
@@ -102,12 +102,12 @@ def _record_udf_metric(
 ) -> None:
     """Emit UDF execution metrics. Shared by sync and async paths."""
     if execution_result.is_ok():
-        metrics.increment('udf_execution', tags=metric_tags + ['exc_name:none', 'result:success'])
+        metrics.increment('udf_execution', tags=[*metric_tags, 'exc_name:none', 'result:success'])
     elif not _is_spammy_exception(caught_exception):
         exc_name = caught_exception.__class__.__name__
         metrics.increment(
             'udf_execution',
-            tags=metric_tags + [f'exc_name:{exc_name}', 'result:unexpected_failure'],
+            tags=[*metric_tags, f'exc_name:{exc_name}', 'result:unexpected_failure'],
         )
         sentry_sdk.capture_exception(caught_exception)
 
@@ -189,12 +189,11 @@ def _execute_legacy_batch_sync(
         assert len(results) == num_executions
     except Exception as e:
         if not isinstance(e, NodeFailurePropagationException):
-            for n in nodes:
-                error_info_.append(NodeErrorInfo(e, n))
+            error_info_.extend(NodeErrorInfo(e, n) for n in nodes)
         if not _is_spammy_exception(e):
             metrics.increment(
                 'udf_execution_batch',
-                tags=metric_tags + [f'exc_name:{e.__class__.__name__}', 'result:unexpected_failure'],
+                tags=[*metric_tags, f'exc_name:{e.__class__.__name__}', 'result:unexpected_failure'],
             )
         return [Err(None)] * num_executions
 
@@ -235,7 +234,7 @@ async def _execute_async_udf(
     async with semaphore:
         call_executor: CallExecutor = chain.executor  # type: ignore
         udf: AsyncUDFBase[Any, Any] = call_executor._udf  # type: ignore
-        metric_tags = _get_metric_tags(context) + [f'udf:{udf.__class__.__name__}']
+        metric_tags = [*_get_metric_tags(context), f'udf:{udf.__class__.__name__}']
 
         caught_exception: Exception | None = None
         execution_result: NodeResult = _UNSET_RESULT
@@ -289,12 +288,11 @@ async def _execute_async_batch(
             assert len(results) == num_executions
         except Exception as e:
             if not isinstance(e, NodeFailurePropagationException):
-                for n in nodes:
-                    error_info_.append(NodeErrorInfo(e, n))
+                error_info_.extend(NodeErrorInfo(e, n) for n in nodes)
             if not _is_spammy_exception(e):
                 metrics.increment(
                     'udf_execution_batch',
-                    tags=metric_tags + [f'exc_name:{e.__class__.__name__}', 'result:unexpected_failure'],
+                    tags=[*metric_tags, f'exc_name:{e.__class__.__name__}', 'result:unexpected_failure'],
                 )
             return [Err(None)] * num_executions
 
@@ -307,8 +305,8 @@ async def _execute_async_batch(
                     exc_name = result.value.__class__.__name__
                     metrics.increment(
                         'udf_execution',
-                        tags=metric_tags
-                        + [
+                        tags=[
+                            *metric_tags,
                             f'udf:{udf.__class__.__name__}',
                             f'exc_name:{exc_name}',
                             'result:unexpected_failure',
@@ -320,15 +318,19 @@ async def _execute_async_batch(
                 type_checked_results.append(Ok(udf.check_result_type(result.value)))
                 metrics.increment(
                     'udf_execution',
-                    tags=metric_tags
-                    + [f'udf:{udf.__class__.__name__}', 'exc_name:none', 'result:success'],
+                    tags=[
+                        *metric_tags,
+                        f'udf:{udf.__class__.__name__}',
+                        'exc_name:none',
+                        'result:success',
+                    ],
                 )
             except Exception as e:
                 if not isinstance(e, NodeFailurePropagationException):
                     error_info_.append(NodeErrorInfo(e, node))
                 type_checked_results.append(Err(None))
 
-        metrics.increment('udf_execution_batch', tags=metric_tags + ['exc_name:none', 'result:success'])
+        metrics.increment('udf_execution_batch', tags=[*metric_tags, 'exc_name:none', 'result:success'])
         return type_checked_results
 
 
@@ -377,13 +379,16 @@ async def _enqueue_batches(
     new_batch_tasks: dict[asyncio.Task[Sequence[NodeResult]], Sequence[DependencyChain]] = {}
     pre_resolved_by_chain: dict[DependencyChain, ArgumentsBase] = {}
 
-    for _, chains_and_args in batch_chains.items():
+    for chains_and_args in batch_chains.values():
         if len(chains_and_args) < 2:
-            for chain, resolved_arguments, _ in chains_and_args:
-                if isinstance(chain.executor, CallExecutor) and isinstance(
-                    chain.executor._udf, AsyncBatchableUDFBase
-                ):
-                    pre_resolved_by_chain[chain] = resolved_arguments
+            pre_resolved_by_chain.update(
+                {
+                    chain: resolved_arguments
+                    for chain, resolved_arguments, _ in chains_and_args
+                    if isinstance(chain.executor, CallExecutor)
+                    and isinstance(chain.executor._udf, AsyncBatchableUDFBase)
+                }
+            )
             continue
 
         chains, _resolved_args, args = zip(*chains_and_args)

@@ -1,7 +1,11 @@
 from typing import Any
 
 import pytest
-from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    CheckFailureFunction,
+    ExecuteFunction,  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,
+)
 
 
 def test_num_literal(execute: ExecuteFunction) -> None:

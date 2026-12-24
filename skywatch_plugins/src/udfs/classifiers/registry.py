@@ -24,7 +24,6 @@ are carried as names only. The credentials themselves are resolved through
 import logging
 import os
 import threading
-from typing import Union
 
 import yaml
 from udfs.classifiers.config import (
@@ -38,7 +37,7 @@ logger = logging.getLogger(__name__)
 RULES_PATH = os.getenv('OSPREY_RULES_PATH', 'example_rules/')
 
 _lock = threading.Lock()
-_specs: Union[dict[str, ClassifierSpec], None] = None
+_specs: dict[str, ClassifierSpec] | None = None
 
 
 def _load() -> dict[str, ClassifierSpec]:
@@ -46,7 +45,7 @@ def _load() -> dict[str, ClassifierSpec]:
     global _specs
     path = f'{RULES_PATH}config/classifiers.yaml'
     try:
-        with open(path, 'r') as f:
+        with open(path) as f:
             data = yaml.safe_load(f)
     except FileNotFoundError:
         logger.info('no classifiers config at %s; classifier registry is empty', path)
@@ -78,7 +77,7 @@ def _load() -> dict[str, ClassifierSpec]:
     return _specs
 
 
-def get_spec(classifier_id: str) -> Union[ClassifierSpec, None]:
+def get_spec(classifier_id: str) -> ClassifierSpec | None:
     """Return the parsed spec for ``classifier_id``, or None when the id is
     unknown, its entry was rejected at parse, or no config exists at all."""
     with _lock:

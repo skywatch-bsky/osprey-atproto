@@ -5,7 +5,6 @@ no live network. Covers the positional-output contract, HEAD→GET fallback,
 cache hit/miss/write-only-on-change, and non-shortener passthrough.
 """
 
-import asyncio
 from unittest.mock import MagicMock
 
 import pytest
@@ -139,7 +138,7 @@ async def test_unchanged_resolution_is_not_cached(cache, http, shortener_list):
 
 async def test_transport_errors_fail_open(cache, http, shortener_list):
     http._head_exc = RuntimeError('down')
-    http._get_exc = asyncio.TimeoutError()
+    http._get_exc = TimeoutError()
     args = _args(['https://t.co/x'])
 
     udf = ru.ResolveShortenedUrls(MagicMock(), args)

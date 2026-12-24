@@ -1,15 +1,19 @@
 # pattern: Imperative Shell
 import copy
 from contextlib import contextmanager
-from typing import Any, Dict, Generator
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-from osprey.engine.language_types.entities import EntityT
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelState
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.storage.labels import LabelsServiceBase
 from services.ozone_client import OzoneClient
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from osprey.engine.language_types.entities import EntityT
+    from osprey.worker.lib.config import Config
 
 logger = get_logger('ozone_labels_service')
 
@@ -36,9 +40,7 @@ class OzoneLabelsService(LabelsServiceBase):
         return self._client.get_did_labels(did=entity_key)
 
     @contextmanager
-    def read_modify_write_labels_atomically(
-        self, entity: EntityT[Any]
-    ) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels]:
         """Update an entity's labels in Ozone."""
 
         entity_key = str(entity.id)
@@ -75,5 +77,5 @@ class OzoneLabelsService(LabelsServiceBase):
 
 
 def create_empty_entity_labels():
-    labels: Dict[str, LabelState] = {}
+    labels: dict[str, LabelState] = {}
     return EntityLabels(labels=labels)

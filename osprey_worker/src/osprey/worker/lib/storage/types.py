@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING, Type, TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 if TYPE_CHECKING:
     from sqlalchemy.sql.type_api import TypeEngine
@@ -6,7 +6,7 @@ if TYPE_CHECKING:
     _T = TypeVar('_T')
 
     class Enum(TypeEngine[_T]):
-        def __init__(self, enum: Type[_T], name: str = ..., create_type: bool = ...) -> None: ...
+        def __init__(self, enum: type[_T], name: str = ..., create_type: bool = ...) -> None: ...
 
 
 else:

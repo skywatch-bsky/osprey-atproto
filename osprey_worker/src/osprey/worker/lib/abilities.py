@@ -1,21 +1,15 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import asdict
 from datetime import datetime
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     ClassVar,
-    Dict,
-    Generic,
-    List,
-    Optional,
-    Set,
-    Type,
+    Final,
     TypeVar,
-    Union,
 )
 
 from osprey.engine.language_types.entities import EntityT
@@ -23,7 +17,6 @@ from osprey.worker.lib.osprey_shared.labels import LabelStatus
 from pydantic import BaseModel, root_validator, validator
 from pydantic.dataclasses import dataclass
 from pydantic.generics import GenericModel
-from typing_extensions import Final
 
 AbilityT = TypeVar('AbilityT', bound='Ability[Any, Any]')
 
@@ -35,10 +28,10 @@ class AbilityRegistry:
     sets `ability.class_name` on registration
     """
 
-    registry: Dict[str, Type[Ability[Any, Any]]] = {}
+    registry: dict[str, type[Ability[Any, Any]]] = {}  # noqa: RUF012  # class-level registry; preserving existing attribute semantics  # noqa: RUF012  # class-level registry; preserving existing attribute semantics
 
-    def register(self, name: str) -> Callable[[Type[AbilityT]], Type[AbilityT]]:
-        def inner_wrapper(wrapped_class: Type[AbilityT]) -> Type[AbilityT]:
+    def register(self, name: str) -> Callable[[type[AbilityT]], type[AbilityT]]:
+        def inner_wrapper(wrapped_class: type[AbilityT]) -> type[AbilityT]:
             assert name not in self.registry, f'Two abilities are registered to the same name: {name}'
             wrapped_class.class_name = name
             self.registry[name] = wrapped_class
@@ -46,7 +39,7 @@ class AbilityRegistry:
 
         return inner_wrapper
 
-    def get_ability_model(self, name: str) -> Type[Ability[Any, Any]]:
+    def get_ability_model(self, name: str) -> type[Ability[Any, Any]]:
         return self.registry[name]
 
 
@@ -74,7 +67,7 @@ class HashableEntityKey(ExplicitHash):
 
 
 ModelT = TypeVar('ModelT', bound=BaseModel)
-ItemT = TypeVar('ItemT', bound=Union[int, str, ExplicitHash])
+ItemT = TypeVar('ItemT', bound=int | str | ExplicitHash)
 
 
 # Note:
@@ -83,7 +76,7 @@ ItemT = TypeVar('ItemT', bound=Union[int, str, ExplicitHash])
 # in the temporary_ability_tokens table will be out-of-date with the new validation after deploy.
 # To fix this, simply truncate the temporary_ability_tokens table after deploying a change involving
 # ability validation.
-class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
+class Ability[ModelT: BaseModel, ItemT: int | str | ExplicitHash](ABC, GenericModel):
     """
     Represents a specific ability with optional `allowances` OR `disallowances` that a user can have.
     Abilities cannot have allowances AND disallowances.
@@ -91,9 +84,9 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
 
     class_name: ClassVar[str]
     name: str
-    allow_all: Optional[bool] = None
-    allow_specific: Optional[Set[ItemT]] = None
-    allow_all_except: Optional[Set[ItemT]] = None
+    allow_all: bool | None = None
+    allow_specific: set[ItemT] | None = None
+    allow_all_except: set[ItemT] | None = None
 
     class Config:
         allow_population_by_field_name = True
@@ -117,9 +110,9 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
 
     @root_validator
     def ability_root_validator(cls, values: Any) -> Any:
-        allow_all_value: Optional[bool] = values.get('allow_all')
-        allow_all_except_value: Optional[Set[ItemT]] = values.get('allow_all_except')
-        allow_specific_value: Optional[Set[ItemT]] = values.get('allow_specific')
+        allow_all_value: bool | None = values.get('allow_all')
+        allow_all_except_value: set[ItemT] | None = values.get('allow_all_except')
+        allow_specific_value: set[ItemT] | None = values.get('allow_specific')
         if allow_all_value is None and allow_all_except_value is None and allow_specific_value is None:
             raise ValueError('`allow_all`, `allow_all_except`, and `allow_specific` cannot all be None')
         if allow_all_value is not None and allow_all_value is False:
@@ -146,7 +139,7 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
         return values
 
     @classmethod
-    def validate(cls: Type[Ability[Any, Any]], value: Any) -> Ability[Any, Any]:
+    def validate(cls: type[Ability[Any, Any]], value: Any) -> Ability[Any, Any]:
         if isinstance(value, Ability):
             return value
         if isinstance(value, dict):
@@ -161,7 +154,7 @@ class Ability(ABC, GenericModel, Generic[ModelT, ItemT]):
         raise ValueError(f'Could not validate `Ability` `{cls.__name__}` with `{value}`')
 
 
-class QueryFilterAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
+class QueryFilterAbility[ModelT: BaseModel, ItemT: int | str | ExplicitHash](Ability[ModelT, ItemT]):
     """
     A type of ability which will be used to create a query filter from its allowances
     """
@@ -170,7 +163,7 @@ class QueryFilterAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
         return True
 
     @abstractmethod
-    def _get_query_filter(self) -> Optional[Dict[str, Any]]:
+    def _get_query_filter(self) -> dict[str, Any] | None:
         raise NotImplementedError()
 
 
@@ -181,7 +174,7 @@ Start DataCensorAbility classes
 
 @dataclass(unsafe_hash=True)
 class DictPath:
-    action_name: Optional[str]
+    action_name: str | None
     path: str
     is_star_path: bool
 
@@ -282,14 +275,14 @@ Text used by DataCensorAbility to censor the leaf nodes with
 CENSOR_TEXT: Final[str] = '[CENSORED]'
 
 
-class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
+class DataCensorAbility[ModelT: BaseModel, ItemT: int | str | ExplicitHash](Ability[ModelT, ItemT]):
     """
     A type of ability which will be used to censor data requested for osprey UI
     """
 
     if TYPE_CHECKING:
-        allow_specific: Optional[Set[ItemT]]
-        allow_all_except: Optional[Set[ItemT]]
+        allow_specific: set[ItemT] | None
+        allow_all_except: set[ItemT] | None
 
     def _request_is_allowed(self, input_model: BaseModel) -> bool:
         return True
@@ -306,21 +299,21 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
 
     @classmethod
     def censor_all_leafs(
-        cls, data: Dict[str, Any], json_path_exceptions: Optional[Set[DictPath]] = None
-    ) -> Dict[str, Any]:
+        cls, data: dict[str, Any], json_path_exceptions: set[DictPath] | None = None
+    ) -> dict[str, Any]:
         """
         This method censors all of `data`, excluding any paths in `json_path_exceptions`
         """
         json_path_exceptions = json_path_exceptions or set()
         if any(path.is_star_path for path in json_path_exceptions):
             return data
-        for key in data.keys():
+        for key in data:
             cls.censor_leafs(data, key, json_path_exceptions=json_path_exceptions)
         return data
 
     @staticmethod
     def censor_leafs(
-        data: Dict[str, Any], field: str, json_path_exceptions: Optional[Set[DictPath]] = None
+        data: dict[str, Any], field: str, json_path_exceptions: set[DictPath] | None = None
     ) -> None:
         """
         This method recursively censors all leaf values beneath data[field].
@@ -336,8 +329,8 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
             return
 
         def _recursively_censor_leafs(
-            node: Any, json_path_exceptions: Set[DictPath], current_path: DictPath
-        ) -> Optional[Any]:
+            node: Any, json_path_exceptions: set[DictPath], current_path: DictPath
+        ) -> Any | None:
             """
             This method recursively censors all leaf values beneath the given `node`.
             Any leafs matching the `json_path_exceptions` will be skipped (uncensored).
@@ -366,7 +359,7 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
         start_path = DictPath(field)
         data[field] = _recursively_censor_leafs(data[field], json_path_exceptions, start_path)
 
-    def censor_data(self, data: Dict[str, Any], action_name: str) -> Dict[str, Any]:
+    def censor_data(self, data: dict[str, Any], action_name: str) -> dict[str, Any]:
         """
         A method that takes a Dict and outputs a censored version based on the
         ability's permissions/allowances.
@@ -374,7 +367,7 @@ class DataCensorAbility(Ability[ModelT, ItemT], Generic[ModelT, ItemT]):
 
         if self.allow_all_except:
 
-            def _censor_at_path(data: Dict[str, Any], path: DictPath) -> None:
+            def _censor_at_path(data: dict[str, Any], path: DictPath) -> None:
                 """
                 Recursively censors all leaf values at the provided `path`
                 """
@@ -449,7 +442,7 @@ class _MarkerAbilityAllowance(ExplicitHash):
         return 0
 
 
-def make_marker_ability() -> Type[Ability[_MarkerAbilityModel, _MarkerAbilityAllowance]]:
+def make_marker_ability() -> type[Ability[_MarkerAbilityModel, _MarkerAbilityAllowance]]:
     """Creates a class for an Ability that is only intended to be used to check wholesale whether the user has that
     ability or not."""
 
@@ -460,7 +453,7 @@ def make_marker_ability() -> Type[Ability[_MarkerAbilityModel, _MarkerAbilityAll
             return True
 
         @root_validator(allow_reuse=True)
-        def root_validator(cls, values: Dict[str, object]) -> Dict[str, object]:
+        def root_validator(cls, values: dict[str, object]) -> dict[str, object]:
             assert values['allow_all'], (
                 f'Marker ability {values["name"]} must have `allow_all` set to `true`'
             )
@@ -477,18 +470,18 @@ class EntityLabelMutation(BaseModel):
     label_name: str
     status: LabelStatus
     reason: str
-    expires_at: Optional[datetime]
+    expires_at: datetime | None
 
 
 class ManualEntityLabelMutationRequest(BaseModel):
     entity: EntityT[str]
-    mutations: List[EntityLabelMutation]
+    mutations: list[EntityLabelMutation]
 
 
 class EventQueryBase(BaseModel):
     # Request model for the event-viewing abilities; only `.entity.id` /
     # `.entity.type` are read by `_request_is_allowed`.
-    entity: Optional[EntityT[str]] = None
+    entity: EntityT[str] | None = None
 
 
 @register_ability('CAN_VIEW_LABELS_FOR_ENTITY')
@@ -533,7 +526,7 @@ class CanViewEventsByEntity(Ability[EventQueryBase, HashableEntityKey]):
 
 @register_ability('CAN_VIEW_EVENTS_BY_ACTION')
 class CanViewEventsByAction(QueryFilterAbility[EventQueryBase, str]):
-    def _get_query_filter(self) -> Optional[Dict[str, Any]]:
+    def _get_query_filter(self) -> dict[str, Any] | None:
         if self.allow_all:
             return None
 

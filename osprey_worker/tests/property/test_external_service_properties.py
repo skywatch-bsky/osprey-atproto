@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import Counter
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from unittest.mock import patch

@@ -13,8 +13,10 @@ and the failure names the stall rather than hanging the suite.
 """
 
 import asyncio
+import contextlib
+import itertools
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import pytest
 
@@ -32,8 +34,8 @@ class FakeAsyncCacheClient:
 
     def __init__(self, *, initialized: bool = True) -> None:
         self.initialized = initialized
-        self.values: Dict[str, Any] = {}
-        self.windows: Dict[str, List[Tuple[float, float]]] = {}
+        self.values: dict[str, Any] = {}
+        self.windows: dict[str, list[tuple[float, float]]] = {}
         self._now = time.monotonic
         self.raw_values: dict[str, tuple[bytes, float]] = {}
         self.ops: list[tuple[Any, ...]] = []
@@ -134,7 +136,7 @@ class FakeAsyncCacheClient:
         self,
         key: str,
         window_seconds: float,
-        max_ttl_seconds: Optional[float] = None,
+        max_ttl_seconds: float | None = None,
         max_events_cap: int = 10_000,
     ) -> int:
         await asyncio.sleep(0)
@@ -189,21 +191,19 @@ async def run_responsive(awaitable: Any, *, timeout: float = 2.0) -> Any:
     result: Any = None
     try:
         result = await asyncio.wait_for(awaitable, timeout=timeout)
-    except BaseException as exc:  # noqa: BLE001 — re-raised after diagnosis
+    except BaseException as exc:
         op_error = exc
     finally:
         heartbeat.cancel()
-        try:
+        with contextlib.suppress(asyncio.CancelledError):
             await heartbeat
-        except asyncio.CancelledError:
-            pass
     beats.append(loop.time())
 
     elapsed = loop.time() - started
     ticks = len(beats) - 1
     min_expected = max(1, int(elapsed / 0.05))
     starved = ticks < min_expected
-    max_gap = max((b - a for a, b in zip(beats, beats[1:])), default=0.0)
+    max_gap = max((b - a for a, b in itertools.pairwise(beats)), default=0.0)
     if max_gap > 0.1:
         starved = True
 

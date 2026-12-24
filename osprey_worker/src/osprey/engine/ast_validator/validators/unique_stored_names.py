@@ -1,16 +1,15 @@
 from collections import defaultdict
-from typing import TYPE_CHECKING, DefaultDict, Dict, List
+from typing import TYPE_CHECKING
 
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.grammar import Name, Span, Store
 
 from ..base_validator import BaseValidator, HasResult
 
+IdentifierIndex = dict[str, Span]
+
 if TYPE_CHECKING:
     from ..validation_context import ValidationContext
-
-
-IdentifierIndex = Dict[str, Span]
 
 
 class UniqueStoredNames(BaseValidator, HasResult[IdentifierIndex]):
@@ -18,13 +17,13 @@ class UniqueStoredNames(BaseValidator, HasResult[IdentifierIndex]):
     Validates that stored names across all source files are unique.
     """
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
         self.identifier_index: IdentifierIndex = {}
 
     def run(self) -> None:
-        stored_global_names: DefaultDict[str, List[Span]] = defaultdict(list)
-        stored_local_names_by_file: DefaultDict[str, DefaultDict[str, List[Span]]] = defaultdict(
+        stored_global_names: defaultdict[str, list[Span]] = defaultdict(list)
+        stored_local_names_by_file: defaultdict[str, defaultdict[str, list[Span]]] = defaultdict(
             lambda: defaultdict(list)
         )
         for source in self.context.sources:

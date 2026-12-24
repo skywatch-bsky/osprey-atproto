@@ -1,4 +1,5 @@
-from typing import Any, Callable, List
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
@@ -9,11 +10,11 @@ from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotate
 )
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 from osprey.engine.ast_validator.validators.variables_must_be_defined import VariablesMustBeDefined
-from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction
+from osprey.engine.conftest import CheckFailureFunction, RunValidationFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.query_language import parse_query_to_validated_ast
-from osprey.engine.query_language.tests.conftest import MakeRulesSourcesFunction
+from osprey.engine.query_language.tests.conftest import MakeRulesSourcesFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_standard_rules_validators(),
     pytest.mark.use_validators(
         [

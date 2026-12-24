@@ -22,14 +22,16 @@ upstream of this design — unchanged from the sync sink before it.
 
 import asyncio
 from datetime import datetime
-from typing import Any, Dict, List, Set
+from typing import TYPE_CHECKING, Any
 
 import clickhouse_connect
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
-from osprey.engine.executor.execution_context import ExecutionResult
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from shared.metrics import prom_metrics
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionResult
+    from osprey.worker.lib.config import Config
 
 logger = get_logger('async_clickhouse_execution_results_sink')
 
@@ -54,7 +56,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         self._ch_table = ch_table
         self._ch_batch_size = ch_batch_size
 
-        self._ch_conn_kwargs: Dict[str, Any] = {
+        self._ch_conn_kwargs: dict[str, Any] = {
             'host': ch_host,
             'port': ch_port,
             'username': ch_user,
@@ -62,14 +64,14 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
         }
         self._ch_client = None
 
-        self._batch: List[Dict[str, Any]] = []
+        self._batch: list[dict[str, Any]] = []
         self._batch_lock = asyncio.Lock()
         self._schema_lock = asyncio.Lock()
         self._inflight: set = set()
 
-        self._known_columns: Set[str] | None = None
-        self._array_columns: Set[str] = set()
-        self._column_types: Dict[str, str] = {}
+        self._known_columns: set[str] | None = None
+        self._array_columns: set[str] = set()
+        self._column_types: dict[str, str] = {}
 
     async def _client(self):
         """Awaitable client construction, double-checked under the schema lock.
@@ -88,7 +90,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
 
     async def push(self, result: ExecutionResult) -> None:
         """Add result to batch and insert when the batch is full."""
-        row: Dict[str, Any] = {}
+        row: dict[str, Any] = {}
         row.update(result.extracted_features)
 
         batch_to_flush = None
@@ -145,7 +147,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             await self._ch_client.close()
             self._ch_client = None
 
-    async def _flush_batch(self, batch: List[Dict[str, Any]]) -> None:
+    async def _flush_batch(self, batch: list[dict[str, Any]]) -> None:
         """Start the insert as a supervised task and hand row ownership to it.
 
         On budget expiry the task is NOT cancelled: on the native aiohttp
@@ -161,19 +163,19 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
 
         status = 'error'
         start_time = datetime.now()
-        insert_task: 'asyncio.Task[Any] | None' = None
+        insert_task: asyncio.Task[Any] | None = None
 
         try:
             client = await self._client()
             await self._ensure_schema(batch, client)
 
-            all_fields: Set[str] = set()
+            all_fields: set[str] = set()
             for row in batch:
                 all_fields.update(row.keys())
 
-            col_names: List[str] = sorted(self._known_columns or set())
+            col_names: list[str] = sorted(self._known_columns or set())
 
-            data_rows: List[List[Any]] = []
+            data_rows: list[list[Any]] = []
             for row in batch:
                 data_row = []
                 for col in col_names:
@@ -201,7 +203,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
                 await asyncio.wait_for(asyncio.shield(insert_task), timeout=self.timeout)
                 status = 'ok'
                 logger.info(f'Inserted {len(batch)} rows into ClickHouse')
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 status = 'deferred'
                 logger.warning(
                     f'Insert deferred after {self.timeout}s budget; {len(batch)} rows owned by the in-flight task'
@@ -228,7 +230,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             prom_metrics.clickhouse_inserts.labels(status=status).inc(amount=len(batch))
             prom_metrics.clickhouse_insert_duration.labels(status=status).observe(duration)
 
-    def _reconcile_insert(self, task: 'asyncio.Task[Any]', batch: List[Dict[str, Any]]) -> None:
+    def _reconcile_insert(self, task: asyncio.Task[Any], batch: list[dict[str, Any]]) -> None:
         """Reconcile a deferred insert's ACTUAL outcome (runs on the loop
         thread; no awaits, so it cannot interleave with push).
 
@@ -247,10 +249,10 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             logger.error(f'Deferred insert failed ({exc!r}); re-queued {len(batch)} rows')
             self._batch.extend(batch)
 
-    async def _ensure_schema(self, batch: List[Dict[str, Any]], client) -> None:
+    async def _ensure_schema(self, batch: list[dict[str, Any]], client) -> None:
         """Fetch the table schema lazily on first use, then evolve it for any
         unseen fields (double-checked under the schema lock)."""
-        all_fields: Set[str] = set()
+        all_fields: set[str] = set()
         for row in batch:
             all_fields.update(row.keys())
 
@@ -285,13 +287,13 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             self._known_columns = set()
 
     async def _add_columns(
-        self, new_fields: Set[str], batch_sample: List[Dict[str, Any]], client
+        self, new_fields: set[str], batch_sample: list[dict[str, Any]], client
     ) -> None:
         """Add new columns to the Clickhouse table."""
         if not new_fields:
             return
 
-        alter_statements: List[str] = []
+        alter_statements: list[str] = []
         for field_name in new_fields:
             column_type = self._infer_column_type(field_name, batch_sample)
             alter_statements.append(f'ADD COLUMN IF NOT EXISTS `{field_name}` {column_type}')
@@ -312,7 +314,7 @@ class AsyncClickhouseExecutionResultsSink(AsyncBaseOutputSink):
             logger.error(f'Error adding columns {new_fields}: {e}')
             raise
 
-    def _infer_column_type(self, field_name: str, batch_sample: List[Dict[str, Any]]) -> str:
+    def _infer_column_type(self, field_name: str, batch_sample: list[dict[str, Any]]) -> str:
         """Infer Clickhouse column type from sample data."""
         sample_value = None
         for row in batch_sample:

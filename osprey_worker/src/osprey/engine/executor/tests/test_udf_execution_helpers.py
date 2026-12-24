@@ -1,8 +1,6 @@
-from typing import List
-
 import pytest
-from osprey.engine.conftest import ExecuteFunction
-from osprey.engine.executor.execution_context import ExecutionContext
+from osprey.engine.conftest import ExecuteFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+from osprey.engine.executor.execution_context import ExecutionContext  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.executor.external_service_utils_base import ExternalService
 from osprey.engine.executor.udf_execution_helpers import HasHelper, UDFHelpers
 from osprey.engine.udf.arguments import ArgumentsBase
@@ -12,12 +10,12 @@ from osprey.engine.udf.registry import UDFRegistry
 
 class Arguments(ArgumentsBase):
     message: str = ''
-    some_list: List[str] = []
+    some_list: list[str] = []  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema
 
 
 class CountingService(ExternalService[Arguments, int]):
     def __init__(self) -> None:
-        self.calls: List[Arguments] = []
+        self.calls: list[Arguments] = []
 
     def get_from_service(self, key: Arguments) -> int:
         self.calls.append(key)

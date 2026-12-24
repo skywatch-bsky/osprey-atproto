@@ -1,10 +1,9 @@
 import re
-from typing import List, Optional, cast
+from typing import TYPE_CHECKING, cast
 
 from osprey.engine.ast import grammar
 from osprey.engine.ast_validator.validation_utils import add_must_assign_to_variable_error
 from osprey.engine.executor.execution_context import WhenRulesAuditEntry
-from osprey.engine.executor.node_executor.call_executor import CallExecutor
 from osprey.engine.language_types.effects import EffectBase
 from osprey.engine.language_types.rules import RuleT
 from osprey.engine.udf.type_helpers import validate_kwarg_node_type
@@ -13,16 +12,19 @@ from osprey.worker.lib.instruments import metrics
 from ._prelude import ArgumentsBase, ExecutionContext, UDFBase, ValidationContext
 from .categories import UdfCategories
 
+if TYPE_CHECKING:
+    from osprey.engine.executor.node_executor.call_executor import CallExecutor
+
 _HAS_FORMAT_STRING_RE = re.compile(r'\{([^\d\W]\w*)\}')
 
 
 class RuleArguments(ArgumentsBase):
-    when_all: List[bool]
+    when_all: list[bool]
     description: str
 
 
 class Rule(UDFBase[RuleArguments, RuleT]):
-    name: Optional[str] = None
+    name: str | None = None
     category = UdfCategories.ENGINE
 
     def __init__(self, validation_context: ValidationContext, arguments: RuleArguments):
@@ -108,8 +110,8 @@ class Rule(UDFBase[RuleArguments, RuleT]):
 
 
 class WhenRulesArguments(ArgumentsBase):
-    rules_any: List[RuleT]
-    then: List[EffectBase]
+    rules_any: list[RuleT]
+    then: list[EffectBase]
 
 
 def _matched_rule_lost_effect(entry: WhenRulesAuditEntry) -> bool:
@@ -142,7 +144,7 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
                 then_failed += 1
 
         rules_any_value = []
-        failed_rule_names: List[str] = []
+        failed_rule_names: list[str] = []
         assert isinstance(rules_any_node, grammar.List), 'BUG: `rules_any node is not a List!'
         for item in rules_any_node.items:
             resolved = execution_context.resolved(item, return_none_for_failed_values=True)
@@ -160,7 +162,7 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
         self._then_failed = then_failed
 
         return cast(
-            WhenRulesArguments,
+            'WhenRulesArguments',
             call_executor.unresolved_arguments.update_with_resolved(
                 {'then': then_value, 'rules_any': rules_any_value}
             ),
@@ -173,10 +175,10 @@ class WhenRules(UDFBase[WhenRulesArguments, None]):
         assert hasattr(self, '_failed_rule_names'), (
             'BUG: resolve_arguments() must be called before execute()'
         )
-        failed_rule_names: List[str] = self._failed_rule_names
+        failed_rule_names: list[str] = self._failed_rule_names
         then_failed: int = self._then_failed
 
-        effects_emitted: List[str] = []
+        effects_emitted: list[str] = []
         if passing_rules:
             effects_emitted = [type(o).__name__ for o in arguments.then if isinstance(o, EffectBase)]
 

@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from osprey.engine.ast import grammar
 from osprey.engine.ast.ast_utils import filter_nodes
 from osprey.engine.ast.error_utils import SpanWithHint
@@ -6,21 +8,23 @@ from osprey.engine.stdlib.configs.labels_config import LABELS_CONFIG_SUBKEY, Lab
 from osprey.engine.stdlib.udfs.labels import LabelArguments
 from osprey.engine.utils.get_closest_string_within_threshold import get_closest_string_within_threshold
 
-from ..validation_context import ValidationContext
 from .feature_name_to_entity_type_mapping import FeatureNameToEntityTypeMapping
 from .validate_call_kwargs import UDFNodeMapping, ValidateCallKwargs
+
+if TYPE_CHECKING:
+    from ..validation_context import ValidationContext
 
 
 class ValidateLabels(SourceValidator):
     exclude_from_query_validation = True
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
         self._udf_node_mapping: UDFNodeMapping = context.get_validator_result(ValidateCallKwargs)
         self._feature_name_to_entity_type = context.get_validator_result(FeatureNameToEntityTypeMapping)
         self._labels_config = context.get_config_subkey(LabelsConfig)
 
-    def validate_source(self, source: 'grammar.Source') -> None:
+    def validate_source(self, source: grammar.Source) -> None:
         for call_node in filter_nodes(source.ast_root, grammar.Call):
             _, arguments = self._udf_node_mapping[id(call_node)]
             if isinstance(arguments, LabelArguments):

@@ -1,5 +1,5 @@
 import pytest
-from osprey.engine.conftest import ExecuteFunction
+from osprey.engine.conftest import ExecuteFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.stdlib.udfs.time_delta import TimeDelta
 from osprey.engine.udf.registry import UDFRegistry
 

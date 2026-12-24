@@ -1305,15 +1305,14 @@ class TestImportInvariants:
         documented = set()
         body = class_node.body
         for index, stmt in enumerate(body):
-            if isinstance(stmt, ast.AnnAssign) and stmt.value is None:
-                if index + 1 < len(body):
-                    nxt = body[index + 1]
-                    if (
-                        isinstance(nxt, ast.Expr)
-                        and isinstance(nxt.value, ast.Constant)
-                        and isinstance(nxt.value.value, str)
-                    ):
-                        documented.add(stmt.target.id)
+            if isinstance(stmt, ast.AnnAssign) and stmt.value is None and index + 1 < len(body):
+                nxt = body[index + 1]
+                if (
+                    isinstance(nxt, ast.Expr)
+                    and isinstance(nxt.value, ast.Constant)
+                    and isinstance(nxt.value.value, str)
+                ):
+                    documented.add(stmt.target.id)
         assert {'text', 'when_all'} <= documented, 'both argument docstrings must be AST-extractable'
 
     async def test_result_type_optional_str_and_class_timeout(self):
@@ -1321,9 +1320,9 @@ class TestImportInvariants:
 
         base = SkywatchDetectLanguage.__orig_bases__[0]
         result_type = typing.get_args(base)[1]
-        assert result_type == typing.Optional[str]
+        assert result_type == typing.Optional[str]  # noqa: UP045  # pins the engine's typing.Optional rvalue identity
         assert SkywatchDetectLanguage.timeout == _CLASS_TIMEOUT == 60.0
-        assert _DEFAULT_LANG_TIMEOUT < SkywatchDetectLanguage.timeout
+        assert SkywatchDetectLanguage.timeout > _DEFAULT_LANG_TIMEOUT
 
 
 _HEARTBEAT_CHILD_TEMPLATE = """

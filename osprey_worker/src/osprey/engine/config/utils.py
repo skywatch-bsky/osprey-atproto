@@ -1,14 +1,14 @@
-from typing import Any, Dict, List, Type, Union
+from typing import Any
 
-from osprey.engine.ast.sources import SourcesConfig
+from osprey.engine.ast.sources import SourcesConfig  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from pydantic.fields import SHAPE_LIST, SHAPE_SET
-from pydantic.main import BaseModel
+from pydantic.main import BaseModel  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 
 def parse_config_with_auto_default(
-    sources_config: SourcesConfig, subkey_name: str, model: Type[BaseModel]
+    sources_config: SourcesConfig, subkey_name: str, model: type[BaseModel]
 ) -> BaseModel:
-    default_config_obj: Union[Dict[str, Any], List[Any]] = {}
+    default_config_obj: dict[str, Any] | list[Any] = {}
     if model.__custom_root_type__ and model.__fields__['__root__'].shape in [SHAPE_LIST, SHAPE_SET]:
         default_config_obj = []
 

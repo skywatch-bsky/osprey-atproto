@@ -7,7 +7,7 @@ wire shape lands once here instead of drifting between ``OzoneClient`` and
 ``AsyncOzoneClient``.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
@@ -88,6 +88,6 @@ def listitem_record_payload(*, repo_did: str, subject_did: str, list_uri: str) -
         'record': {
             'subject': subject_did,
             'list': list_uri,
-            'createdAt': datetime.now(timezone.utc).isoformat(),
+            'createdAt': datetime.now(UTC).isoformat(),
         },
     }

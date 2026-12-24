@@ -4,7 +4,7 @@
 import json
 import re
 
-from osprey.worker.lib.config import Config
+from osprey.worker.lib.config import Config  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.osprey_shared.logging import get_logger
 
 logger = get_logger(__name__)

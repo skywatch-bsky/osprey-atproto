@@ -1,4 +1,7 @@
-from .grammar import Source, Span
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .grammar import Source, Span
 
 
 class OspreySyntaxError(Exception):

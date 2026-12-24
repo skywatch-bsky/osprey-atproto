@@ -13,5 +13,5 @@ if TYPE_CHECKING:
 class StringExecutor(BaseNodeExecutor[String, str]):
     node_type = String
 
-    def execute(self, execution_context: 'ExecutionContext') -> str:
+    def execute(self, execution_context: ExecutionContext) -> str:
         return self._node.value

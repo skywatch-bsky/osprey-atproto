@@ -8,7 +8,7 @@ from osprey.engine.ast_validator.validators.validate_experiments import (
     ValidateExperiments,
     ValidateExperimentsResult,
 )
-from osprey.engine.conftest import ExecuteWithResultFunction
+from osprey.engine.conftest import ExecuteWithResultFunction  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.stdlib.udfs.experiments import CONTROL_BUCKET
 
 pytestmark = [
@@ -47,7 +47,7 @@ def test_validate_experiment_result(execute_with_result: ExecuteWithResultFuncti
     """
     data = execute_with_result(experiment)
     validate_experiment_result = cast(
-        ValidateExperimentsResult, data.validator_results[ValidateExperiments]
+        'ValidateExperimentsResult', data.validator_results[ValidateExperiments]
     )
     assert validate_experiment_result.get_experiment('A') == ExperimentValidationResult(
         'A', [CONTROL_BUCKET, 'b'], [2.5, 2.5], version=1, revision=1, experiment_type='MyEntity'

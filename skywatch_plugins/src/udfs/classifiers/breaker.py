@@ -20,12 +20,16 @@ uncontended on the single loop thread. No I/O; the clock is injected so
 tests drive transitions without sleeps.
 """
 
+import contextlib
 import logging
 import math
 import threading
 import time
-from collections.abc import Callable
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +45,8 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     outcome or its breaker resolution. Never recursively logs its own
     failure.
     """
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
 def _is_finite_number(value: object) -> bool:
@@ -265,9 +267,7 @@ class CircuitBreaker:
                 if self._state == BreakerState.HALF_OPEN:
                     if permit != self._generation:
                         return
-                elif self._state == BreakerState.OPEN:
-                    return
-                elif permit != self._generation:
+                elif self._state == BreakerState.OPEN or permit != self._generation:
                     return
                 self._state = BreakerState.CLOSED
                 self._consecutive_failures = 0

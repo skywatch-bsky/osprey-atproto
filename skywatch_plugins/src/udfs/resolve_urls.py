@@ -1,16 +1,17 @@
 # pattern: Imperative Shell
-import asyncio
-from typing import List, Set
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse, urlunparse
 
 import aiohttp
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from shared.async_http import get_shared_session
 from udfs.cache import DAY, async_cache_client
 from udfs.list import list_cache
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('resolve_urls')
 
@@ -24,25 +25,23 @@ _CACHE_PREFIX = 'resolved-url:'
 
 
 class ResolveShortenedUrlsArguments(ArgumentsBase):
-    urls: List[str]
+    urls: list[str]
     """URLs to resolve. The output preserves the input order and duplicates."""
 
     list: str
     """Name of the YAML list file containing shortener domains (e.g. 'url_shorteners')"""
 
 
-class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, List[str]]):
+class ResolveShortenedUrls(AsyncUDFBase[ResolveShortenedUrlsArguments, list[str]]):
     timeout = 30.0
 
     async def async_execute(
         self,
         execution_context: ExecutionContext,
         arguments: ResolveShortenedUrlsArguments,
-    ) -> List[str]:
+    ) -> list[str]:
         shortener_domains = list_cache.get_list(arguments.list, case_sensitive=False)
-        resolved = []
-        for url in arguments.urls:
-            resolved.append(await _resolve_url(url, shortener_domains))
+        resolved = [await _resolve_url(url, shortener_domains) for url in arguments.urls]
         return resolved
 
 
@@ -52,7 +51,7 @@ def _ensure_scheme(url: str) -> str:
     return url
 
 
-async def _resolve_url(url: str, shortener_domains: Set[str]) -> str:
+async def _resolve_url(url: str, shortener_domains: set[str]) -> str:
     url = _ensure_scheme(url)
     if not _is_shortener(url, shortener_domains):
         return url
@@ -86,7 +85,7 @@ async def _resolve_url_http(url: str) -> str:
             url, timeout=aiohttp.ClientTimeout(total=_TIMEOUT), headers=_HEADERS
         ) as resp:
             return str(resp.url)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         logger.warning(f'Timeout resolving URL: {url}')
     except Exception as e:
         logger.warning(f'Failed to resolve URL {url}: {e}')
@@ -112,7 +111,7 @@ def _normalize_url_for_cache(url: str) -> str:
         return url
 
 
-def _is_shortener(url: str, shortener_domains: Set[str]) -> bool:
+def _is_shortener(url: str, shortener_domains: set[str]) -> bool:
     try:
         hostname = urlparse(url).hostname
         if not hostname:

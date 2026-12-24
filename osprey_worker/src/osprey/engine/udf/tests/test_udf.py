@@ -1,7 +1,7 @@
 import textwrap
 from typing import Any
 
-from osprey.engine.executor.execution_context import ExecutionContext
+from osprey.engine.executor.execution_context import ExecutionContext  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.arguments import ArgumentsBase, ArgumentSpec, ConstExpr
 from osprey.engine.udf.base import MethodSpec, UDFBase
 

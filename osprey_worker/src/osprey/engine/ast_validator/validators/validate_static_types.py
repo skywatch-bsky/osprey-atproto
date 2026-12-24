@@ -1,6 +1,7 @@
+from collections.abc import Sequence  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from dataclasses import dataclass, replace
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Set, Type, Union, cast
+from typing import TYPE_CHECKING, Any, Optional, Union, cast, get_origin
 
 from osprey.engine.ast import grammar
 from osprey.engine.ast.error_utils import SpanWithHint
@@ -20,7 +21,6 @@ from osprey.engine.udf.type_helpers import (
     to_display_str,
 )
 from osprey.engine.utils.types import add_slots
-from typing_extensions import get_origin
 
 from ..base_validator import HasInput, HasResult, SourceValidator
 from .imports_must_not_have_cycles import ImportsMustNotHaveCycles
@@ -30,6 +30,8 @@ from .validate_dynamic_calls_have_annotated_rvalue import ValidateDynamicCallsHa
 from .variables_must_be_defined import VariablesMustBeDefined
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from ..validation_context import ValidationContext
 
 
@@ -40,17 +42,17 @@ class _TypeAndSpan:
     span: grammar.Span
     should_extract: bool = True
     can_extract: bool = True
-    source_annotation: Union[None, grammar.Annotation, grammar.AnnotationWithVariants] = None
+    source_annotation: grammar.Annotation | grammar.AnnotationWithVariants | None = None
 
-    def copy(self, type: Optional[Type[Any]] = None) -> '_TypeAndSpan':
+    def copy(self, type: type[Any] | None = None) -> _TypeAndSpan:
         return replace(self, type=type or self.type)
 
 
 @add_slots
 @dataclass
 class ValidateStaticTypesResult:
-    name_type_and_span_cache: Dict[str, _TypeAndSpan]
-    nodes_to_unwrap: Set[int]
+    name_type_and_span_cache: dict[str, _TypeAndSpan]
+    nodes_to_unwrap: set[int]
 
 
 @add_slots
@@ -61,19 +63,19 @@ class _ValidTwoArgTypeTransition:
     resulting_type: type
 
 
-_INT_OR_FLOAT_T = cast(type, Union[int, float])
+_INT_OR_FLOAT_T = cast('type', Union[int, float])  # noqa: UP007  # engine type checks compare typing.Union objects  # noqa: UP007  # engine type checks compare typing.Union objects
 
 
 class ValidateStaticTypes(
-    SourceValidator, HasInput[Dict[str, _TypeAndSpan]], HasResult[ValidateStaticTypesResult]
+    SourceValidator, HasInput[dict[str, _TypeAndSpan]], HasResult[ValidateStaticTypesResult]
 ):
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
-        self._name_type_and_span_cache: Dict[str, _TypeAndSpan] = context.get_validator_input(
+        self._name_type_and_span_cache: dict[str, _TypeAndSpan] = context.get_validator_input(
             type(self), {}
         )
-        self._nodes_to_unwrap: Set[int] = set()
-        self._checked_sources: Set[grammar.Source] = set()
+        self._nodes_to_unwrap: set[int] = set()
+        self._checked_sources: set[grammar.Source] = set()
         self._udf_node_mapping: UDFNodeMapping = context.get_validator_result(ValidateCallKwargs)
 
         context.validator_depends_on(
@@ -86,7 +88,7 @@ class ValidateStaticTypes(
         )
 
     @classmethod
-    def to_post_execution_types(cls, result: ValidateStaticTypesResult) -> Dict[str, _TypeAndSpan]:
+    def to_post_execution_types(cls, result: ValidateStaticTypesResult) -> dict[str, _TypeAndSpan]:
         """Converts a given result with the assumption that we are no longer in the primary rules execution context.
         Useful for type checking queries that run on execution results."""
         types = result.name_type_and_span_cache
@@ -129,7 +131,7 @@ class ValidateStaticTypes(
         node: grammar.ASTNode,
         hint: str = '',
         additional_spans_message: str = '',
-        additional_spans: Sequence[Union[grammar.Span, SpanWithHint]] = tuple(),
+        additional_spans: Sequence[grammar.Span | SpanWithHint] = tuple(),
     ) -> None:
         compatible_type_result = is_compatible_type(type_t, accepted_by_t)
         if compatible_type_result.is_ok():
@@ -285,7 +287,7 @@ class ValidateStaticTypes(
                 list_.span,
                 hint=f'has types {child_type_strs}',
             )
-            return List[Any]
+            return list[Any]
         if len(child_types) == 0:
             if isinstance(list_.parent, grammar.Assign) and list_.parent.annotation is None:
                 self.context.add_error(
@@ -298,9 +300,9 @@ class ValidateStaticTypes(
                         f'give this variable a type annotation, eg:\n`{list_.parent.target.identifier}: List[str] = []`'
                     ),
                 )
-            return List[Any]
+            return list[Any]
         (child_type,) = child_types
-        return List[child_type]  # type: ignore # Doesn't like runtime types like this
+        return list[child_type]  # type: ignore # Doesn't like runtime types like this
 
     def _validate_call(self, call: grammar.Call) -> type:
         udf, arguments = self._udf_node_mapping[id(call)]
@@ -323,7 +325,7 @@ class ValidateStaticTypes(
                 generic_arg = arguments.items()[kwarg.name]
 
                 if self._is_optional_type(generic_arg):
-                    if arg_value_type is type(None):  # noqa: E721
+                    if arg_value_type is type(None):
                         continue
 
                     if self._is_actual_optional_type(arg_value_type):
@@ -464,7 +466,7 @@ class ValidateStaticTypes(
 
         return False
 
-    def _get_non_none_type(self, t: type) -> Optional[type]:
+    def _get_non_none_type(self, t: type) -> type | None:
         """Extract the non-None type from an Optional[T] type.
 
         Returns T if t is Optional[T], otherwise returns None.
@@ -481,13 +483,13 @@ class ValidateStaticTypes(
             if len(non_none_args) == 1:
                 return non_none_args[0]
             elif len(non_none_args) > 1:
-                return cast(type, Union[tuple(non_none_args)])
+                return cast('type', Union[tuple(non_none_args)])  # noqa: UP007  # runtime typing.Union construction  # noqa: UP007  # runtime typing.Union construction
 
         return None
 
     def _get_type_narrowing_from_expression(
         self, expr: grammar.Expression, operand: grammar.BooleanOperand
-    ) -> Dict[str, type]:
+    ) -> dict[str, type]:
         """Detect type narrowing from null-check patterns.
 
         For 'and' operations: X != None narrows X from Optional[T] to T
@@ -495,7 +497,7 @@ class ValidateStaticTypes(
 
         Returns a dict of identifier_key -> narrowed type
         """
-        narrowed_types: Dict[str, type] = {}
+        narrowed_types: dict[str, type] = {}
 
         if not isinstance(expr, grammar.BinaryComparison):
             return narrowed_types
@@ -537,10 +539,10 @@ class ValidateStaticTypes(
                 compat_item_left = is_compatible_type(right_type, left_type).unwrap()
 
                 is_invalid_none_comparison = (
-                    left_type is type(None) or right_type is type(None)  # noqa: E721
+                    left_type is type(None) or right_type is type(None)
                 ) and not (self._is_optional_type(left_type) or self._is_optional_type(right_type))
 
-                is_comparing_none = left_type is type(None) or right_type is type(None)  # noqa: E721
+                is_comparing_none = left_type is type(None) or right_type is type(None)
                 has_valid_transition = (
                     compat_left_item is not None or compat_item_left is not None or is_comparing_none
                 )
@@ -551,7 +553,7 @@ class ValidateStaticTypes(
                 )
 
                 if is_invalid_none_comparison:
-                    left_is_not_none = left_type is not type(None)  # noqa: E721
+                    left_is_not_none = left_type is not type(None)
 
                     if left_is_not_none:
                         type_str = to_display_str(left_type)
@@ -604,48 +606,45 @@ class ValidateStaticTypes(
                     else:
                         self._nodes_to_unwrap.add(id(binary_comparison.right))
 
-            elif isinstance(binary_comparison.comparator, (grammar.In, grammar.NotIn)):
-                if is_list(right_type):
-                    item_type = get_list_item_type(right_type)
-                    compat_left_item = is_compatible_type(left_type, item_type).unwrap()
-                    compat_item_left = is_compatible_type(
-                        item_type, left_type, allow_unwrap=False
-                    ).unwrap()
+            if isinstance(binary_comparison.comparator, (grammar.In, grammar.NotIn)) and is_list(
+                right_type
+            ):
+                item_type = get_list_item_type(right_type)
+                compat_left_item = is_compatible_type(left_type, item_type).unwrap()
+                compat_item_left = is_compatible_type(item_type, left_type, allow_unwrap=False).unwrap()
 
-                    has_valid_transition = compat_left_item is not None or compat_item_left is not None
-                    has_valid_transition_without_unwrap_left = compat_item_left is not None or (
-                        compat_left_item is not None and compat_left_item.unwrapped_to_type is None
+                has_valid_transition = compat_left_item is not None or compat_item_left is not None
+                has_valid_transition_without_unwrap_left = compat_item_left is not None or (
+                    compat_left_item is not None and compat_left_item.unwrapped_to_type is None
+                )
+
+                if not has_valid_transition:
+                    always_value = (
+                        'False' if isinstance(binary_comparison.comparator, grammar.In) else 'True'
                     )
-
-                    if not has_valid_transition:
-                        always_value = (
-                            'False' if isinstance(binary_comparison.comparator, grammar.In) else 'True'
-                        )
-                        left_type_str = to_display_str(left_type)
-                        item_type_str = to_display_str(item_type)
-                        right_type_str = to_display_str(right_type)
-                        self.context.add_error(
-                            message='item has incompatible type with list elements',
-                            span=binary_comparison.span,
-                            hint=f'comparison will always result in `{always_value}`',
-                            additional_spans=[
-                                SpanWithHint(
-                                    binary_comparison.left.span, hint=f'has type {left_type_str}'
-                                ),
-                                *self._maybe_get_additional_span_for_identifier_definition(
-                                    binary_comparison.left, left_type_str
-                                ),
-                                SpanWithHint(
-                                    binary_comparison.right.span,
-                                    hint=f'list items have type {item_type_str}',
-                                ),
-                                *self._maybe_get_additional_span_for_identifier_definition(
-                                    binary_comparison.right, right_type_str
-                                ),
-                            ],
-                        )
-                    elif not has_valid_transition_without_unwrap_left:
-                        self._nodes_to_unwrap.add(id(binary_comparison.left))
+                    left_type_str = to_display_str(left_type)
+                    item_type_str = to_display_str(item_type)
+                    right_type_str = to_display_str(right_type)
+                    self.context.add_error(
+                        message='item has incompatible type with list elements',
+                        span=binary_comparison.span,
+                        hint=f'comparison will always result in `{always_value}`',
+                        additional_spans=[
+                            SpanWithHint(binary_comparison.left.span, hint=f'has type {left_type_str}'),
+                            *self._maybe_get_additional_span_for_identifier_definition(
+                                binary_comparison.left, left_type_str
+                            ),
+                            SpanWithHint(
+                                binary_comparison.right.span,
+                                hint=f'list items have type {item_type_str}',
+                            ),
+                            *self._maybe_get_additional_span_for_identifier_definition(
+                                binary_comparison.right, right_type_str
+                            ),
+                        ],
+                    )
+                elif not has_valid_transition_without_unwrap_left:
+                    self._nodes_to_unwrap.add(id(binary_comparison.left))
 
         return self._validate_two_arg_type_transitions(
             binary_comparison.span,
@@ -658,10 +657,10 @@ class ValidateStaticTypes(
         )
 
     def _validate_boolean_operation(self, boolean_operation: grammar.BooleanOperation) -> type:
-        narrowed_types: Dict[str, type] = {}
+        narrowed_types: dict[str, type] = {}
 
         for value in boolean_operation.values:
-            original_types: Dict[str, _TypeAndSpan] = {}
+            original_types: dict[str, _TypeAndSpan] = {}
             for identifier_key, narrowed_type in narrowed_types.items():
                 if identifier_key in self._name_type_and_span_cache:
                     original_types[identifier_key] = self._name_type_and_span_cache[identifier_key]
@@ -705,7 +704,7 @@ class ValidateStaticTypes(
             accepted_types_str = ', '.join(to_display_str(arg) for arg in accepted_types)
             self._check_compatible_type(
                 type_t=name_type,
-                accepted_by_t=cast(type, Union[accepted_types]),
+                accepted_by_t=cast('type', Union[accepted_types]),  # noqa: UP007  # runtime typing.Union construction  # noqa: UP007  # runtime typing.Union construction
                 message='unsupported type for f-string substitution',
                 node=name,
                 hint=f'has type {name_type_str}, expected one of {accepted_types_str}',
@@ -737,9 +736,9 @@ class ValidateStaticTypes(
         transitioner: str,
         left: grammar.Expression,
         right: grammar.Expression,
-        valid_type_transitions_by_transitioner: Dict[str, Sequence[_ValidTwoArgTypeTransition]],
+        valid_type_transitions_by_transitioner: dict[str, Sequence[_ValidTwoArgTypeTransition]],
         allow_any: bool,
-        valid_transition_hook: Optional[Callable[[type, type], None]] = None,
+        valid_transition_hook: Callable[[type, type], None] | None = None,
     ) -> type:
         """Utility to help handle something that takes two args.
 
@@ -805,8 +804,8 @@ class ValidateStaticTypes(
         return AnyType
 
 
-@lru_cache()
-def _get_binary_operation_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTransition]]:
+@lru_cache
+def _get_binary_operation_transitions() -> dict[str, Sequence[_ValidTwoArgTypeTransition]]:
     int_transition = _ValidTwoArgTypeTransition(
         valid_left_type=int, valid_right_type=int, resulting_type=int
     )
@@ -845,8 +844,8 @@ def _get_binary_operation_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTr
     }
 
 
-@lru_cache()
-def _get_binary_comparison_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeTransition]]:
+@lru_cache
+def _get_binary_comparison_transitions() -> dict[str, Sequence[_ValidTwoArgTypeTransition]]:
     any_to_bool_transition = _ValidTwoArgTypeTransition(
         valid_left_type=AnyType, valid_right_type=AnyType, resulting_type=bool
     )
@@ -857,7 +856,7 @@ def _get_binary_comparison_transitions() -> Dict[str, Sequence[_ValidTwoArgTypeT
     in_transitions = [
         _ValidTwoArgTypeTransition(valid_left_type=str, valid_right_type=str, resulting_type=bool),
         _ValidTwoArgTypeTransition(
-            valid_left_type=AnyType, valid_right_type=cast(type, List[Any]), resulting_type=bool
+            valid_left_type=AnyType, valid_right_type=cast('type', list[Any]), resulting_type=bool
         ),
     ]
 

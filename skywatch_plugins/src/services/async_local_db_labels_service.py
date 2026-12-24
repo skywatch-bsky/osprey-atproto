@@ -21,13 +21,13 @@ empty ``EntityLabels``.
 no labels-provider hook that would exercise it.
 """
 
-from datetime import datetime, timezone
-from typing import Any, Sequence
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
 from osprey.async_worker.lib.external_service import AsyncExternalService
 from osprey.engine.language_types.entities import EntityT
-from osprey.worker.lib.config import Config
+from osprey.worker.lib.config import Config  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.osprey_shared.labels import EntityLabels
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from result import Err, Ok, Result
@@ -41,6 +41,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 logger = get_logger(__name__)
 
 _ASYNC_BASE = declarative_base()
@@ -84,14 +86,14 @@ _WARNED_UNTRUSTED_LABELERS: set[str] = set()
 class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | None], EntityLabels]):
     """Labels reads for the async ``HasLabel``, backed by the local table."""
 
-    _async_instance: 'AsyncLocalDbLabelsService | None' = None
+    _async_instance: AsyncLocalDbLabelsService | None = None
 
     @classmethod
-    def set_async_instance(cls, service: 'AsyncLocalDbLabelsService') -> None:
+    def set_async_instance(cls, service: AsyncLocalDbLabelsService) -> None:
         cls._async_instance = service
 
     @classmethod
-    def get_async_instance(cls) -> 'AsyncLocalDbLabelsService | None':
+    def get_async_instance(cls) -> AsyncLocalDbLabelsService | None:
         return cls._async_instance
 
     def __init__(
@@ -164,7 +166,7 @@ class AsyncLocalDbLabelsService(AsyncExternalService[tuple[EntityT[Any], str | N
 
     def _build_labels(self, rows: Sequence[CachedLabelRow], labeler: str | None) -> EntityLabels:
         allowed = set(self._labeler_dids) if labeler is None else {labeler}
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return EntityLabels(
             labels={
                 row.val: row_to_label_state(row)

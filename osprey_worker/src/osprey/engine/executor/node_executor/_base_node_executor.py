@@ -1,10 +1,12 @@
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, ClassVar, Generic, Sequence, Type, TypeVar
+from typing import TYPE_CHECKING, ClassVar, TypeVar
 
-from ddtrace.trace import Span
 from osprey.engine.ast.grammar import ASTNode
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from ddtrace.trace import Span
     from osprey.engine.ast_validator.validation_context import ValidatedSources
 
     from ..execution_context import ExecutionContext
@@ -13,12 +15,12 @@ T = TypeVar('T', bound=ASTNode)
 V = TypeVar('V')
 
 
-class BaseNodeExecutor(ABC, Generic[T, V]):
+class BaseNodeExecutor[T: ASTNode, V](ABC):
     """Subclass this to implement the execution of a given AST node."""
 
-    node_type: ClassVar[Type[T]]  # type: ignore[misc]
+    node_type: ClassVar[type[T]]  # type: ignore[misc]
 
-    def __init__(self, node: T, sources: 'ValidatedSources'):
+    def __init__(self, node: T, sources: ValidatedSources):
         assert node.__class__ == self.node_type, (
             'Attempted to construct a node executor with the wrong type.'
         )
@@ -30,11 +32,11 @@ class BaseNodeExecutor(ABC, Generic[T, V]):
         value of this function anywhere."""
         return []
 
-    def set_tracing_tags(self, span: 'Span') -> None:
+    def set_tracing_tags(self, span: Span) -> None:
         pass
 
     @abstractmethod
-    def execute(self, execution_context: 'ExecutionContext') -> V:
+    def execute(self, execution_context: ExecutionContext) -> V:
         """Called when the node is being executed by the executor."""
         raise NotImplementedError
 

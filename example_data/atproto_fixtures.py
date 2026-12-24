@@ -40,7 +40,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 _FIXTURE_DID_PREFIX = 'did:plc:fixture'
@@ -59,7 +59,7 @@ def _rkey(stem: str) -> str:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec='microseconds').replace('+00:00', 'Z')
+    return datetime.now(UTC).isoformat(timespec='microseconds').replace('+00:00', 'Z')
 
 
 def _envelope(
@@ -229,16 +229,15 @@ def identity_impersonation() -> dict[str, Any]:
 
 def follow_burst() -> list[dict[str, Any]]:
     """Six follow events from one DID; the velocity rule fires at count 5."""
-    events = []
-    for i in range(1, 7):
-        events.append(
-            _record_event(
-                action_id=990_110 + i,
-                collection='app.bsky.graph.follow',
-                record={'subject': _did(f'followtarget{i:02d}'), 'createdAt': _now()},
-                did=_did('bulkfollower'),
-            )
+    events = [
+        _record_event(
+            action_id=990_110 + i,
+            collection='app.bsky.graph.follow',
+            record={'subject': _did(f'followtarget{i:02d}'), 'createdAt': _now()},
+            did=_did('bulkfollower'),
         )
+        for i in range(1, 7)
+    ]
     return events
 
 

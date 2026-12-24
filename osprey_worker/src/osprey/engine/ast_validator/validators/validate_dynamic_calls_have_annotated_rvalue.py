@@ -21,7 +21,7 @@ class ValidateDynamicCallsHaveAnnotatedRValue(SourceValidator):
     Validates that if a dynamic function is called, it has an RValue type
     """
 
-    def __init__(self, context: 'ValidationContext'):
+    def __init__(self, context: ValidationContext):
         super().__init__(context)
         self._udf_node_mapping = context.get_validator_result(ValidateCallKwargs)
 

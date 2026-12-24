@@ -1,13 +1,10 @@
 # pattern: Imperative Shell
 import copy
-from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-from osprey.engine.language_types.entities import EntityT
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelReasons, LabelState, LabelStatus
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.storage.labels import LabelsProvider, LabelsServiceBase
@@ -15,6 +12,12 @@ from osprey.worker.lib.storage.postgres import init_from_config, scoped_session
 from services.ozone_client import OzoneClient
 from services.ozone_label_model import OzoneLabelModel
 from sqlalchemy import func, select
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from osprey.engine.language_types.entities import EntityT
+    from osprey.worker.lib.config import Config
 
 logger = get_logger(__name__)
 
@@ -73,9 +76,7 @@ class OzoneDirectDbLabelsService(LabelsServiceBase):
         return EntityLabels(labels=labels)
 
     @contextmanager
-    def read_modify_write_labels_atomically(
-        self, entity: EntityT[Any]
-    ) -> Generator[EntityLabels, None, None]:
+    def read_modify_write_labels_atomically(self, entity: EntityT[Any]) -> Generator[EntityLabels]:
         """Yield the current labels; on exit emit an Ozone negation for each
         removed label and an addition for each added label (action_id=0).
         Emit failures are not handled: unregistered legacy implementation,

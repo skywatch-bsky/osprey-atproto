@@ -1,5 +1,4 @@
 import re
-from typing import List
 
 from ._prelude import ArgumentsBase, ConstExpr, ExecutionContext, UDFBase, ValidationContext
 from .categories import UdfCategories
@@ -14,7 +13,7 @@ class RegexArgumentsBase(ArgumentsBase):
 
 
 class RegexUDFBase:
-    def __init__(self, validation_context: 'ValidationContext', arguments: RegexArgumentsBase):
+    def __init__(self, validation_context: ValidationContext, arguments: RegexArgumentsBase):
         super().__init__(validation_context, arguments)  # type: ignore
 
         flags = 0
@@ -41,7 +40,7 @@ class RegexMatch(RegexUDFBase, UDFBase[RegexMatchArguments, bool]):
 
 
 class RegexMatchMapArguments(RegexArgumentsBase):
-    target: List[str]
+    target: list[str]
     """Strings to test against the pattern."""
 
     mode: ConstExpr[str] = ConstExpr.for_default('mode', 'any')
@@ -51,7 +50,7 @@ class RegexMatchMapArguments(RegexArgumentsBase):
 class RegexMatchMap(RegexUDFBase, UDFBase[RegexMatchMapArguments, bool]):
     """Returns `True` if a match for the provided regex is found."""
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: RegexMatchMapArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: RegexMatchMapArguments):
         super().__init__(validation_context, arguments)
 
         mode = arguments.mode.value

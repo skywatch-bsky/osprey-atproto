@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from enum import Enum
 from math import floor
-from typing import Any, Dict, List, Optional, Tuple, Type
+from typing import Any
 
 import mmh3  # type: ignore
 from osprey.engine.ast import grammar
@@ -28,13 +28,13 @@ HASH_SEED = 42
 
 class ExperimentArguments(ArgumentsBase):
     entity: EntityT[Any]
-    buckets: ConstExpr[List[str]]
-    bucket_sizes: ConstExpr[List[float]]
+    buckets: ConstExpr[list[str]]
+    bucket_sizes: ConstExpr[list[float]]
     version: ConstExpr[int]
     revision: ConstExpr[int]
 
 
-class ExperimentsVersion(str, Enum):
+class ExperimentsVersion(str, Enum):  # noqa: UP042  # str-mixin Enum preserves legacy str()/display semantics
     v1 = 'v1'
 
 
@@ -57,7 +57,7 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
 
     category = UdfCategories.ENGINE
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: ExperimentArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: ExperimentArguments):
         super().__init__(validation_context, arguments)
 
         call_node = arguments.get_call_node()
@@ -139,7 +139,7 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
     def _register_experiment(
         self, validation_context: ValidationContext, experiment_call_node: grammar.Call
     ) -> None:
-        cur_experiment_nodes: Dict[str, grammar.Call] = validation_context.get_validator_input(
+        cur_experiment_nodes: dict[str, grammar.Call] = validation_context.get_validator_input(
             ValidateExperiments, {}
         )
         if not cur_experiment_nodes:
@@ -206,7 +206,7 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
         return bucket
 
     @classmethod
-    def build_cls(cls, key: str) -> Type[Experiment]:
+    def build_cls(cls, key: str) -> type[Experiment]:
         """Create the UDF class used for experiment bucket assignment."""
         new_udf_cls = type('ExperimentsBucketAssignment', (cls,), {})
         assert issubclass(new_udf_cls, cls), 'help mypy out a little'
@@ -216,10 +216,10 @@ class Experiment(UDFBase[ExperimentArguments, ExperimentT]):
 
 class ExperimentWhenArguments(ArgumentsBase):
     experiment: ExperimentT
-    extra_arguments: Dict[str, List[bool]]
+    extra_arguments: dict[str, list[bool]]
 
 
-class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
+class ExperimentWhen(UDFBase[ExperimentWhenArguments, list[bool]]):
     """Return the boolean values configured for the experiment's resolved bucket.
 
     For an entity outside all experiment buckets, return the control bucket's values.
@@ -228,13 +228,13 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
     category = UdfCategories.ENGINE
 
     def __init__(
-        self, validation_context: 'ValidationContext', arguments: ExperimentWhenArguments
+        self, validation_context: ValidationContext, arguments: ExperimentWhenArguments
     ) -> None:
         super().__init__(validation_context, arguments)
         self._validate_experimentwhen(validation_context, arguments)
 
     def _validate_experimentwhen(
-        self, validation_context: 'ValidationContext', arguments: ExperimentWhenArguments
+        self, validation_context: ValidationContext, arguments: ExperimentWhenArguments
     ) -> None:
         """
         Given a call node and experimentwhenarguments verify that:
@@ -272,12 +272,12 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
                 additional_spans=[experiment_buckets.span],
             )
 
-    def _get_experiments(self, validation_context: 'ValidationContext') -> Dict[str, grammar.Call]:
+    def _get_experiments(self, validation_context: ValidationContext) -> dict[str, grammar.Call]:
         return validation_context.get_validator_input(ValidateExperiments, dict())
 
     def _get_valid_experiment(
-        self, validation_context: 'ValidationContext', arguments: ExperimentWhenArguments
-    ) -> Tuple[str, Optional[grammar.Call]]:
+        self, validation_context: ValidationContext, arguments: ExperimentWhenArguments
+    ) -> tuple[str, grammar.Call | None]:
         experiment_arg = arguments.get_argument_ast('experiment')
 
         assert isinstance(experiment_arg, grammar.Name), 'this should be a Name'
@@ -301,7 +301,7 @@ class ExperimentWhen(UDFBase[ExperimentWhenArguments, List[bool]]):
 
     def execute(
         self, execution_context: ExecutionContext, arguments: ExperimentWhenArguments
-    ) -> List[bool]:
+    ) -> list[bool]:
         resolved_bucket = arguments.experiment.resolved_bucket
         bucket = CONTROL_BUCKET if resolved_bucket is NOT_IN_EXPERIMENT_BUCKET else resolved_bucket
         return arguments.extra_arguments[bucket]

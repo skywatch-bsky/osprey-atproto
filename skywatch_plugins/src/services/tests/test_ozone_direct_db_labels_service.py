@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch

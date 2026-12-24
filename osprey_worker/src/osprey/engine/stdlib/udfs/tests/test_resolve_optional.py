@@ -1,4 +1,5 @@
-from typing import Any, Callable, List
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.imports_must_not_have_cycles import ImportsMustNotHaveCycles
@@ -9,12 +10,16 @@ from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotate
 )
 from osprey.engine.ast_validator.validators.validate_static_types import ValidateStaticTypes
 from osprey.engine.ast_validator.validators.variables_must_be_defined import VariablesMustBeDefined
-from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    CheckFailureFunction,
+    ExecuteFunction,  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,
+)
 from osprey.engine.stdlib.udfs.json_data import JsonData
 from osprey.engine.stdlib.udfs.resolve_optional import ResolveOptional
 from osprey.engine.udf.registry import UDFRegistry
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_udf_registry(UDFRegistry.with_udfs(JsonData, ResolveOptional)),
     pytest.mark.use_validators(
         [

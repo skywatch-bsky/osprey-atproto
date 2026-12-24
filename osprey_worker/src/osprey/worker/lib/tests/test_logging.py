@@ -66,7 +66,7 @@ def test_rolling_counter_rolls():
 def test_dynamic_log_sampler_recalculates_probability():
     """
     The dynamic log sampler should recalculate the probability of logging after a configured
-    number of logs have been processed ( ⸝⸝´꒳`⸝⸝)
+    number of logs have been processed ( ⸝⸝´꒳`⸝⸝)  # noqa: RUF002  # kaomoji is intentional
     """
     sampler = DynamicLogSampler(target_max_logs_per_minute=2, target_max_errors_per_minute=0)
 
@@ -105,7 +105,7 @@ def test_dynamic_log_sampler_stays_below_target_max():
             return 1
 
         print(
-            f'Failed test with {num_successful_logs} successful logs out of {total_logs_processed} processed {abs(target_max - num_successful_logs) / target_max}'  # noqa: E501
+            f'Failed test with {num_successful_logs} successful logs out of {total_logs_processed} processed {abs(target_max - num_successful_logs) / target_max}'
         )
         return 0
 

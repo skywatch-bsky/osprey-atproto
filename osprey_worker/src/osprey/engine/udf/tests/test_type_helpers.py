@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, TypeVar, Union
+from typing import Any, List, Optional, TypeVar, Union
 
 import pytest
 from osprey.engine.language_types.entities import EntityT
@@ -15,7 +15,7 @@ from osprey.engine.udf.type_helpers import UnsupportedTypeError, get_typevar_sub
         (Optional[str], '`Optional[str]`'),
         (Union[str, None], '`Optional[str]`'),
         (Union[str, int], '`Union[str, int]`'),
-        (List[Any], '`List[Any]`'),
+        (List[Any], '`List[Any]`'),  # display-text snapshot pins typing.List form
         (ConstExpr[str], '`ConstExpr[str]`'),
         (EntityT, '`Entity`'),
     ],
@@ -32,9 +32,9 @@ _T2 = TypeVar('_T2')
     'generic_type, resolved_type, expected_typevar_type',
     [
         (_T, str, str),
-        (_T, List[str], List[str]),
+        (_T, list[str], list[str]),
         (Optional[_T], Optional[int], int),
-        (List[_T], List[bool], bool),  # type: ignore[valid-type]
+        (list[_T], list[bool], bool),  # type: ignore[valid-type]
         (Optional[_T], Optional[Any], Any),
         (Optional[_T], Optional[str], str),
     ],
@@ -50,13 +50,13 @@ def test_get_typevar_substitution(
     [
         (_T, Optional[_T]),
         (Optional[_T], Optional[_T]),
-        (Optional[_T], List[str]),
-        (List[_T], str),  # type: ignore[valid-type]
-        (Dict[str, _T], Dict[int, str]),  # type: ignore[valid-type]
-        (Dict[_T, _T], Dict[str, int]),  # type: ignore[valid-type]
-        (Dict[_T, List[_T]], Dict[str, Optional[str]]),  # type: ignore[valid-type]
-        (Dict[_T, _T2], Dict[str, int]),  # type: ignore[valid-type]
-        (Dict[_T, int], Dict[str, int]),  # type: ignore[valid-type]
+        (Optional[_T], list[str]),
+        (list[_T], str),  # type: ignore[valid-type]
+        (dict[str, _T], dict[int, str]),  # type: ignore[valid-type]
+        (dict[_T, _T], dict[str, int]),  # type: ignore[valid-type]
+        (dict[_T, list[_T]], dict[str, str | None]),  # type: ignore[valid-type]
+        (dict[_T, _T2], dict[str, int]),  # type: ignore[valid-type]
+        (dict[_T, int], dict[str, int]),  # type: ignore[valid-type]
     ],
 )
 def test_get_typevar_substitution_fails(generic_type: type, resolved_type: type) -> None:

@@ -11,12 +11,10 @@ from there; that module's sync-driver session machinery must stay off the
 async path — guarded by the import-closure test).
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
-from osprey.engine.executor.execution_context import ExecutionResult
-from osprey.engine.language_types.rules import RuleT
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from services.async_local_db_labels_service import AsyncLocalDbLabelsService
 from services.ozone_client import AsyncOzoneClient
@@ -24,6 +22,11 @@ from shared.metrics import prom_metrics
 from udfs.atproto.label import AtprotoLabelEffect
 from udfs.atproto.list import AtprotoListEffect
 from udfs.atproto.tag import AtprotoTagEffect
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionResult
+    from osprey.engine.language_types.rules import RuleT
+    from osprey.worker.lib.config import Config
 
 logger = get_logger('async_ozone_label_sink')
 
@@ -179,14 +182,14 @@ class AsyncOzoneLabelSink(AsyncBaseOutputSink):
         try:
             exp = None
             if effect.expiration_in_hours is not None:
-                exp = datetime.now(timezone.utc) + timedelta(hours=effect.expiration_in_hours)
+                exp = datetime.now(UTC) + timedelta(hours=effect.expiration_in_hours)
 
             await self._labels_service.write_through_label(
                 src=self._labeler_did,
                 uri=effect.entity,
                 val=effect.label,
                 cid=effect.cid,
-                cts=datetime.now(timezone.utc),
+                cts=datetime.now(UTC),
                 exp=exp,
             )
         except Exception as e:

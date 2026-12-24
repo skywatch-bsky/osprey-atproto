@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from unittest.mock import MagicMock

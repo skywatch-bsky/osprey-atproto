@@ -1,6 +1,6 @@
 # pattern: Functional Core
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -18,9 +18,9 @@ class Blob(BaseModel):
 
 class Profile(BaseModel):
     type: str = Field(alias='$type')
-    avatar: Optional[Blob] = None
-    banner: Optional[Blob] = None
-    created_at: Optional[datetime] = Field(default=None, alias='createdAt')
+    avatar: Blob | None = None
+    banner: Blob | None = None
+    created_at: datetime | None = Field(default=None, alias='createdAt')
     description: str = ''
     display_name: str = Field(default='', alias='displayName')
 
@@ -61,7 +61,7 @@ class SubjectStatus(BaseModel):
 
 
 class Moderation(BaseModel):
-    subject_status: Optional[SubjectStatus] = Field(alias='subjectStatus')
+    subject_status: SubjectStatus | None = Field(alias='subjectStatus')
 
 
 class LabelSignature(BaseModel):
@@ -74,18 +74,18 @@ class Label(BaseModel):
     uri: str
     val: str
     cts: datetime
-    exp: Optional[datetime] = None
+    exp: datetime | None = None
     sig: LabelSignature
-    neg: Optional[bool] = None
+    neg: bool | None = None
 
 
 class OzoneGetRepoResponse(BaseModel):
     did: str
     handle: str
-    related_records: Optional[list[Any]] = Field(alias='relatedRecords')
-    indexed_at: Optional[datetime] = Field(alias='indexedAt')
-    moderation: Optional[Moderation]
-    labels: Optional[list[Label]]
+    related_records: list[Any] | None = Field(alias='relatedRecords')
+    indexed_at: datetime | None = Field(alias='indexedAt')
+    moderation: Moderation | None
+    labels: list[Label] | None
 
     class Config:
         populate_by_name = True

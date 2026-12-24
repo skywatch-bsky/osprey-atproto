@@ -1,9 +1,11 @@
 from re import compile, split, sub
-from typing import Dict, List
+from typing import TYPE_CHECKING
 from urllib.parse import quote_plus, unquote_plus
 
 from osprey.worker.lib.ddtrace_utils.constants import BaggagePrefix
-from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage
+
+if TYPE_CHECKING:
+    from osprey.worker.lib.ddtrace_utils.internal.baggage import Baggage
 
 DEFAULT_BAGGAGE_HEADER = 'baggage'
 
@@ -11,7 +13,7 @@ _LOCAL_PREFIX_PATTERN = compile(rf'^{BaggagePrefix.LOCAL.value}')
 _DELIMITER_PATTERN = compile(r'[ \t]*,[ \t]*')
 
 
-class HTTPBaggagePropagator(object):
+class HTTPBaggagePropagator:
     """
     Propagates baggage via HTTP headers or an equivalent, such as gRPC metadata.
 
@@ -33,7 +35,7 @@ class HTTPBaggagePropagator(object):
         if not baggage_header.lower().startswith('x-'):
             self._possible_headers.append(f'x-{baggage_header}')
 
-    def inject(self, baggage: Baggage, headers: Dict[str, str]) -> None:
+    def inject(self, baggage: Baggage, headers: dict[str, str]) -> None:
         existing_baggage = self.extract(headers)
         existing_baggage.update(baggage)
 
@@ -49,7 +51,7 @@ class HTTPBaggagePropagator(object):
             [f'{quote_plus(k)}={quote_plus(v)}' for k, v in baggage.items()]
         )
 
-    def extract(self, headers: Dict[str, str]) -> Baggage:
+    def extract(self, headers: dict[str, str]) -> Baggage:
         normalized_headers = {name.lower(): v for name, v in headers.items()}
         header = _extract_header_value(normalized_headers, self._possible_headers)
         entries = split(_DELIMITER_PATTERN, header)
@@ -69,7 +71,7 @@ class HTTPBaggagePropagator(object):
         return baggage
 
 
-def _extract_header_value(headers: Dict[str, str], possible_headers: List[str]) -> str:
+def _extract_header_value(headers: dict[str, str], possible_headers: list[str]) -> str:
     for header in possible_headers:
         try:
             return headers[header]

@@ -10,8 +10,8 @@ if TYPE_CHECKING:
 
 
 @NodeExecutorRegistry.register_globally
-class NumberExecutor(BaseNodeExecutor[Number, Union[int, float]]):
+class NumberExecutor(BaseNodeExecutor[Number, Union[int, float]]):  # noqa: UP007  # engine rvalue introspection pins typing.Union  # noqa: UP007  # engine rvalue introspection pins typing.Union
     node_type = Number
 
-    def execute(self, execution_context: 'ExecutionContext') -> Union[int, float]:
+    def execute(self, execution_context: ExecutionContext) -> int | float:
         return self._node.value

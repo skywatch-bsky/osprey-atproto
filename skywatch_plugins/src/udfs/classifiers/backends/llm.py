@@ -90,13 +90,13 @@ only), which the factory wires to the ``classifier_in_flight`` gauges.
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import threading
 import time
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 
 import aiohttp
@@ -109,13 +109,17 @@ from udfs.classifiers.breaker import (
     FailureKind,
     Outcome,
 )
-from udfs.classifiers.config import LlmClassifierSpec
 from udfs.classifiers.shared_fetch import (
     ScoreMemo,
     SingleFlight,
     kind_specific_key,
     text_sha256,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from udfs.classifiers.config import LlmClassifierSpec
 
 logger = logging.getLogger(__name__)
 
@@ -127,10 +131,8 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     forbids observability (logging included) from altering an execution's
     outcome or its breaker resolution. Never recursively logs its own failure.
     """
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
 _now = time.monotonic
@@ -149,10 +151,8 @@ def _release_response(response: Any) -> None:
     execution's classified outcome (and test doubles may not implement
     ``release`` at all).
     """
-    try:
+    with contextlib.suppress(Exception):
         response.release()
-    except Exception:
-        pass
 
 
 _SYSTEM_PROMPT = (
@@ -202,8 +202,8 @@ class LlmScoreResult:
     """
 
     outcome: str
-    score: Optional[float] = None
-    duration: Optional[float] = None
+    score: float | None = None
+    duration: float | None = None
 
 
 def _build_user_message(instruct: str, query: str, document: str) -> str:
@@ -270,7 +270,7 @@ def _contains_connect_timeout(exc: BaseException) -> bool:
     return False
 
 
-def _compute_binary_score(yes_logprob: float, no_logprob: float) -> Optional[float]:
+def _compute_binary_score(yes_logprob: float, no_logprob: float) -> float | None:
     """Exact binary-normalized yes-probability.
 
     ``score = sigmoid(logprob_yes - logprob_no)`` — the full-vocab
@@ -293,7 +293,7 @@ def _logsumexp(logprobs: list[float]) -> float:
     return m + math.log(sum(math.exp(lp - m) for lp in logprobs))
 
 
-def _compute_score_topk(top_logprobs: list[dict]) -> Optional[float]:
+def _compute_score_topk(top_logprobs: list[dict]) -> float | None:
     """Approximate yes-probability from a generic top-k logprobs list.
 
     Compatibility mode only (the model card's own serving recipe): both
@@ -456,7 +456,7 @@ class _LabelTokens:
             self._key_locks[key] = (loop, lock)
             return lock
 
-    def _now_or_none(self) -> Optional[float]:
+    def _now_or_none(self) -> float | None:
         """Clock read; ``None`` on a clock fault (never fails scoring)."""
         try:
             value = float(self._clock())
@@ -466,7 +466,7 @@ class _LabelTokens:
             pass
         return None
 
-    def _plan(self, cached: Optional[tuple]) -> str:
+    def _plan(self, cached: tuple | None) -> str:
         """What to do with a cached pair.
 
         Returns ``'serve'`` (within the TTL, retry not yet due, or clock
@@ -499,13 +499,13 @@ class _LabelTokens:
         self,
         tokenize_url: str,
         model: str,
-        session: 'aiohttp.ClientSession',
+        session: aiohttp.ClientSession,
         headers: dict,
         timeout_seconds: float,
         begin_io: Callable[[], bool],
         record_transport_failure: Callable[[Outcome], None],
         *,
-        call_budget: Optional[Callable[[], float]] = None,
+        call_budget: Callable[[], float] | None = None,
         connect_timeout: float = 0.0,
     ) -> tuple[int, int]:
         """Return (yes_id, no_id), resolving and caching them if needed.
@@ -679,7 +679,7 @@ class _LabelTokens:
                 Outcome.CONNECT_TIMEOUT if _contains_connect_timeout(exc) else Outcome.CONNECTION_ERROR
             )
             raise _TokenizeTransportError(outcome) from None
-        except asyncio.TimeoutError:
+        except TimeoutError:
             raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
         except aiohttp.ClientConnectionError as exc:
             outcome = (
@@ -702,7 +702,7 @@ class _LabelTokens:
 
             try:
                 data = await resp.json()
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 raise _TokenizeTransportError(Outcome.READ_TIMEOUT) from None
             except ValueError, aiohttp.ContentTypeError:
                 raise _LabelCapabilityError('/tokenize returned non-JSON') from None
@@ -853,7 +853,7 @@ class _InFlightTracker:
     outcome or leak the accounting lock.
     """
 
-    def __init__(self, publish: Optional[Callable[[float, float], None]] = None):
+    def __init__(self, publish: Callable[[float, float], None] | None = None):
         self._count = 0
         self._high_water = 0
         self._lock = threading.Lock()
@@ -959,14 +959,14 @@ class LlmBackend:
         self,
         spec: LlmClassifierSpec,
         *,
-        config_provider: Optional[Callable[[], Any]] = None,
-        breaker: Optional[CircuitBreaker] = None,
-        memo: Optional[ScoreMemo] = None,
-        single_flight: Optional[SingleFlight] = None,
-        label_tokens: Optional[_LabelTokens] = None,
-        session_getter: Optional[Callable[[], Awaitable[aiohttp.ClientSession]]] = None,
+        config_provider: Callable[[], Any] | None = None,
+        breaker: CircuitBreaker | None = None,
+        memo: ScoreMemo | None = None,
+        single_flight: SingleFlight | None = None,
+        label_tokens: _LabelTokens | None = None,
+        session_getter: Callable[[], Awaitable[aiohttp.ClientSession]] | None = None,
         clock: Callable[[], float] = time.monotonic,
-        publish_in_flight: Optional[Callable[[float, float], None]] = None,
+        publish_in_flight: Callable[[float, float], None] | None = None,
     ):
         self.classifier_id = spec.classifier_id
         self.model = spec.model
@@ -1008,7 +1008,7 @@ class LlmBackend:
         else:
             self._request_budget = None
 
-        self.api_key: Optional[str] = None
+        self.api_key: str | None = None
         try:
             config = (config_provider or CONFIG.instance)()
             if self._api_key_env:
@@ -1042,7 +1042,7 @@ class LlmBackend:
         return tuple(self._queries)
 
     def _fail(
-        self, outcome: Outcome, permit: Optional[int], cell: dict, *, record_breaker: bool = True
+        self, outcome: Outcome, permit: int | None, cell: dict, *, record_breaker: bool = True
     ) -> None:
         """Record a failed-open inference: breaker + outcome classification.
 
@@ -1076,7 +1076,7 @@ class LlmBackend:
             )
         return None
 
-    def _unsupported(self, permit: Optional[int], cell: dict) -> None:
+    def _unsupported(self, permit: int | None, cell: dict) -> None:
         """Handle a deterministic capability failure (exact mode). No-throw."""
         self._breaker.record_failure(FailureKind.UNSUPPORTED_FEATURE, permit)
         cell['outcome'] = Outcome.UNSUPPORTED_FEATURE.value
@@ -1093,7 +1093,7 @@ class LlmBackend:
             _safe_log(logging.DEBUG, '%s: exact scoring capability failure', self._log_name)
         return None
 
-    def _call_budget(self, deadline: Optional[float]) -> float:
+    def _call_budget(self, deadline: float | None) -> float:
         """Per-call aiohttp total for the next POST, capped by the remaining
         aggregate evaluation budget.
 
@@ -1119,7 +1119,7 @@ class LlmBackend:
             return 0.0
         return min(self.read_timeout, remaining, _MAX_WIRE_SECONDS)
 
-    async def evaluate(self, text: str, kind: Optional[str] = None) -> LlmScoreResult:
+    async def evaluate(self, text: str, kind: str | None = None) -> LlmScoreResult:
         """Score ``text`` for ``kind`` (``None`` = the primary kind), fail-open.
 
         Guard order: inert ``base_url`` (zero side effects) -> kind lookup ->
@@ -1142,7 +1142,7 @@ class LlmBackend:
 
             key = kind_specific_key(self.classifier_id, kind_name, text_sha256(text))
             cell: dict = {}
-            deadline: Optional[float] = None
+            deadline: float | None = None
             try:
                 deadline_start = float(self._clock())
                 if _is_finite_number(deadline_start) and self._request_budget is not None:
@@ -1167,8 +1167,8 @@ class LlmBackend:
             return LlmScoreResult(OUTCOME_SCORE_UNAVAILABLE)
 
     async def _fetch_and_score(
-        self, text: str, query: str, cell: dict, deadline: Optional[float] = None
-    ) -> Optional[float]:
+        self, text: str, query: str, cell: dict, deadline: float | None = None
+    ) -> float | None:
         """The single-flight owner path: acquire a permit, run the request,
         resolve the probe. Never raises except on cancellation. ``deadline``
         is the evaluation's aggregate internal budget (backend clock), or
@@ -1208,8 +1208,8 @@ class LlmBackend:
         permit: int,
         resolved: dict,
         cell: dict,
-        deadline: Optional[float] = None,
-    ) -> Optional[float]:
+        deadline: float | None = None,
+    ) -> float | None:
         """One classified request: tokenize resolution (exact mode), the
         inference POST, status/json/parse classification. Returns the score
         on success and None after writing the outcome into ``cell``;
@@ -1313,7 +1313,7 @@ class LlmBackend:
                 start = None
                 _safe_log(logging.WARNING, '%s: latency clock fault', self._log_name)
 
-            transport_outcome: Optional[Outcome] = None
+            transport_outcome: Outcome | None = None
             response = None
             try:
                 response = await session.post(
@@ -1332,7 +1332,7 @@ class LlmBackend:
                     if _contains_connect_timeout(exc)
                     else Outcome.CONNECTION_ERROR
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 transport_outcome = Outcome.READ_TIMEOUT
             except aiohttp.ClientConnectionError as exc:
                 transport_outcome = (
@@ -1373,7 +1373,7 @@ class LlmBackend:
 
                 try:
                     data = await response.json()
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     self._fail(Outcome.READ_TIMEOUT, permit, cell)
                     resolved['value'] = True
                     return None
@@ -1421,13 +1421,13 @@ class LlmBackend:
 
 
 __all__ = [
-    'LlmBackend',
-    'LlmScoreResult',
     'OUTCOME_SCORE',
     'OUTCOME_SCORE_UNAVAILABLE',
-    'OUTCOME_SKIPPED_UNCONFIGURED',
+    'OUTCOME_SKIPPED_BREAKER_OPEN',
     'OUTCOME_SKIPPED_EMPTY_TEXT',
     'OUTCOME_SKIPPED_INVALID_KIND',
-    'OUTCOME_SKIPPED_BREAKER_OPEN',
+    'OUTCOME_SKIPPED_UNCONFIGURED',
+    'LlmBackend',
+    'LlmScoreResult',
     '_derive_tokenize_url',
 ]

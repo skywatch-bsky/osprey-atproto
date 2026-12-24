@@ -1,16 +1,18 @@
 # pattern: Functional Core
 import re
-from typing import Optional
+from typing import TYPE_CHECKING
 
 from osprey.engine.ast import grammar
-from osprey.engine.ast_validator.validation_context import ValidationContext
 from osprey.engine.query_language.udfs.registry import register
 from osprey.engine.udf.arguments import ArgumentsBase, ConstExpr
 from osprey.engine.udf.base import QueryUdfBase
 
+if TYPE_CHECKING:
+    from osprey.engine.ast_validator.validation_context import ValidationContext
+
 
 class RegexArguments(ArgumentsBase):
-    f: Optional[str]
+    f: str | None
     """The feature that is being queried"""
 
     r: ConstExpr[str]

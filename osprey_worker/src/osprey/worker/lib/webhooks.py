@@ -1,5 +1,8 @@
 from enum import Enum
-from typing import Collection
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 
 class WebhookStatus(Enum):
@@ -10,11 +13,11 @@ class WebhookStatus(Enum):
     FAILED = 'FAILED'
 
     @staticmethod
-    def final_statuses() -> Collection['WebhookStatus']:
+    def final_statuses() -> Collection[WebhookStatus]:
         return {WebhookStatus.COMPLETE, WebhookStatus.SKIPPED, WebhookStatus.FAILED}
 
     @staticmethod
-    def non_final_statuses() -> Collection['WebhookStatus']:
+    def non_final_statuses() -> Collection[WebhookStatus]:
         return {status for status in WebhookStatus if not status.is_final()}
 
     def is_final(self) -> bool:

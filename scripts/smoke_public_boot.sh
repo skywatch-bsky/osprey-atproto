@@ -521,6 +521,53 @@ french="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __acti
 [[ "${french:-0}" -ge 1 ]] \
     || fail "language-detection fixture did not fire FrenchPostRule with its PLANNED label"
 
+# Identity, follow-burst, and account fixtures assert the outcomes their
+#     rule definitions plan (the oracle is the SML, not the fixture
+#     table's prose). All label assertions query __atproto_label — the
+#     column the example ruleset's AtprotoLabel effects populate (strings
+#     of entity|label|comment|expiration); __entity_label_mutations is the
+#     engine's own dimension and is not written by these effects.
+impersonation="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990107 AND ImpersonationHandleRule = 1 AND arrayExists(x -> position(x, 'example-impersonation') > 0, __atproto_label)")"
+[[ "${impersonation:-0}" -ge 1 ]] \
+    || fail "identity fixture did not fire ImpersonationHandleRule with its PLANNED example-impersonation label"
+
+# Follow burst: six follows from one DID (990111–990116) fill the per-user
+#     IncrementWindow with counts 1..6 in processing order. The proof is
+#     deliberately order-independent: arraySort pins the sorted multiset
+#     to exactly [1,2,3,4,5,6], falsifying a miscounted window, a missing
+#     or extra row, and NULL counts no matter which action ID carries
+#     which count.
+follow_counts="$(chq "SELECT arraySort(groupArray(ExampleFollowCount5m)) FROM default.osprey_execution_results WHERE __action_id BETWEEN 990111 AND 990116")"
+[[ "$follow_counts" == "[1,2,3,4,5,6]" ]] \
+    || fail "follow-burst window counts are not exactly [1,2,3,4,5,6] (got: ${follow_counts:-<none>})"
+
+# The firing row is identified by its window count, never by action ID.
+follow_fire="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990111 AND 990116 AND ExampleFollowCount5m = 5 AND ExampleBulkFollowRule = 1 AND arrayExists(x -> position(x, 'example-bulk-following') > 0, __atproto_label)")"
+[[ "${follow_fire:-0}" -eq 1 ]] \
+    || fail "follow burst did not fire ExampleBulkFollowRule with its PLANNED example-bulk-following label on exactly the count-5 row (count-5 rows with rule+effect: ${follow_fire:-0})"
+
+follow_clean="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990111 AND 990116 AND ExampleFollowCount5m != 5 AND (ExampleBulkFollowRule = 1 OR arrayExists(x -> position(x, 'example-bulk-following') > 0, __atproto_label))")" \
+    || fail "follow-burst negative check query failed with exit status $?"
+[[ "$follow_clean" =~ ^[0-9]+$ ]] \
+    || fail "follow-burst negative check returned non-numeric output ('${follow_clean:-empty}')"
+[[ "$follow_clean" -eq 0 ]] \
+    || fail "follow-burst rule or example-bulk-following label appeared on a row whose window count is not 5 ($follow_clean such rows)"
+
+# Account: the takedown fixture (990120) records the AccountEventStatus
+#     signal only — the rule wires no effects, so the row must carry no
+#     example- label.
+account_signal="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990120 AND AccountStatusSignalRule = 1 AND AccountEventStatus = 'takendown'")"
+[[ "${account_signal:-0}" -ge 1 ]] \
+    || fail "account fixture did not evaluate AccountStatusSignalRule with AccountEventStatus = 'takendown'"
+
+account_clean="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990120 AND arrayExists(x -> position(x, 'example-') > 0, __atproto_label)")" \
+    || fail "account negative check query failed with exit status $?"
+[[ "$account_clean" =~ ^[0-9]+$ ]] \
+    || fail "account negative check returned non-numeric output ('${account_clean:-empty}')"
+[[ "$account_clean" -eq 0 ]] \
+    || fail "SIGNAL-ONLY account rule unexpectedly produced example- label effects on the takedown fixture ($account_clean rows)"
+info "OSP-13 assertions passed: 990107 ImpersonationHandleRule + example-impersonation; follow counts sorted == [1,2,3,4,5,6] with rule+example-bulk-following pinned to the unique count-5 row only; 990120 takendown signal, zero example- labels"
+
 # (b) The resource-dependent classifiers stayed inert: their rules never
 #     fired and their labels were never planned, with no staged models and
 #     no configured endpoints (empty url/base_url in
@@ -550,16 +597,27 @@ rule_errors="$(chq "SELECT count() FROM default.osprey_execution_results WHERE _
 #     fixtures already processed above), and the sinks log per-effect emit
 #     errors. The worker must never restart (restart: unless-stopped would
 #     hide a crash-restart loop from a momentary Running status).
-docker logs "$WORKER_CONTAINER" > "$WORKER_LOGS.txt" 2>&1 || true
-emission_failures="$(grep -c 'Transient error during session creation\|Non-retryable error during session creation\|Failed to emit label event\|Ozone client not initialized\|Failed to create list record\|Failed to create async Ozone client' "$WORKER_LOGS.txt" || true)"
-docker inspect --format '{{.State.Status}}' "$WORKER_CONTAINER" | grep -q running \
-    || fail "worker crashed after effect-delivery failures against the dead-end"
-restart_count="$(docker inspect --format '{{.RestartCount}}' "$WORKER_CONTAINER")"
-[[ "${restart_count:-0}" -eq 0 ]] \
-    || fail "worker restarted ${restart_count}x during the smoke — effect delivery was not bounded-and-healthy"
+#     The fixture partitions land on whichever replicas the 12-worker
+#     consumer group assigned them, so the emission-failure log lines can
+#     appear in ANY osprey-worker container of the smoke project — capture
+#     and grep the union of all worker logs, and assert the bounded health
+#     (running, 0 restarts) of every replica.
+WORKER_LOGS_ALL="$WORK/worker-logs-all.txt"
+: > "$WORKER_LOGS_ALL"
+mapfile -t worker_containers < <(docker ps -a --format '{{.Names}}' | grep "^${SMOKE_PROJECT}-osprey-worker-[0-9]\+$" | sort)
+[[ "${#worker_containers[@]}" -ge 1 ]] || fail "no osprey-worker containers found in the smoke project"
+for container in "${worker_containers[@]}"; do
+    docker logs "$container" >> "$WORKER_LOGS_ALL" 2>&1 || true
+    docker inspect --format '{{.State.Status}}' "$container" | grep -q running \
+        || fail "worker $container crashed after effect-delivery failures against the dead-end"
+    restart_count="$(docker inspect --format '{{.RestartCount}}' "$container")"
+    [[ "${restart_count:-0}" -eq 0 ]] \
+        || fail "worker $container restarted ${restart_count}x during the smoke — effect delivery was not bounded-and-healthy"
+done
+emission_failures="$(grep -c 'Transient error during session creation\|Non-retryable error during session creation\|Failed to emit label event\|Ozone client not initialized\|Failed to create list record\|Failed to create async Ozone client' "$WORKER_LOGS_ALL" || true)"
 [[ "${emission_failures:-0}" -ge 1 ]] \
     || fail "expected at least one logged emission failure against the dead-end PDS (fixtures produced label effects) — none found"
-info "effect delivery correctly dead-ended ($emission_failures bounded failure(s) logged; worker alive, 0 restarts)"
+info "effect delivery correctly dead-ended ($emission_failures bounded failure(s) logged across ${#worker_containers[@]} worker replicas; all alive, 0 restarts)"
 
 
 info "ALL SMOKE ASSERTIONS PASSED"

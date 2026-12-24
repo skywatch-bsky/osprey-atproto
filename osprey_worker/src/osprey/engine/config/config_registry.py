@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Dict, Optional, Sequence, Set, Type
+from typing import TYPE_CHECKING
 
 from osprey.engine.utils.types import add_slots
 from pydantic import ValidationError as PydanticValidationError
@@ -8,7 +8,10 @@ from pydantic.main import BaseConfig, BaseModel, Extra
 from .utils import parse_config_with_auto_default
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from osprey.engine.ast_validator.base_validator import ConfigValidatorBase
+    from osprey.engine.ast_validator.validation_context import ValidationContext
 
 
 @add_slots
@@ -18,23 +21,23 @@ class ConfigSubkey:
     configuration."""
 
     name: str
-    model_class: Type[BaseModel]
+    model_class: type[BaseModel]
 
 
 class ConfigRegistry:
     """Holds all of the subkeys for the sources configuration that we know how to validate and parse."""
 
     def __init__(self) -> None:
-        self._subkey_model_to_name: Dict[Type[BaseModel], str] = {}
-        self._taken_subkey_names: Set[str] = set()
+        self._subkey_model_to_name: dict[type[BaseModel], str] = {}
+        self._taken_subkey_names: set[str] = set()
 
-    def clone(self) -> 'ConfigRegistry':
+    def clone(self) -> ConfigRegistry:
         clone = ConfigRegistry()
         for subkey in self.get_registered_subkeys():
             clone.register(subkey.name, subkey.model_class)
         return clone
 
-    def register(self, subkey_name: str, model_class: Type[BaseModel]) -> None:
+    def register(self, subkey_name: str, model_class: type[BaseModel]) -> None:
         """Register to handle a new subkey.
 
         Subkey names and subkey model classes have a unique 1-to-1 relationship. Each model can be registered for
@@ -53,13 +56,12 @@ class ConfigRegistry:
         else:
             self._subkey_model_to_name[model_class] = subkey_name
 
-    def get_validator(self) -> 'Type[ConfigValidatorBase]':
+    def get_validator(self) -> type[ConfigValidatorBase]:
         """Create a class that can be used to validate a Sources object while creating a ValidatedSources.
 
         The class will go through each registered subkey and validate that the structure for that subkey is correct.
         """
         from osprey.engine.ast_validator.base_validator import ConfigValidatorBase
-        from osprey.engine.ast_validator.validation_context import ValidationContext
 
         registry = self
 
@@ -68,16 +70,16 @@ class ConfigRegistry:
 
             def __init__(self, context: ValidationContext):
                 super().__init__(context)
-                self._parsed_config: Optional[Dict[Type[BaseModel], BaseModel]] = None
+                self._parsed_config: dict[type[BaseModel], BaseModel] | None = None
 
-            def get_result(self) -> Dict[Type[BaseModel], BaseModel]:
+            def get_result(self) -> dict[type[BaseModel], BaseModel]:
                 assert self._parsed_config is not None, (
                     'Should not call get_result if we had a validation failure'
                 )
                 return self._parsed_config
 
             def run(self) -> None:
-                parsed_config: Dict[Type[BaseModel], BaseModel] = {}
+                parsed_config: dict[type[BaseModel], BaseModel] = {}
                 registered_subkey_names = set()
                 for model, subkey_name in registry._subkey_model_to_name.items():
                     registered_subkey_names.add(subkey_name)
@@ -116,7 +118,7 @@ class ConfigRegistry:
 
         return ConfigValidator
 
-    def has_model(self, model_class: Type[BaseModel]) -> bool:
+    def has_model(self, model_class: type[BaseModel]) -> bool:
         """Returns whether or not the given model class has been registered."""
         return model_class in self._subkey_model_to_name
 

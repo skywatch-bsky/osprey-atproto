@@ -1,5 +1,6 @@
 from collections import defaultdict
-from typing import DefaultDict, Mapping, Sequence, Set, cast
+from collections.abc import Mapping, Sequence
+from typing import cast
 
 from osprey.engine.ast.ast_utils import filter_nodes, iter_nodes
 from osprey.engine.ast.grammar import Assign, ASTNode, Call, Load, Name, Source, Store
@@ -12,7 +13,7 @@ from .unique_stored_names import UniqueStoredNames
 from .validate_call_kwargs import ValidateCallKwargs
 
 
-class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mapping[Source, Set[str]]]):
+class VariablesMustBeDefined(BaseValidator, HasInput[set[str]], HasResult[Mapping[Source, set[str]]]):
     """
     Checks that values are defined before being used.
     """
@@ -21,20 +22,20 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
         self.context.validator_depends_on(
             validator_classes=[ValidateCallKwargs, ImportsMustNotHaveCycles]
         )
-        global_names: Set[str] = self.context.get_validator_input(type(self), set())
+        global_names: set[str] = self.context.get_validator_input(type(self), set())
         identifier_index = self.context.get_validator_result(UniqueStoredNames)
-        identifiers_by_source: DefaultDict[Source, Set[str]] = defaultdict(set)
+        identifiers_by_source: defaultdict[Source, set[str]] = defaultdict(set)
 
         for identifier, span in identifier_index.items():
             identifiers_by_source[span.source].add(identifier)
 
-        self.known_identifiers_by_source: Mapping[Source, Set[str]] = {}
+        self.known_identifiers_by_source: Mapping[Source, set[str]] = {}
 
         for source in self.context.sources:
-            known_identifiers: Set[str] = set(global_names)
+            known_identifiers: set[str] = set(global_names)
             for node in iter_nodes(source.ast_root):
                 if is_import(node):
-                    imported_sources = self.get_imported_sources(cast(Call, node))
+                    imported_sources = self.get_imported_sources(cast('Call', node))
                     for imported_source in imported_sources:
                         known_identifiers |= identifiers_by_source[imported_source]
 
@@ -42,61 +43,64 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
                     if isinstance(node.context, Store):
                         known_identifiers.add(node.identifier)
 
-                    elif isinstance(node.context, Load) and not is_function_call(node):
-                        if node.identifier not in known_identifiers:
-                            if node.identifier in identifier_index:
-                                found_span = identifier_index[node.identifier]
+                    if (
+                        isinstance(node.context, Load)
+                        and (not is_function_call(node))
+                        and node.identifier not in known_identifiers
+                    ):
+                        if node.identifier in identifier_index:
+                            found_span = identifier_index[node.identifier]
+                            self.context.add_error(
+                                message='unknown identifier',
+                                span=node.span,
+                                hint='this identifier was not imported into this file',
+                                additional_spans_message='however, it was found here:',
+                                additional_spans=[found_span],
+                            )
+                            continue
+
+                        closest_name = get_closest_string_within_threshold(
+                            string=node.identifier, candidate_strings=known_identifiers
+                        ) or get_closest_string_within_threshold(
+                            string=node.identifier, candidate_strings=identifier_index.keys()
+                        )
+                        if closest_name:
+                            maybe_found_span = identifier_index.get(closest_name)
+                            if maybe_found_span is None:
                                 self.context.add_error(
                                     message='unknown identifier',
                                     span=node.span,
-                                    hint='this identifier was not imported into this file',
-                                    additional_spans_message='however, it was found here:',
-                                    additional_spans=[found_span],
-                                )
-                                continue
-
-                            closest_name = get_closest_string_within_threshold(
-                                string=node.identifier, candidate_strings=known_identifiers
-                            ) or get_closest_string_within_threshold(
-                                string=node.identifier, candidate_strings=identifier_index.keys()
-                            )
-                            if closest_name:
-                                maybe_found_span = identifier_index.get(closest_name)
-                                if maybe_found_span is None:
-                                    self.context.add_error(
-                                        message='unknown identifier',
-                                        span=node.span,
-                                        hint=f'unknown name `{node.identifier}`, did you mean `{closest_name}`?',
-                                    )
-                                else:
-                                    if closest_name in known_identifiers:
-                                        hint = 'however, a similar in-scope identifier was found here:'
-                                    else:
-                                        hint = 'however, a similar identifier was found here:'
-                                    self.context.add_error(
-                                        message='unknown identifier',
-                                        span=node.span,
-                                        hint='this identifier not found',
-                                        additional_spans_message=hint,
-                                        additional_spans=[maybe_found_span],
-                                    )
-                                continue
-
-                            if node.is_local:
-                                self.context.add_error(
-                                    message='unknown local variable',
-                                    span=node.span,
-                                    hint=(
-                                        f'`{node.identifier}` does not exist in this file\n'
-                                        "variables that start with `_` can only be used in the file they're declared in"
-                                    ),
+                                    hint=f'unknown name `{node.identifier}`, did you mean `{closest_name}`?',
                                 )
                             else:
+                                if closest_name in known_identifiers:
+                                    hint = 'however, a similar in-scope identifier was found here:'
+                                else:
+                                    hint = 'however, a similar identifier was found here:'
                                 self.context.add_error(
                                     message='unknown identifier',
                                     span=node.span,
-                                    hint=f'`{node.identifier}` does not exist in any rule files. typo, perhaps?',
+                                    hint='this identifier not found',
+                                    additional_spans_message=hint,
+                                    additional_spans=[maybe_found_span],
                                 )
+                            continue
+
+                        if node.is_local:
+                            self.context.add_error(
+                                message='unknown local variable',
+                                span=node.span,
+                                hint=(
+                                    f'`{node.identifier}` does not exist in this file\n'
+                                    "variables that start with `_` can only be used in the file they're declared in"
+                                ),
+                            )
+                        else:
+                            self.context.add_error(
+                                message='unknown identifier',
+                                span=node.span,
+                                hint=f'`{node.identifier}` does not exist in any rule files. typo, perhaps?',
+                            )
 
                 elif isinstance(node, Assign):
                     target_identifier = node.target.identifier
@@ -117,7 +121,7 @@ class VariablesMustBeDefined(BaseValidator, HasInput[Set[str]], HasResult[Mappin
 
             self.known_identifiers_by_source[source] = known_identifiers
 
-    def get_result(self) -> Mapping[Source, Set[str]]:
+    def get_result(self) -> Mapping[Source, set[str]]:
         if not hasattr(self, 'known_identifiers_by_source'):
             raise RuntimeError('Validator must be run before `get_result` is called')
         return self.known_identifiers_by_source

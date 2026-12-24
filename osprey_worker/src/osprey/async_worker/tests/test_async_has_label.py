@@ -1,7 +1,7 @@
 """native async `HasLabel` tests"""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from textwrap import dedent
 from types import SimpleNamespace
 from typing import Any
@@ -21,7 +21,7 @@ from osprey.engine.executor.udf_execution_helpers import UDFHelpers
 from osprey.engine.language_types.entities import EntityT
 from osprey.engine.language_types.labels import LabelStatus
 from osprey.engine.stdlib.udfs.labels import BatchableHasLabelArguments, EmptyEntityError
-from osprey.engine.udf.registry import UDFRegistry
+from osprey.engine.udf.registry import UDFRegistry  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.osprey_shared.labels import EntityLabels, LabelReason, LabelReasons, LabelState
 from osprey.worker.lib.sources_provider_base import StaticSourcesProvider
 from osprey.worker.sinks.utils.acking_contexts_base import NoopAckingContext
@@ -62,7 +62,7 @@ class FakeLabelsService(AsyncExternalService[tuple[EntityT[Any], str | None], En
         self.reads.append(key)
         if self.error_on_empty:
             return EntityLabels(labels={})
-        reason = LabelReason(description='test label', created_at=datetime.now(timezone.utc))
+        reason = LabelReason(description='test label', created_at=datetime.now(UTC))
         label_state = LabelState(status=LabelStatus.ADDED, reasons=LabelReasons({'test_reason': reason}))
         return EntityLabels(labels={'trusted': label_state})
 
@@ -405,7 +405,7 @@ async def test_async_worker_processes_fake_events_with_native_dns_and_labels(
     service = FakeLabelsService()
     helpers = UDFHelpers().set_udf_helper(AsyncHasLabel, service)
     sink = RecordingSink()
-    action = Action(action_id=1, data={}, action_name='test', timestamp=datetime.now(timezone.utc))
+    action = Action(action_id=1, data={}, action_name='test', timestamp=datetime.now(UTC))
     input_stream = AsyncStaticInputStream([NoopAckingContext(action)])
     rules_sink = AsyncRulesSink(
         engine=engine,

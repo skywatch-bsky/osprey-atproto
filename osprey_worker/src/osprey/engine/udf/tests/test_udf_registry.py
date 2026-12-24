@@ -1,4 +1,5 @@
-from typing import Any, Generic, List, Optional, Sequence, Tuple, Type, TypeVar, cast
+from collections.abc import Sequence
+from typing import Any, Generic, Optional, Tuple, TypeVar, cast
 
 import pytest
 from osprey.engine.conftest import CheckOutputFunction
@@ -14,7 +15,7 @@ class Arguments(ArgumentsBase):
     foo: str
 
 
-def make_test_udf() -> Type[UDFBase[Arguments, str]]:
+def make_test_udf() -> type[UDFBase[Arguments, str]]:
     class Test(UDFBase[Arguments, str]):
         def execute(self, execution_context: ExecutionContext, arguments: Arguments) -> str:  # type: ignore[empty-body]
             pass
@@ -80,7 +81,7 @@ def test_no_merge_conflict() -> None:
     assert registry_2.get('Test') is Test
 
 
-def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
+def _get_invalid_types() -> Sequence[type[UDFBase[Any, Any]]]:
     class ComplexParamArguments(ArgumentsBase):
         p: Tuple[str, ...]
 
@@ -169,9 +170,9 @@ def _get_invalid_types() -> Sequence[Type[UDFBase[Any, Any]]]:
     )
 
 
-@pytest.mark.parametrize('t', _get_invalid_types(), ids=lambda x: cast(type, x).__name__)
+@pytest.mark.parametrize('t', _get_invalid_types(), ids=lambda x: cast('type', x).__name__)
 def test_cannot_register_invalid_types(
-    t: Type[UDFBase[Any, Any]], check_output: CheckOutputFunction
+    t: type[UDFBase[Any, Any]], check_output: CheckOutputFunction
 ) -> None:
     with pytest.raises(UnsupportedTypeError) as e:
         UDFRegistry.with_udfs(t)
@@ -189,7 +190,7 @@ def test_valid_generic_functions() -> None:
             pass
 
     class ReturnsTypeVarIndirectlyUdf(OspreyInvariantGeneric[A], UDFBase[ArgumentsBase, Optional[A]]):
-        def execute(self, execution_context: ExecutionContext, arguments: ArgumentsBase) -> Optional[A]:
+        def execute(self, execution_context: ExecutionContext, arguments: ArgumentsBase) -> A | None:
             pass
 
     class ArgumentsUseTypeVarsDirectlyArgs(OspreyInvariantGeneric[A], ArgumentsBase):
@@ -204,7 +205,7 @@ def test_valid_generic_functions() -> None:
             pass
 
     class ArgumentsUseTypeVarsOptionalArgs(OspreyInvariantGeneric[A], ArgumentsBase):
-        foo: Optional[A]
+        foo: A | None
 
     class ArgumentsUseTypeVarsOptionalUdf(
         OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsOptionalArgs[A], A]
@@ -215,7 +216,7 @@ def test_valid_generic_functions() -> None:
             pass
 
     class ArgumentsUseTypeVarsListArgs(OspreyInvariantGeneric[A], ArgumentsBase):
-        foo: List[A]
+        foo: list[A]
 
     class ArgumentsUseTypeVarsListUdf(
         OspreyInvariantGeneric[A], UDFBase[ArgumentsUseTypeVarsListArgs[A], A]

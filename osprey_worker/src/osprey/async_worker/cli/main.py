@@ -4,15 +4,16 @@ Uses asyncio event loop. Supports static rules files.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import signal
-from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
-from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink
+from osprey.async_worker.adaptor.interfaces import AsyncBaseOutputSink  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.async_worker.engine import AsyncOspreyEngine
 from osprey.async_worker.sinks.sink.input_stream import (
     AsyncBaseInputStream,
@@ -25,12 +26,16 @@ from osprey.engine.ast.sources import Sources
 from osprey.engine.executor.execution_context import Action
 from osprey.engine.executor.udf_execution_helpers import UDFHelpers
 from osprey.engine.udf.registry import UDFRegistry
-from osprey.worker.lib.config import Config
+from osprey.worker.lib.config import Config  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.worker.lib.instruments import set_worker_type_tag
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from osprey.worker.lib.singletons import CONFIG
 from osprey.worker.lib.sources_provider_base import StaticSourcesProvider
 from osprey.worker.sinks.utils.acking_contexts_base import BaseAckingContext, NoopAckingContext
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
 
 logger = get_logger(__name__)
 
@@ -124,7 +129,7 @@ class AsyncFileInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
                     action_id=data.get('id', 0),
                     action_name=data.get('name', 'unknown'),
                     data=data.get('data', {}),
-                    timestamp=datetime.now(timezone.utc),
+                    timestamp=datetime.now(UTC),
                 )
                 yield NoopAckingContext(action)
 
@@ -151,6 +156,57 @@ def build_kafka_input_stream(
         enable_auto_commit=False,
     )
     return AsyncKafkaInputStream(consumer)
+
+
+async def _run_worker(rules_sink: AsyncRulesSink) -> None:
+    loop = asyncio.get_running_loop()
+    stop_event = asyncio.Event()
+
+    def _signal_handler():
+        logger.info('Received shutdown signal')
+        stop_event.set()
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, _signal_handler)
+
+    sink_task = asyncio.create_task(rules_sink.run())
+
+    stop_task = asyncio.create_task(stop_event.wait())
+    await asyncio.wait([sink_task, stop_task], return_when=asyncio.FIRST_COMPLETED)
+
+    if not stop_task.done():
+        stop_task.cancel()
+
+    sink_error: BaseException | None = None
+    if sink_task.done():
+        sink_error = sink_task.exception()
+        await rules_sink.stop()
+    else:
+
+        async def _stop_and_drain() -> None:
+            await rules_sink.stop()
+            await sink_task
+
+        drain = asyncio.ensure_future(_stop_and_drain())
+        try:
+            await asyncio.wait_for(asyncio.shield(drain), timeout=_GRACEFUL_SHUTDOWN_SECONDS)
+        except TimeoutError:
+            logger.warning('Graceful shutdown exceeded %ss; cancelling', _GRACEFUL_SHUTDOWN_SECONDS)
+            drain.cancel()
+            sink_task.cancel()
+            for task in (drain, sink_task):
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+        except Exception:
+            pass
+        if sink_task.done() and not sink_task.cancelled():
+            sink_error = sink_task.exception()
+
+    if sink_error is not None:
+        logger.error('Async worker sink task failed', exc_info=sink_error)
+        raise sink_error
+
+    logger.info('Async worker shutdown complete')
 
 
 @click.group()
@@ -241,59 +297,7 @@ def run(
         max_concurrent_udfs=max_concurrent,
     )
 
-    async def _run():
-        loop = asyncio.get_running_loop()
-        stop_event = asyncio.Event()
-
-        def _signal_handler():
-            logger.info('Received shutdown signal')
-            stop_event.set()
-
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            loop.add_signal_handler(sig, _signal_handler)
-
-        sink_task = asyncio.create_task(rules_sink.run())
-
-        stop_task = asyncio.create_task(stop_event.wait())
-        await asyncio.wait([sink_task, stop_task], return_when=asyncio.FIRST_COMPLETED)
-
-        if not stop_task.done():
-            stop_task.cancel()
-
-        sink_error: BaseException | None = None
-        if sink_task.done():
-            sink_error = sink_task.exception()
-            await rules_sink.stop()
-        else:
-
-            async def _stop_and_drain() -> None:
-                await rules_sink.stop()
-                await sink_task
-
-            drain = asyncio.ensure_future(_stop_and_drain())
-            try:
-                await asyncio.wait_for(asyncio.shield(drain), timeout=_GRACEFUL_SHUTDOWN_SECONDS)
-            except asyncio.TimeoutError:
-                logger.warning('Graceful shutdown exceeded %ss; cancelling', _GRACEFUL_SHUTDOWN_SECONDS)
-                drain.cancel()
-                sink_task.cancel()
-                for task in (drain, sink_task):
-                    try:
-                        await task
-                    except asyncio.CancelledError:
-                        pass
-            except Exception:
-                pass
-            if sink_task.done() and not sink_task.cancelled():
-                sink_error = sink_task.exception()
-
-        if sink_error is not None:
-            logger.error('Async worker sink task failed', exc_info=sink_error)
-            raise sink_error
-
-        logger.info('Async worker shutdown complete')
-
-    asyncio.run(_run())
+    asyncio.run(_run_worker(rules_sink))
 
 
 if __name__ == '__main__':

@@ -1,4 +1,5 @@
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
+from typing import Any
 
 import pytest
 from osprey.engine.ast_validator.validators.unique_stored_names import UniqueStoredNames
@@ -6,12 +7,16 @@ from osprey.engine.ast_validator.validators.validate_call_kwargs import Validate
 from osprey.engine.ast_validator.validators.validate_dynamic_calls_have_annotated_rvalue import (
     ValidateDynamicCallsHaveAnnotatedRValue,
 )
-from osprey.engine.conftest import CheckFailureFunction, ExecuteFunction, RunValidationFunction
+from osprey.engine.conftest import (  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
+    CheckFailureFunction,
+    ExecuteFunction,  # annotation runtime-resolved (get_type_hints)
+    RunValidationFunction,
+)
 from osprey.engine.stdlib.udfs.json_data import JsonData
 from osprey.engine.stdlib.udfs.require import Require
 from osprey.engine.udf.registry import UDFRegistry
 
-pytestmark: List[Callable[[Any], Any]] = [
+pytestmark: list[Callable[[Any], Any]] = [
     pytest.mark.use_validators(
         [ValidateCallKwargs, ValidateDynamicCallsHaveAnnotatedRValue, UniqueStoredNames]
     ),
@@ -50,7 +55,7 @@ sources = {
     ],
 )
 def test_require(
-    execute: ExecuteFunction, data: Dict[str, object], expected_result: Dict[str, Optional[str]]
+    execute: ExecuteFunction, data: dict[str, object], expected_result: dict[str, str | None]
 ) -> None:
     result = execute(sources, data=data, allow_errors=True)
 
@@ -85,7 +90,7 @@ sources_require_if = {
     ],
 )
 def test_require_if(
-    execute: ExecuteFunction, data: Dict[str, object], expected_result: Dict[str, object]
+    execute: ExecuteFunction, data: dict[str, object], expected_result: dict[str, object]
 ) -> None:
     result = execute(sources_require_if, data=data, allow_errors=True)
 

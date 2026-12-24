@@ -1,10 +1,9 @@
 # pattern: Imperative Shell
 """Rule-facing cache UDFs; client names remain re-exported for compatibility."""
 
-from typing import List, Optional
+from typing import TYPE_CHECKING
 
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from shared.cache import (  # noqa: F401 -- compatibility exports
     DAY,
@@ -21,6 +20,9 @@ from shared.cache import (  # noqa: F401 -- compatibility exports
     cache_client,
 )
 
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
+
 
 class CacheArgumentsBase(ArgumentsBase):
     key: str
@@ -28,43 +30,43 @@ class CacheArgumentsBase(ArgumentsBase):
 
 class CacheWindowArgumentsBase(CacheArgumentsBase):
     window_seconds: float
-    when_all: List[bool]
+    when_all: list[bool]
 
 
 class IncrementWindowArguments(CacheWindowArgumentsBase):
-    max_ttl_seconds: Optional[float] = None
+    max_ttl_seconds: float | None = None
 
 
 class CacheSetStrArguments(CacheArgumentsBase):
     value: str
-    when_all: List[bool]
+    when_all: list[bool]
     ttl_seconds: float = DAY
 
 
 class CacheSetIntArguments(CacheArgumentsBase):
     value: int
-    when_all: List[bool]
+    when_all: list[bool]
     ttl_seconds: float = DAY
 
 
 class CacheSetFloatArguments(CacheArgumentsBase):
     value: float
-    when_all: List[bool]
+    when_all: list[bool]
     ttl_seconds: float = DAY
 
 
 class CacheGetStrArguments(CacheArgumentsBase):
-    when_all: List[bool]
+    when_all: list[bool]
     default: str = ''
 
 
 class CacheGetIntArguments(CacheArgumentsBase):
-    when_all: List[bool]
+    when_all: list[bool]
     default: int = 0
 
 
 class CacheGetFloatArguments(CacheArgumentsBase):
-    when_all: List[bool]
+    when_all: list[bool]
     default: float = 0.0
 
 

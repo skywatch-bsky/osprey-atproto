@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from hypothesis import example, given
@@ -41,7 +41,7 @@ def action(identifier: int = 1) -> Action:
         action_id=identifier,
         action_name='property',
         data={},
-        timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 1, 1, tzinfo=UTC),
     )
 
 
@@ -204,7 +204,7 @@ async def test_shared_graph_dynamic_sources_are_isolated(left: int, right: int, 
                     action_id=index,
                     action_name='property',
                     data={'branch': branch},
-                    timestamp=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    timestamp=datetime(2026, 1, 1, tzinfo=UTC),
                 ),
             )
         )

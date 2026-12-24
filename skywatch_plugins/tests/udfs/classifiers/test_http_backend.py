@@ -537,7 +537,7 @@ async def test_invalid_json_and_payloads_fail_open(monkeypatch, json_error, payl
 
 
 async def test_malformed_responses_count_toward_the_breaker(monkeypatch):
-    state, clock = _clock_at()
+    _state, clock = _clock_at()
     session = _json_response(payload={})
     _patch_session(monkeypatch, session)
     backend = _make_backend(clock=clock, failure_threshold=2)
@@ -555,8 +555,8 @@ async def test_malformed_responses_count_toward_the_breaker(monkeypatch):
     ('exc', 'expected'),
     [
         (aiohttp.ClientConnectorError(object(), OSError('refused')), 'connection_error'),
-        (aiohttp.ClientConnectorError(object(), asyncio.TimeoutError()), 'connect_timeout'),
-        (asyncio.TimeoutError(), 'read_timeout'),
+        (aiohttp.ClientConnectorError(object(), TimeoutError()), 'connect_timeout'),
+        (TimeoutError(), 'read_timeout'),
         (aiohttp.ClientConnectionError('mid-request break'), 'connection_error'),
         (aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
@@ -573,7 +573,7 @@ async def test_transport_failures_classified(monkeypatch, exc, expected):
 @pytest.mark.parametrize(
     ('exc', 'expected'),
     [
-        (asyncio.TimeoutError(), 'read_timeout'),
+        (TimeoutError(), 'read_timeout'),
         (aiohttp.ClientPayloadError('body broke'), 'connection_error'),
         (aiohttp.ClientConnectionError('connection reset mid-body'), 'connection_error'),
     ],
@@ -596,8 +596,8 @@ async def test_body_read_transport_errors_classified_as_transport(monkeypatch, e
 async def test_client_connection_error_with_timeout_cause_is_connect_timeout(monkeypatch):
     def raise_linked(url, kwargs):
         try:
-            raise asyncio.TimeoutError() from None
-        except asyncio.TimeoutError as inner:
+            raise TimeoutError() from None
+        except TimeoutError as inner:
             raise aiohttp.ClientConnectionError('loop broke') from inner
 
     _patch_session(monkeypatch, _SessionStub(raise_linked))
@@ -675,7 +675,7 @@ def _session_getter(session):
 
 
 async def test_http_4xx_never_trips_the_breaker(monkeypatch):
-    state, clock = _clock_at()
+    _state, clock = _clock_at()
     session = _json_response(status=403, payload={})
     _patch_session(monkeypatch, session)
     backend = _make_backend(clock=clock, failure_threshold=2)
@@ -768,7 +768,7 @@ class _UnreadableBodyResponse:
         (200, None, ValueError('bad json'), 'invalid_json'),
         (200, ['not', 'a', 'dict'], None, 'invalid_json'),
         (200, {}, None, 'malformed_response'),
-        (200, None, asyncio.TimeoutError(), 'read_timeout'),
+        (200, None, TimeoutError(), 'read_timeout'),
         (200, None, aiohttp.ClientPayloadError('body broke'), 'connection_error'),
     ],
 )
@@ -832,10 +832,8 @@ def _hold_open_handler(status, first_chunk):
             if transport is None or transport.is_closing():
                 break
             await asyncio.sleep(0.1)
-        try:
+        with contextlib.suppress(ConnectionError):
             await response.write_eof()
-        except ConnectionError:
-            pass
         return response
 
     return handler

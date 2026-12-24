@@ -50,7 +50,7 @@ The pages under `development/` match this fork's tooling. Verify commands agains
 
 `docker compose up` starts the worker and its supporting services. [Install and run](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#install-and-run) in the root README covers copying `docker-compose.yaml.example` and `.env.example`, and what to expect after boot; you do not need the optional statistical services to run the stack.
 
-The worker executes on the asyncio runtime. See [Async Runtime](development/async-runtime.md) for startup, concurrency, acknowledgement, and sink behavior.
+The worker executes on the asyncio runtime. See [Async Runtime](integration/async-runtime.md) for startup, concurrency, acknowledgement, and sink behavior.
 
 Do not run `docker compose up` or `docker compose down` from a second checkout while another deployment runs on the same host, because the Compose files use fixed container names and host ports. For isolated Docker verification, run `./scripts/smoke_public_boot.sh`. For local workspace and container test commands, see [Developer setup](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#developer-setup) in the root README.
 
@@ -127,7 +127,7 @@ uv run example_data/atproto_fixtures.py         # JSONL to stdout
 - [Development Tools Overview](development/tools.md) — Ruff, ty, pre-commit, uv, and script conventions.
 - [Troubleshooting](development/troubleshooting.md) — common setup and runtime failures and fixes.
 - [Polytoken Setup](development/polytoken-setup.md) — official setup links and optional agent-assisted coding guidance.
-- [Async Runtime](development/async-runtime.md) — startup, concurrency, Kafka acknowledgement, and sink execution.
+- [Async Runtime](integration/async-runtime.md) — startup, concurrency, Kafka acknowledgement, and sink execution.
 
 For engine and integration topics, see [Concepts](concepts.md), [Writing Rules](rules/index.md), and [Integration Guide](integration/index.md).
 

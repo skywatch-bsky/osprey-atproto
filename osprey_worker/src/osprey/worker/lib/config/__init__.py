@@ -1,24 +1,25 @@
 import json
 import os
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
+from typing import Any
 
 from osprey.worker.lib.config.callbacks import tracing_callback
 
-ConfigT = Dict[str, Any]
+ConfigT = dict[str, Any]
 ConfigurationCallback = Callable[['Config'], None]
 
 
-DEFAULT_CONFIGURATION_CALLBACKS: Tuple[ConfigurationCallback] = (tracing_callback,)
+DEFAULT_CONFIGURATION_CALLBACKS: tuple[ConfigurationCallback] = (tracing_callback,)
 
 
 class Config:
     """Provides configuration for the rest of the osprey library."""
 
-    def __init__(self, underlying_config_dict: Optional[ConfigT] = None):
-        self._pending_configuration_callbacks: List[ConfigurationCallback] = list(
+    def __init__(self, underlying_config_dict: ConfigT | None = None):
+        self._pending_configuration_callbacks: list[ConfigurationCallback] = list(
             DEFAULT_CONFIGURATION_CALLBACKS
         )
-        self._underlying_config_dict: Optional[ConfigT] = None
+        self._underlying_config_dict: ConfigT | None = None
 
         if underlying_config_dict is not None:
             self.configure(underlying_config_dict)
@@ -67,7 +68,7 @@ class Config:
         except KeyError:
             return default
 
-    def get_optional_str(self, key: str) -> Optional[str]:
+    def get_optional_str(self, key: str) -> str | None:
         """Like `expect_str`, but returns None if the key does not exist.
         Will still throw a type error if the value was present and not a string."""
         try:
@@ -181,7 +182,7 @@ class Config:
         except KeyError:
             return default
 
-    def expect_str_list(self, key: str) -> List[str]:
+    def expect_str_list(self, key: str) -> list[str]:
         """Gets a List[str] value from the dictionary in a type-safe way, throwing a `TypeError` if the value is not a
         List[str], and a `KeyError` if the key does not exist."""
         value = self._config_dict[key]
@@ -194,7 +195,7 @@ class Config:
 
         return value
 
-    def get_str_list(self, key: str, default: List[str]) -> List[str]:
+    def get_str_list(self, key: str, default: list[str]) -> list[str]:
         """Like `expect_str_list`, returning a default value if the key does not exist.
         Will still throw a type error, if the value was not a List[str]."""
         try:
@@ -224,8 +225,8 @@ class Config:
 
 
 def config_from_env(
-    env: Optional[Dict[str, str]] = None, key_filter: Optional[Callable[[str], bool]] = None
-) -> Dict[str, Any]:
+    env: dict[str, str] | None = None, key_filter: Callable[[str], bool] | None = None
+) -> dict[str, Any]:
     """Creates a config dictionary from the process environment. Tries to parse json-like values as JSON, meaning,
     if you had a config value that looks like a JSON object (starts with `{`, `[` or `"`), it will try to be interpreted
     as JSON, and fail loudly if it can't.
@@ -235,7 +236,7 @@ def config_from_env(
     An optional `key_filter` can be provided, that will take the key, and return True if the key should be used in the
     config, or false if it shouldn't. For example, you can make the key filter be: `{'foo', 'bar'}.__contains__`.
     """
-    env_: Dict[str, str] = env if env is not None else os.environ.copy()
+    env_: dict[str, str] = env if env is not None else os.environ.copy()
 
     config = {}
 

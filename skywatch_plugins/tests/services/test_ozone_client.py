@@ -435,7 +435,7 @@ async def test_first_emission_authenticates_before_building_payload(
     await getattr(client, method_name)(**call_kwargs)
 
     assert fake_session.header_getter_calls == 1
-    url, post_kwargs = transport.posts[0]
+    _url, post_kwargs = transport.posts[0]
     payload = post_kwargs['json']
     assert payload[identity_key] is not None
     assert payload[identity_key] == 'did:plc:authenticated'

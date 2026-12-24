@@ -46,15 +46,17 @@ import threading
 from collections import OrderedDict
 from fnmatch import fnmatchcase
 from time import monotonic
-from typing import List, Optional, Set, Tuple
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import aiodns
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from udfs.cache import DAY, MINUTE, async_cache_client
+
+if TYPE_CHECKING:
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = get_logger('resolve_host_ips')
 
@@ -68,10 +70,10 @@ _DNS_LIFETIME_SECONDS = 2.0
 _DNS_MIN_ATTEMPT_SECONDS = 0.2
 _SCHEME_PATTERN = re.compile(r'^[a-z][a-z0-9+.-]*://')
 
-resolver: 'aiodns.DNSResolver | None' = None
+resolver: aiodns.DNSResolver | None = None
 
 
-def _get_resolver() -> 'aiodns.DNSResolver':
+def _get_resolver() -> aiodns.DNSResolver:
     """Return the process DNS resolver, creating it on first use.
 
     ``aiodns.DNSResolver`` binds the running event loop at construction and
@@ -105,7 +107,7 @@ def _classify_ares_error(exc: Exception) -> str:
 
 _now = monotonic
 
-_memo: OrderedDict[str, Tuple[float, List[str]]] = OrderedDict()
+_memo: OrderedDict[str, tuple[float, list[str]]] = OrderedDict()
 _MEMO_LOCK = threading.Lock()
 
 
@@ -116,13 +118,13 @@ class ResolveHostIpsArguments(ArgumentsBase):
     suffixes, bracketed IPv6 authorities, trailing dots, and casing are
     tolerated and normalized away."""
 
-    exclude: List[str] = []
+    exclude: list[str] = []  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema  # noqa: RUF012  # UDF argument field default; ClassVar would change the argument schema
     """Glob patterns of hosts to skip entirely (``fnmatch`` semantics,
     case-insensitive), e.g. ``['*.bsky.network']``. Excluded hosts return ``[]``
     with no Redis or DNS I/O."""
 
 
-class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
+class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, list[str]]):
     """Resolve a PDS host to its A + AAAA IP addresses (see module docstring)."""
 
     timeout = 15.0
@@ -131,7 +133,7 @@ class ResolveHostIps(AsyncUDFBase[ResolveHostIpsArguments, List[str]]):
         self,
         execution_context: ExecutionContext,
         arguments: ResolveHostIpsArguments,
-    ) -> List[str]:
+    ) -> list[str]:
         host = _normalize_host(arguments.host)
         if not host:
             return []
@@ -199,7 +201,7 @@ def _is_ip_literal(host: str) -> bool:
         return False
 
 
-async def _resolve_host_ips(host: str) -> List[str]:
+async def _resolve_host_ips(host: str) -> list[str]:
     """Resolve ``host`` to its sorted, deduplicated A + AAAA addresses.
 
     Both families share a single ``_DNS_LIFETIME_SECONDS`` budget: each query
@@ -210,7 +212,7 @@ async def _resolve_host_ips(host: str) -> List[str]:
     surface as an empty list, not an exception, so the caller can branch on
     emptiness to drive negative caching.
     """
-    ips: Set[str] = set()
+    ips: set[str] = set()
     deadline = _now() + _DNS_LIFETIME_SECONDS
     for rdtype in ('A', 'AAAA'):
         remaining = max(deadline - _now(), _DNS_MIN_ATTEMPT_SECONDS)
@@ -224,7 +226,7 @@ async def _resolve_host_ips(host: str) -> List[str]:
     return sorted(ips)
 
 
-def _is_excluded(host: str, exclude: List[str]) -> bool:
+def _is_excluded(host: str, exclude: list[str]) -> bool:
     """Case-insensitive glob match of ``host`` against ``exclude`` patterns.
 
     ``fnmatchcase`` is deliberate: ``host`` is already lowercased by
@@ -236,7 +238,7 @@ def _is_excluded(host: str, exclude: List[str]) -> bool:
     return any(fnmatchcase(host, pattern.lower()) for pattern in exclude)
 
 
-def _memo_get(host: str) -> Optional[List[str]]:
+def _memo_get(host: str) -> list[str] | None:
     """Return a copy of the memoized IPs for ``host``, or ``None`` on miss/expiry."""
     with _MEMO_LOCK:
         entry = _memo.get(host)
@@ -249,7 +251,7 @@ def _memo_get(host: str) -> Optional[List[str]]:
         return list(ips)
 
 
-def _memo_put(host: str, ips: List[str]) -> None:
+def _memo_put(host: str, ips: list[str]) -> None:
     """Memoize ``ips`` for ``host`` (including empty results) for 5 minutes.
 
     Keeps the memo bounded: when the size cap is hit, expired entries are

@@ -1,5 +1,5 @@
 import operator
-from typing import TYPE_CHECKING, Callable, List
+from typing import TYPE_CHECKING
 
 from osprey.engine.ast.grammar import (
     ASTNode,
@@ -18,6 +18,8 @@ from ..node_executor_registry import NodeExecutorRegistry
 from ._base_node_executor import BaseNodeExecutor
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from osprey.engine.ast_validator.validation_context import ValidatedSources
 
     from ..execution_context import ExecutionContext
@@ -27,7 +29,7 @@ if TYPE_CHECKING:
 class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
     node_type = BinaryComparison
 
-    def __init__(self, node: BinaryComparison, sources: 'ValidatedSources'):
+    def __init__(self, node: BinaryComparison, sources: ValidatedSources):
         super().__init__(node=node, sources=sources)
         self.comparator: Callable[[object, object], bool] = _COMPARATORS[node.comparator.__class__]
 
@@ -48,7 +50,7 @@ class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
             _COMPARATORS[GreaterThanEquals],
         )
 
-    def execute(self, execution_context: 'ExecutionContext') -> bool:
+    def execute(self, execution_context: ExecutionContext) -> bool:
         left = execution_context.resolved(
             self._node.left, return_none_for_failed_values=self.left_can_be_none
         )
@@ -61,7 +63,7 @@ class BinaryComparisonExecutor(BaseNodeExecutor[BinaryComparison, bool]):
 
         return bool(self.comparator(left, right))
 
-    def get_dependent_nodes(self) -> List[ASTNode]:
+    def get_dependent_nodes(self) -> list[ASTNode]:
         return [self._node.left, self._node.right]
 
 

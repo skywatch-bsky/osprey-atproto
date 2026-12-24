@@ -1,4 +1,4 @@
-import pytest
+import pytest  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from udfs.atproto.lib.uri import AtUri
 
 

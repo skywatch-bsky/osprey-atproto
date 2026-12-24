@@ -1,8 +1,8 @@
+from collections.abc import Iterator  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Dict, Iterator
+from typing import TYPE_CHECKING
 
 import sqlalchemy
-from osprey.worker.lib.config import Config
 from osprey.worker.lib.singletons import CONFIG
 from sqlalchemy import MetaData
 from sqlalchemy.engine.url import make_url
@@ -15,12 +15,14 @@ metadata = MetaData()
 Model = declarative_base(name='Model', metadata=metadata)
 
 if TYPE_CHECKING:
+    from osprey.worker.lib.config import Config
+
     SessionMaker = sessionmaker[Session]
 else:
     SessionMaker = sessionmaker
 
-sessions: Dict[str, SessionMaker] = {}
-session_registries: Dict[str, ThreadLocalRegistry] = {}
+sessions: dict[str, SessionMaker] = {}
+session_registries: dict[str, ThreadLocalRegistry] = {}
 
 
 def _get_or_init_session(database: str) -> SessionMaker:

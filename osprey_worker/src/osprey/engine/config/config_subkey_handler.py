@@ -1,13 +1,16 @@
 from collections import defaultdict
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Type, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic.main import BaseModel
 
-from .config_registry import ConfigRegistry
 from .utils import parse_config_with_auto_default
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from osprey.engine.ast_validator.validation_context import ValidatedSources
+
+    from .config_registry import ConfigRegistry
 
 ModelT = TypeVar('ModelT', bound=BaseModel)
 
@@ -15,21 +18,19 @@ ModelT = TypeVar('ModelT', bound=BaseModel)
 class ConfigSubkeyHandler:
     """Keeps track of latest parsed configs and dispatches config updates to watchers."""
 
-    def __init__(self, config_registry: ConfigRegistry, initial_sources: 'ValidatedSources') -> None:
+    def __init__(self, config_registry: ConfigRegistry, initial_sources: ValidatedSources) -> None:
         self._config_registry = config_registry
-        self._config_subkey_handlers: Dict[Type[BaseModel], List[Callable[[Any], None]]] = defaultdict(
+        self._config_subkey_handlers: dict[type[BaseModel], list[Callable[[Any], None]]] = defaultdict(
             list
         )
         self._known_good_parsed_config = self._parse_new_config(initial_sources)
 
-    def _validate_subkey_registered(self, model_class: Type[BaseModel]) -> None:
+    def _validate_subkey_registered(self, model_class: type[BaseModel]) -> None:
         assert self._config_registry.has_model(model_class), (
             'Must register config subkey models before using them!'
         )
 
-    def _parse_new_config(
-        self, validated_sources: 'ValidatedSources'
-    ) -> Dict[Type[BaseModel], BaseModel]:
+    def _parse_new_config(self, validated_sources: ValidatedSources) -> dict[type[BaseModel], BaseModel]:
         raw_config = validated_sources.sources.config
 
         parsed_subkeys = {}
@@ -41,7 +42,7 @@ class ConfigSubkeyHandler:
         return parsed_subkeys
 
     def watch_config_subkey(
-        self, model_class: Type[ModelT], update_callback: Callable[[ModelT], None]
+        self, model_class: type[ModelT], update_callback: Callable[[ModelT], None]
     ) -> None:
         """Register to watch for updates to the given subkey.
 
@@ -54,7 +55,7 @@ class ConfigSubkeyHandler:
         self._config_subkey_handlers[model_class].append(update_callback)
         update_callback(self.get_config_subkey(model_class))
 
-    def get_config_subkey(self, model_class: Type[ModelT]) -> ModelT:
+    def get_config_subkey(self, model_class: type[ModelT]) -> ModelT:
         """Returns the parsed model object for the subkey.
 
         This method works from already parsed data and is therefore suitable to put in a hot path. The given model
@@ -65,7 +66,7 @@ class ConfigSubkeyHandler:
         assert isinstance(parsed, model_class)
         return parsed
 
-    def dispatch_config(self, validated_sources: 'ValidatedSources') -> None:
+    def dispatch_config(self, validated_sources: ValidatedSources) -> None:
         """Update the internal known-good config and tell all watchers about (potentially) new configuration values."""
         self._known_good_parsed_config = self._parse_new_config(validated_sources)
 

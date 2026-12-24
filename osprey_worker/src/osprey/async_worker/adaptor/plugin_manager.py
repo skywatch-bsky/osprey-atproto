@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import logging
 import math
-from functools import lru_cache
-from typing import TYPE_CHECKING, Any, List, Type, cast
+import operator
+from functools import lru_cache, reduce
+from typing import TYPE_CHECKING, Any, cast
 
 import pluggy
 from osprey.async_worker.adaptor import hookspecs as async_hookspecs
@@ -23,9 +24,9 @@ from osprey.async_worker.adaptor.interfaces import (
 from osprey.async_worker.sinks.sink.output_sink import AsyncMultiOutputSink
 from osprey.engine.ast_validator import ValidatorRegistry
 from osprey.engine.executor.udf_execution_helpers import HasHelper, UDFHelpers
-from osprey.engine.udf.base import UDFBase
+from osprey.engine.udf.base import UDFBase  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 from osprey.engine.udf.registry import UDFRegistry
-from osprey.worker.lib.action_proto_deserializer import ActionProtoDeserializer
+from osprey.worker.lib.action_proto_deserializer import ActionProtoDeserializer  # noqa: TC002  # annotation runtime-resolved (get_type_hints)
 
 if TYPE_CHECKING:
     from osprey.worker.lib.config import Config
@@ -38,8 +39,8 @@ plugin_manager = pluggy.PluginManager(OSPREY_ASYNC_ADAPTOR)
 plugin_manager.add_hookspecs(async_hookspecs)
 
 
-def _flatten(seq: List[List[Any]]) -> List[Any]:
-    return sum(seq, [])
+def _flatten(seq: list[list[Any]]) -> list[Any]:
+    return reduce(operator.iadd, seq, [])
 
 
 @lru_cache(maxsize=1)
@@ -59,9 +60,9 @@ def load_all_async_plugins() -> None:
 
 
 def _deduplicate_udfs(
-    stdlib_udfs: List[Type[UDFBase[Any, Any]]],
-    plugin_udfs: List[Type[UDFBase[Any, Any]]],
-) -> List[Type[UDFBase[Any, Any]]]:
+    stdlib_udfs: list[type[UDFBase[Any, Any]]],
+    plugin_udfs: list[type[UDFBase[Any, Any]]],
+) -> list[type[UDFBase[Any, Any]]]:
     """Merge stdlib and plugin UDFs, with plugin UDFs winning on name conflicts.
 
     Async plugin UDFs shadow their sync stdlib counterparts by class name.
@@ -85,7 +86,7 @@ def _validate_udf_timeout(value: object, source: str) -> None:
         raise ValueError(f'{source} must be a positive finite number, got {value}')
 
 
-def bootstrap_async_udfs(config: 'Config | None' = None) -> tuple[UDFRegistry, UDFHelpers]:
+def bootstrap_async_udfs(config: Config | None = None) -> tuple[UDFRegistry, UDFHelpers]:
     """Bootstrap UDFs from async plugins + stdlib.
 
     Loads stdlib UDFs (JsonData, StringLength, Rule, etc.) and async plugin UDFs.
@@ -129,18 +130,18 @@ def bootstrap_async_udfs(config: 'Config | None' = None) -> tuple[UDFRegistry, U
 
     if config is not None:
         for udf_class, helper in _iter_plugin_udf_helpers(config):
-            udf_helpers.set_udf_helper(cast('Type[HasHelper[Any]]', udf_class), helper)
+            udf_helpers.set_udf_helper(cast('type[HasHelper[Any]]', udf_class), helper)
 
     udf_registry = UDFRegistry.with_udfs(*all_udfs)
     return udf_registry, udf_helpers
 
 
-def _iter_plugin_udf_helpers(config: Config) -> List[tuple[Type[UDFBase[Any, Any]], Any]]:
+def _iter_plugin_udf_helpers(config: Config) -> list[tuple[type[UDFBase[Any, Any]], Any]]:
     """Collect `(udf_class, helper)` bindings from every plugin that implements
     the `register_udf_helpers` hook. Failures are logged and skipped so one
     broken plugin doesn't take down bootstrap.
     """
-    pairs: List[tuple[Type[UDFBase[Any, Any]], Any]] = []
+    pairs: list[tuple[type[UDFBase[Any, Any]], Any]] = []
     if not hasattr(plugin_manager.hook, 'register_udf_helpers'):
         return pairs
     try:
@@ -167,7 +168,7 @@ def bootstrap_async_output_sinks(config: Config) -> AsyncMultiOutputSink:
     Does NOT load sync output sinks — the async worker uses only async sinks.
     """
     load_all_async_plugins()
-    sinks: List[AsyncBaseOutputSink] = _flatten(
+    sinks: list[AsyncBaseOutputSink] = _flatten(
         plugin_manager.hook.register_async_output_sinks(config=config)
     )
     return AsyncMultiOutputSink(sinks)

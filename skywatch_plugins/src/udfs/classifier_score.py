@@ -7,7 +7,7 @@ A rule invokes::
     ClassifierScore(classifier_id='example-hate', text=..., when_all=[...])
 
 and optionally ``score_kind=...`` to select a non-primary score column.
-The return value is ``Optional[float]`` — a probability/score in 0.0–1.0 —
+The return value is ``Optional[float]`` — a probability/score in 0.0-1.0 —
 under the fail-open contract: every
 unknown id, empty text, failed ``when_all`` gate, unknown kind,
 misconfiguration, unstaged model, overload, timeout, breaker trip, or
@@ -60,19 +60,22 @@ URLs, or credential values.
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import threading
-from typing import List, Optional
+from typing import TYPE_CHECKING, Optional
 
 from osprey.async_worker.adaptor.interfaces import AsyncUDFBase
-from osprey.engine.ast_validator.validation_context import ValidationContext
-from osprey.engine.executor.execution_context import ExecutionContext
 from osprey.engine.udf.arguments import ArgumentsBase
 from shared.metrics import prom_metrics
 from udfs.classifiers.backends import get_backend, primary_kind
 from udfs.classifiers.breaker import Outcome
 from udfs.classifiers.registry import get_spec
+
+if TYPE_CHECKING:
+    from osprey.engine.ast_validator.validation_context import ValidationContext
+    from osprey.engine.executor.execution_context import ExecutionContext
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +84,8 @@ def _safe_log(level: int, msg: str, *args, **kwargs) -> None:
     """Logging call that can never raise — not even from a broken handler.
     The fail-open contract forbids observability from altering an
     execution's outcome."""
-    try:
+    with contextlib.suppress(Exception):
         logger.log(level, msg, *args, **kwargs)
-    except Exception:
-        pass
 
 
 OUTCOME_SCORE = 'score'
@@ -151,7 +152,7 @@ def _warn_unknown_classifier_once(classifier_id: str) -> None:
     )
 
 
-def _coerce_finite_score(value: object) -> Optional[float]:
+def _coerce_finite_score(value: object) -> float | None:
     """A finite float from a backend score, else None (overflow-safe: a huge
     int must fail open, not raise out of a scoring path)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -172,14 +173,14 @@ class ClassifierScoreArguments(ArgumentsBase):
     text: str
     """The text to score"""
 
-    score_kind: Optional[str] = None
+    score_kind: str | None = None
     """Which score to return; unset (None) returns the classifier's primary kind. Any other value — including an empty string — must name a configured kind, or the invocation fails open (returns None)"""
 
-    when_all: List[bool]
+    when_all: list[bool]
     """The classifier is only called when all values in this list are True"""
 
 
-class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
+class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
     """Score text with any classifier registered in the ruleset's
     ``config/classifiers.yaml`` (local torch checkpoints, HTTP JSON scorers,
     System One decision models, or OpenAI-compatible LLM logprob scoring).
@@ -194,7 +195,7 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
 
     timeout = _CLASS_TIMEOUT
 
-    def __init__(self, validation_context: 'ValidationContext', arguments: ClassifierScoreArguments):
+    def __init__(self, validation_context: ValidationContext, arguments: ClassifierScoreArguments):
         super().__init__(validation_context, arguments)
 
     def _publish_evaluation(self, classifier_id: str, outcome: str) -> None:
@@ -219,7 +220,7 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
                 _safe_log(logging.WARNING, 'ClassifierScore[%s]: metric reporting failed', classifier_id)
 
     def _publish_score(
-        self, classifier_id: str, is_local: bool, kind: str, score: float, duration: Optional[float]
+        self, classifier_id: str, is_local: bool, kind: str, score: float, duration: float | None
     ) -> None:
         """Success observability: one evaluation increment, one histogram
         observation under the concrete kind label, one duration observation,
@@ -250,7 +251,7 @@ class ClassifierScore(AsyncUDFBase[ClassifierScoreArguments, Optional[float]]):
 
     async def async_execute(
         self, execution_context: ExecutionContext, arguments: ClassifierScoreArguments
-    ) -> Optional[float]:
+    ) -> float | None:
         classifier_id = arguments.classifier_id
 
         try:

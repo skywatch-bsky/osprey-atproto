@@ -1,7 +1,7 @@
 """Failure-safe primitives for deterministic async property traces."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable  # noqa: TC003  # annotation runtime-resolved (get_type_hints)
 from contextlib import suppress
 from typing import TypeVar
 
@@ -10,7 +10,7 @@ _T = TypeVar('_T')
 WATCHDOG_SECONDS = 0.25
 
 
-async def bounded(awaitable: Awaitable[_T], *, timeout: float = WATCHDOG_SECONDS) -> _T:
+async def bounded[T](awaitable: Awaitable[_T], *, timeout: float = WATCHDOG_SECONDS) -> _T:
     """Await a modeled event with a watchdog that only detects nontermination."""
     return await asyncio.wait_for(awaitable, timeout=timeout)
 

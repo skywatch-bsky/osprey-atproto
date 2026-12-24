@@ -134,9 +134,43 @@ select = [
 ignore = [
     "E501", # Formatter already does a best effort of handling line-length, but some lines just can't be shortened anymore
 ]
+[tool.ruff.lint.flake8-type-checking]
+# Annotations of these classes are resolved at runtime (engine/udf/arguments.py get_type_hints;
+# pydantic model construction), so typing-only imports must stay runtime imports for them.
+# Intermediate argument bases are listed because get_type_hints resolves the full MRO of every
+# UDF argument class and ruff only matches source-level base expressions.
+runtime-evaluated-base-classes = [
+    "osprey.engine.udf.arguments.ArgumentsBase",
+    "osprey.engine.stdlib.udfs._prelude.ArgumentsBase",
+    "osprey.engine.stdlib.udfs.regex_match.RegexArgumentsBase",
+    "osprey.engine.stdlib.udfs.entity.EntityArgumentsBase",
+    "udfs.cache.CacheArgumentsBase",
+    "udfs.cache.CacheWindowArgumentsBase",
+    "udfs.list.ListContainsArgumentsBase",
+    "udfs.string.StringArgumentsBase",
+    "udfs.string.StringsArgumentsBase",
+    "pydantic.BaseModel",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "skywatch_plugins/src/udfs/censorize.py" = ["RUF001"]
+# Intentional lookalike-Unicode data: homoglyph detection tables and their tests.
+# The characters are load-bearing data — never edit them; scope the lint instead.
+"osprey_worker/src/osprey/engine/stdlib/udfs/string.py" = ["RUF001", "RUF003"]
+"osprey_worker/src/osprey/engine/stdlib/udfs/tests/test_strings.py" = ["RUF001"]
+"skywatch_plugins/tests/property/test_censorize_properties.py" = ["RUF001"]
+# Language-detection smoke data: the Cyrillic/CJK/fullwidth strings are the
+# multilingual fixtures the script feeds to lingua — never ASCII-normalize them.
+"scripts/smoke_lang_detect_gil_heartbeat.py" = ["RUF001"]
+# Function-local TypeVar fixtures: annotations must evaluate eagerly (registry resolves
+# them at registration), so typing-only imports cannot move into TYPE_CHECKING here.
+# The parametrize fixtures pass typing.List/Optional/Union forms as runtime values that
+# the type-inspection/display assertions pin, so builtin rewrites are not behavior-equal.
+"osprey_worker/src/osprey/engine/udf/tests/test_udf_registry.py" = ["TC001", "TC002", "TC003", "UP006", "UP035", "UP045", "UP007"]
+"osprey_worker/src/osprey/engine/udf/tests/test_type_helpers.py" = ["UP006", "UP035", "UP045", "UP007"]
+"osprey_worker/src/osprey/engine/udf/tests/test_type_evaluator.py" = ["UP006", "UP035", "UP045", "UP007"]
+# Kaomoji in a test docstring is intentional; a line noqa cannot work inside a docstring.
+"osprey_worker/src/osprey/worker/lib/tests/test_logging.py" = ["RUF002"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["osprey_worker", "osprey_rpc", "skywatch_plugins"]

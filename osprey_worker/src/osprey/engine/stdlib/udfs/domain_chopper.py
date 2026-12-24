@@ -1,4 +1,4 @@
-from typing import List, cast
+from typing import cast
 
 from osprey.engine.executor.execution_context import ExpectedUdfException
 from tld import get_tld
@@ -8,11 +8,11 @@ from .categories import UdfCategories
 
 
 class DomainChopperArguments(ArgumentsBase):
-    urls: List[str]
+    urls: list[str]
     fld: ConstExpr[bool] = ConstExpr.for_default('fld', False)
 
 
-class DomainChopper(UDFBase[DomainChopperArguments, List[str]]):
+class DomainChopper(UDFBase[DomainChopperArguments, list[str]]):
     """When `fld` is true, returns the registered domain for each input URL or domain.
 
     When `fld` is false, returns an empty list.
@@ -30,7 +30,7 @@ class DomainChopper(UDFBase[DomainChopperArguments, List[str]]):
             raise ExpectedUdfException(f'No TLD found for domain {domain}')
 
         if tld and tld != domain:
-            tld = cast(str, tld)  # mypy isn't quite smart enough to infer this
+            tld = cast('str', tld)  # mypy isn't quite smart enough to infer this
             without_tld = domain[: -(len(tld) + 1)]
             subdomains = without_tld.split('.')
             hostname = subdomains[-1]
@@ -40,11 +40,10 @@ class DomainChopper(UDFBase[DomainChopperArguments, List[str]]):
 
     def execute(
         self, execution_context: ExecutionContext, arguments: DomainChopperArguments
-    ) -> List[str]:
+    ) -> list[str]:
         normalized_result = []
 
         if arguments.fld:
-            for domain in arguments.urls:
-                normalized_result.append(self._get_fld(domain))
+            normalized_result.extend(self._get_fld(domain) for domain in arguments.urls)
 
         return normalized_result

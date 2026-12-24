@@ -50,7 +50,7 @@ Label read and write paths:
       └──► post-commit invalidation ────────────────────────► Redis cache
 ```
 
-For how a single event is evaluated against SML rules inside the worker, see [Writing Rules](../rules/index.md). For consumer threading, concurrency limits, and shutdown mechanics, see [Async Runtime](../development/async-runtime.md).
+For how a single event is evaluated against SML rules inside the worker, see [Writing Rules](../rules/index.md). For consumer threading, concurrency limits, and shutdown mechanics, see [Async Runtime](async-runtime.md).
 
 ## Getting data in
 

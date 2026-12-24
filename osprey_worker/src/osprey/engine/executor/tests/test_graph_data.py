@@ -61,7 +61,7 @@ def test_node_deletion_with_edge_preservation() -> None:
     4     5
 
     After deleting node 3 with edge preservation
-    """  # noqa: W605
+    """
     data = GraphData()
     for _ in range(0, 5):
         create_node(data)
