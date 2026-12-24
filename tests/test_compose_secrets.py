@@ -19,6 +19,9 @@ They verify the open-core boundary:
   environment (the shell environment overrides the ``.env.example``
   default), and a defined-but-empty value renders as the empty string
   with no unset-variable warning.
+- Kafka poll controls: the worker's ``OSPREY_KAFKA_MAX_POLL_INTERVAL_MS``
+  and ``OSPREY_KAFKA_MAX_RECORDS`` passthrough renders the ``.env.example``
+  values when the variables are absent and forwards operator overrides.
 
 The tracked compose files are the ``docker-compose.yaml.example`` template and
 ``docker-compose.test.yaml``; ``docker-compose.yaml`` is the operator-rendered
@@ -66,6 +69,10 @@ ENV_VAR_REF = re.compile(r'\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-[^}]*)?\}')
 WORKER_SERVICE = 'osprey-worker'
 EMITTER_DID_VAR = 'OSPREY_BLUESKY_LABELER_DID'
 CUSTOM_DID = 'osprey-contract-custom-did'
+POLL_SETTINGS_VARS = {
+    'OSPREY_KAFKA_MAX_POLL_INTERVAL_MS': '300000',
+    'OSPREY_KAFKA_MAX_RECORDS': '1',
+}
 
 
 def _read(path: Path) -> str:
@@ -168,9 +175,9 @@ def test_docker_compose_config_renders() -> None:
     assert dsn.group(1) != '', 'POSTGRES_PASSWORD interpolated to an empty value'
 
 
-def _worker_emitter_did(process_env: dict[str, str], env_file: Path) -> str:
-    """Render the tracked compose files and return the worker's
-    OSPREY_BLUESKY_LABELER_DID value exactly as docker compose resolved it."""
+def _render_worker_environment(process_env: dict[str, str], env_file: Path) -> dict[str, str]:
+    """Render the tracked compose files and return the worker's environment
+    mapping exactly as docker compose resolved it."""
     if shutil.which('docker') is None:
         pytest.skip('docker binary not available on this host')
     proc = subprocess.run(
@@ -196,8 +203,11 @@ def _worker_emitter_did(process_env: dict[str, str], env_file: Path) -> str:
     assert proc.returncode == 0, f'docker compose config failed:\n{proc.stderr}'
     assert 'variable is not set' not in proc.stderr, f'unset-variable warning: {proc.stderr}'
     config = json.loads(proc.stdout)
-    worker_env = config['services'][WORKER_SERVICE].get('environment') or {}
-    return worker_env[EMITTER_DID_VAR]
+    return config['services'][WORKER_SERVICE].get('environment') or {}
+
+
+def _worker_emitter_did(process_env: dict[str, str], env_file: Path) -> str:
+    return _render_worker_environment(process_env, env_file)[EMITTER_DID_VAR]
 
 
 @pytest.mark.parametrize(
@@ -234,3 +244,31 @@ def test_emitter_did_passthrough(case: str, expected: str, tmp_path: Path) -> No
             encoding='utf-8',
         )
     assert _worker_emitter_did(process_env, env_file) == expected
+
+
+@pytest.mark.parametrize(
+    ('case', 'overrides'),
+    [
+        ('default', {}),
+        (
+            'overridden',
+            {'OSPREY_KAFKA_MAX_POLL_INTERVAL_MS': '450000', 'OSPREY_KAFKA_MAX_RECORDS': '3'},
+        ),
+    ],
+)
+def test_kafka_poll_settings_compose_environment(case: str, overrides: dict[str, str]) -> None:
+    """The worker's Kafka poll-control passthrough contract.
+
+    default: with both variables absent from the process environment, compose
+    renders the .env.example values.
+    overridden: operator-set values reach the worker environment exactly —
+    the shell environment overrides the .env.example default.
+    """
+    if case == 'default':
+        process_env = {key: value for key, value in os.environ.items() if key not in POLL_SETTINGS_VARS}
+        expected = dict(POLL_SETTINGS_VARS)
+    else:
+        process_env = {**os.environ, **overrides}
+        expected = overrides
+    worker_env = _render_worker_environment(process_env, ENV_EXAMPLE)
+    assert {var: worker_env[var] for var in POLL_SETTINGS_VARS} == expected

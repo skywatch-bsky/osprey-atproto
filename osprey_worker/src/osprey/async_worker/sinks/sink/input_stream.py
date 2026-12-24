@@ -83,8 +83,10 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
         self,
         consumer: _PollableConsumer,
         poll_timeout_ms: int = 1000,
-        max_records: int = 500,
+        max_records: int = 1,
     ):
+        if not isinstance(max_records, int) or isinstance(max_records, bool) or max_records < 1:
+            raise ValueError(f'max_records must be a positive integer, got {max_records!r}')
         self._consumer = consumer
         self._poll_timeout_ms = poll_timeout_ms
         self._max_records = max_records
@@ -107,6 +109,8 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
         )
 
     async def _gen(self) -> AsyncIterator[BaseAckingContext[Action]]:
+        from kafka.errors import CommitFailedError
+
         while not self._stopped:
             batches = await self._run_on_consumer(
                 functools.partial(
@@ -124,7 +128,13 @@ class AsyncKafkaInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
                         continue
                     yield NoopAckingContext(action)
             if batches and not self._stopped:
-                await self._run_on_consumer(self._consumer.commit)
+                try:
+                    await self._run_on_consumer(self._consumer.commit)
+                except CommitFailedError:
+                    logger.warning(
+                        'Kafka offset commit rejected after a group rebalance; returning to polling. '
+                        'Records from the rejected batch were already processed and may be processed again.'
+                    )
 
     async def stop(self) -> None:
         self._stopped = True

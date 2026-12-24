@@ -134,6 +134,19 @@ class AsyncFileInputStream(AsyncBaseInputStream[BaseAckingContext[Action]]):
                 yield NoopAckingContext(action)
 
 
+_KAFKA_MAX_POLL_INTERVAL_MS_ENV_KEY = 'OSPREY_KAFKA_MAX_POLL_INTERVAL_MS'
+_KAFKA_MAX_RECORDS_ENV_KEY = 'OSPREY_KAFKA_MAX_RECORDS'
+_DEFAULT_KAFKA_MAX_POLL_INTERVAL_MS = 300_000
+_DEFAULT_KAFKA_MAX_RECORDS = 1
+
+
+def _positive_int_setting(key: str, default: int) -> int:
+    value = CONFIG.instance().get_int(key, default)
+    if isinstance(value, bool) or value < 1:
+        raise ValueError(f'{key} must be a positive integer, got {value!r}')
+    return value
+
+
 def build_kafka_input_stream(
     topic: str,
     bootstrap_servers: str,
@@ -146,6 +159,11 @@ def build_kafka_input_stream(
     the async worker polls it off the event loop.
     The envelope shape matches the sync worker's KafkaInputStream.
     """
+    max_poll_interval_ms = _positive_int_setting(
+        _KAFKA_MAX_POLL_INTERVAL_MS_ENV_KEY, _DEFAULT_KAFKA_MAX_POLL_INTERVAL_MS
+    )
+    max_records = _positive_int_setting(_KAFKA_MAX_RECORDS_ENV_KEY, _DEFAULT_KAFKA_MAX_RECORDS)
+
     from kafka import KafkaConsumer
 
     consumer = KafkaConsumer(
@@ -154,8 +172,10 @@ def build_kafka_input_stream(
         group_id=group_id,
         auto_offset_reset=offset_reset,
         enable_auto_commit=False,
+        max_poll_interval_ms=max_poll_interval_ms,
+        max_poll_records=max_records,
     )
-    return AsyncKafkaInputStream(consumer)
+    return AsyncKafkaInputStream(consumer, max_records=max_records)
 
 
 async def _run_worker(rules_sink: AsyncRulesSink) -> None:

@@ -13,7 +13,19 @@ changes continue in the
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- The async worker's Kafka input polls one record per batch by default, and two
+  validated operator controls — `OSPREY_KAFKA_MAX_POLL_INTERVAL_MS` (default
+  `300000`) and `OSPREY_KAFKA_MAX_RECORDS` (default `1`) — are forwarded to the
+  Kafka consumer and wired through the tracked Compose example and
+  `.env.example`
+
+### Fixed
+
+- The async worker keeps running when Kafka rejects a post-batch offset commit
+  after a group rebalance: the rejection is logged and the poll loop continues
+  instead of crashing the worker (OSP-18)
 
 ## [0.1.0] - 2026-12-23
 
