@@ -81,7 +81,7 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          EXPECTED_TESTS = 19
+          EXPECTED_TESTS = 21
 
           root = ET.parse('/tmp/test-results/junit-contract.xml').getroot()
           suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')
