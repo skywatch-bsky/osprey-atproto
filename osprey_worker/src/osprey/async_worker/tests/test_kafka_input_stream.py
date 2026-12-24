@@ -2,7 +2,8 @@
 
 These exercise the decode contract against the Osprey-format envelope that an
 upstream producer (e.g. at-kafka in Osprey-compatible mode) writes, plus the
-poll/skip/stop behaviour of the async stream, without a real Kafka broker.
+poll/skip/stop behaviour of the async stream — including recovery from a
+post-batch commit rejection — without a real Kafka broker.
 """
 
 import asyncio
@@ -12,6 +13,7 @@ from collections.abc import Mapping, Sequence  # noqa: TC003  # annotation runti
 from typing import Any
 
 import pytest
+from kafka.errors import CommitFailedError, KafkaError
 from osprey.async_worker.sinks.sink.input_stream import AsyncKafkaInputStream
 from osprey.worker.sinks.utils.acking_contexts_base import NoopAckingContext
 
@@ -24,17 +26,29 @@ class _FakeRecord:
 class _FakeConsumer:
     """Returns each queued batch once per poll(), then empty batches.
 
-    Once batches are exhausted, flips the stream's stop flag on the next poll so
+    ``commit_errors`` scripts one raised exception per commit() call, in
+    order; once exhausted (or empty) commits succeed. ``events`` records every
+    consumer call so tests can assert processing/commit ordering. Once batches
+    are exhausted, flips the stream's stop flag on the next poll so
     the async generator terminates instead of spinning on empty polls.
     """
 
-    def __init__(self, batches: Sequence[Sequence[_FakeRecord]]):
+    def __init__(
+        self,
+        batches: Sequence[Sequence[_FakeRecord]],
+        commit_errors: Sequence[BaseException | None] = (),
+    ):
         self._batches = list(batches)
+        self._commit_errors = list(commit_errors)
         self.closed = False
         self.commits = 0
         self.stream: object = None
+        self.poll_calls: list[dict[str, int]] = []
+        self.events: list[str] = []
 
     def poll(self, timeout_ms: int = 0, max_records: int = 0) -> Mapping[str, Sequence[_FakeRecord]]:
+        self.events.append('poll')
+        self.poll_calls.append({'timeout_ms': timeout_ms, 'max_records': max_records})
         if self._batches:
             return {'tp-0': self._batches.pop(0)}
         if self.stream is not None:
@@ -42,9 +56,15 @@ class _FakeConsumer:
         return {}
 
     def commit(self) -> None:
+        self.events.append('commit')
         self.commits += 1
+        if self._commit_errors:
+            error = self._commit_errors.pop(0)
+            if error is not None:
+                raise error
 
     def close(self) -> None:
+        self.events.append('close')
         self.closed = True
 
 
@@ -109,7 +129,30 @@ async def test_commits_once_after_batch_is_processed() -> None:
         _FakeRecord(_osprey_envelope(2, 'operation#create', {'message': 'b'})),
     ]
     consumer = _FakeConsumer([records])
-    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1, max_records=10)
+    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1)
+    consumer.stream = stream
+
+    async for ctx in stream:
+        with ctx as action:
+            consumer.events.append(f'action:{action.action_id}')
+
+    assert consumer.events == ['poll', 'action:1', 'action:2', 'commit', 'poll']
+    assert consumer.commits == 1
+    assert consumer.poll_calls == [
+        {'timeout_ms': 1, 'max_records': 1},
+        {'timeout_ms': 1, 'max_records': 1},
+    ]
+
+
+async def test_gen_polls_again_after_rejected_commit_and_commits_later() -> None:
+    consumer = _FakeConsumer(
+        [
+            [_FakeRecord(_osprey_envelope(1, 'operation#create', {'message': 'a'}))],
+            [_FakeRecord(_osprey_envelope(2, 'operation#create', {'message': 'b'}))],
+        ],
+        commit_errors=[CommitFailedError('offset commit rejected: generation fenced')],
+    )
+    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1)
     consumer.stream = stream
 
     collected: list[int] = []
@@ -118,7 +161,62 @@ async def test_commits_once_after_batch_is_processed() -> None:
             collected.append(action.action_id)
 
     assert collected == [1, 2]
+    assert consumer.events == ['poll', 'commit', 'poll', 'commit', 'poll']
+    assert consumer.commits == 2
+
+
+async def test_kafka_commit_error_propagates() -> None:
+    broker_error = KafkaError('broker reverted the offset commit')
+    consumer = _FakeConsumer(
+        [[_FakeRecord(_osprey_envelope(1, 'operation#create', {'message': 'a'}))]],
+        commit_errors=[broker_error],
+    )
+    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1)
+    consumer.stream = stream
+
+    collected: list[int] = []
+    with pytest.raises(KafkaError) as excinfo:
+        async for ctx in stream:
+            with ctx as action:
+                collected.append(action.action_id)
+
+    assert excinfo.value is broker_error
+    assert collected == [1]
     assert consumer.commits == 1
+
+
+async def test_kafka_repeated_rebalance_and_stop() -> None:
+    consumer = _FakeConsumer(
+        [
+            [_FakeRecord(_osprey_envelope(1, 'operation#create', {'message': 'a'}))],
+            [_FakeRecord(_osprey_envelope(2, 'operation#create', {'message': 'b'}))],
+            [_FakeRecord(_osprey_envelope(3, 'operation#create', {'message': 'c'}))],
+        ],
+        commit_errors=[
+            CommitFailedError('rebalance fenced the consumer'),
+            CommitFailedError('rebalance fenced the consumer again'),
+        ],
+    )
+    stream = AsyncKafkaInputStream(consumer, poll_timeout_ms=1)
+    consumer.stream = stream
+
+    collected: list[int] = []
+    async for ctx in stream:
+        with ctx as action:
+            collected.append(action.action_id)
+        if len(collected) == 3:
+            await stream.stop()
+
+    assert collected == [1, 2, 3]
+    assert consumer.commits == 2
+    assert consumer.closed is True
+    assert consumer.events == ['poll', 'commit', 'poll', 'commit', 'poll', 'close']
+
+
+@pytest.mark.parametrize('max_records', [0, -3, True])
+def test_constructor_rejects_invalid_max_records(max_records: int) -> None:
+    with pytest.raises(ValueError, match='max_records'):
+        AsyncKafkaInputStream(_FakeConsumer([]), poll_timeout_ms=1, max_records=max_records)
 
 
 async def test_stop_does_not_close_consumer_during_inflight_poll() -> None:

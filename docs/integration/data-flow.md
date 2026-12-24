@@ -139,6 +139,8 @@ The table below lists the main pipeline variables defined in [`docker-compose.ya
 | `OSPREY_KAFKA_INPUT_STREAM_TOPIC` | `osprey-worker` | Kafka topic for incoming actions (default `osprey.actions_input`). |
 | `OSPREY_KAFKA_GROUP_ID` | `osprey-worker` | Required Kafka consumer group ID (`osprey-workers` in tracked compose). |
 | `OSPREY_KAFKA_OFFSET_RESET` | `osprey-worker` | Offset reset policy when no committed offset exists (default `latest`). |
+| `OSPREY_KAFKA_MAX_POLL_INTERVAL_MS` | `osprey-worker` | Maximum time between Kafka polls before the consumer leaves its group (default `300000`). |
+| `OSPREY_KAFKA_MAX_RECORDS` | `osprey-worker` | Records per poll batch, committed after processing (default `1`). |
 | `OSPREY_ASYNC_MAX_CONCURRENT` | `osprey-worker` | Maximum concurrent async UDF executions per worker (default `12`). |
 | `SNOWFLAKE_API_ENDPOINT` | `osprey-worker` | Endpoint for `snowflake-id-worker` (`http://snowflake-id-worker:8088`). |
 | `ATKAFKA_RELAY_HOST` | `at-kafka` | AT Protocol firehose relay WebSocket URL (`wss://bsky.network`). |
