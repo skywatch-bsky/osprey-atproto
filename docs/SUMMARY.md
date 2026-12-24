@@ -30,6 +30,10 @@
 
 ---
 
+- [Changelog](changelog.md)
+
+---
+
 - [Getting help](support.md)
 
 ---
