@@ -94,10 +94,7 @@ class ListCache:
 
                 self._cache[cache_key] = processed_set
 
-                if len(processed_set) > 20:
-                    logger.info(f'Cached {cache_key}. List length exceeded twenty items.')
-                else:
-                    logger.info(f'Cached {cache_key}. Values are {list(processed_set)}')
+                logger.info(f'Cached {cache_key} with {len(processed_set)} entries')
 
             return self._cache[cache_key]
         except Exception as e:
@@ -145,9 +142,7 @@ class ListCache:
                         logger.warning(f'Invalid regex pattern "{item}": {e}')
 
             self._regex_cache[cache_key] = compiled_patterns
-            logger.info(
-                f'Loaded and compiled {len(compiled_patterns)} regex patterns from {list_name}. {compiled_patterns}'
-            )
+            logger.info(f'Loaded and compiled {len(compiled_patterns)} regex patterns from {list_name}')
 
         return self._regex_cache[cache_key]
 
@@ -175,14 +170,9 @@ class ListCache:
                     compiled_patterns.append(pattern)
 
             self._regex_cache[cache_key] = compiled_patterns
-            if len(compiled_patterns) > 20:
-                logger.info(
-                    f'Loaded and censorized {len(compiled_patterns)} regex patterns from {list_name}. Length exceeded twenty.'
-                )
-            else:
-                logger.info(
-                    f'Loaded and censorized {len(compiled_patterns)} regex patterns from {list_name}. {compiled_patterns}'
-                )
+            logger.info(
+                f'Loaded and censorized {len(compiled_patterns)} regex patterns from {list_name}'
+            )
 
         return self._regex_cache[cache_key]
 

@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import output_sinks.async_clickhouse_execution_results_sink as ch_mod
 import pytest
-from hypothesis import event, example, given
+from hypothesis import event, example, given, settings
 from hypothesis import strategies as st
 from output_sinks.async_clickhouse_execution_results_sink import AsyncClickhouseExecutionResultsSink
 
@@ -258,6 +258,9 @@ async def test_incompatible_cells_requeue_without_raising_or_duplicate_ownership
     finally:
         for attempt in client.attempts:
             attempt.release.set()
+        if sink._ticker_task is not None and not sink._ticker_task.done():
+            sink._ticker_task.cancel()
+            await asyncio.gather(sink._ticker_task, return_exceptions=True)
         await asyncio.gather(*sink._inflight, return_exceptions=True)
         await callbacks_finished()
         await client.close()
@@ -375,6 +378,9 @@ async def test_row_ownership_history(batch_size: int, trace: list[str]) -> None:
         assert Counter(delivered) == Counter(accepted)
         assert client.closed
     finally:
+        if sink._ticker_task is not None and not sink._ticker_task.done():
+            sink._ticker_task.cancel()
+            await asyncio.gather(sink._ticker_task, return_exceptions=True)
         for attempt in client.attempts:
             attempt.release.set()
         await asyncio.gather(*sink._inflight, return_exceptions=True)
@@ -412,3 +418,248 @@ async def test_cancel_before_insert_preserves_rows(rows: list[dict[str, Any]]) -
     finally:
         caller.cancel()
         await asyncio.gather(caller, return_exceptions=True)
+        if sink._ticker_task is not None and not sink._ticker_task.done():
+            sink._ticker_task.cancel()
+            await asyncio.gather(sink._ticker_task, return_exceptions=True)
+
+
+class FakeClock:
+    """Injected monotonic clock for the ticker seams: time moves only when a
+    step advances it."""
+
+    def __init__(self, start: float = 0.0) -> None:
+        self.now = start
+        self._advanced = asyncio.Event()
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+        self._advanced.set()
+
+    async def wait_for_advance(self) -> None:
+        await self._advanced.wait()
+        self._advanced.clear()
+
+
+class TimedScriptedClient(ScriptedClient):
+    """ScriptedClient that records the injected-clock time each insert
+    attempt STARTED — the deadline oracle reads insert-start times."""
+
+    def __init__(self, schema: dict[str, str], clock: FakeClock) -> None:
+        super().__init__(schema)
+        self.clock = clock
+        self.start_times: list[float] = []
+
+    async def insert(self, table: str, data: list[list[Any]], column_names: list[str]) -> None:
+        self.start_times.append(self.clock.now)
+        await super().insert(table, data, column_names)
+
+
+def make_timed_sink(
+    client: TimedScriptedClient, batch_size: int, interval: int
+) -> AsyncClickhouseExecutionResultsSink:
+    config = MagicMock()
+    config.get_str.side_effect = lambda key, default=None: default
+    config.get_int.side_effect = lambda key, default=None: {
+        'OSPREY_CLICKHOUSE_BATCH_SIZE': batch_size,
+        'OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS': interval,
+    }.get(key, default)
+    sink = AsyncClickhouseExecutionResultsSink(config)
+    sink._ch_client = client
+    return sink
+
+
+ticker_ops = st.lists(
+    st.sampled_from(
+        [
+            'push',
+            'tick',
+            'outcome:ok',
+            'outcome:fail',
+            'outcome:defer_ok',
+            'outcome:defer_fail',
+            'release',
+        ]
+    ),
+    min_size=1,
+    max_size=24,
+)
+
+
+async def settle_ticker(client: TimedScriptedClient, expected_attempts: int, floor: int) -> None:
+    """Deterministic quiescence: pure ``sleep(0)`` yields — no real time —
+    until the expected insert attempts have entered, or the bounded budget is
+    spent (then fail loudly: a healthy ticker always reaches its deadline)."""
+    for _ in range(250):
+        if len(client.attempts) >= expected_attempts:
+            return
+        await asyncio.sleep(0)
+    if len(client.attempts) < max(floor, expected_attempts):
+        raise AssertionError(
+            f'ticker did not produce attempt {expected_attempts}; saw {len(client.attempts)}'
+        )
+
+
+@settings(deadline=None)
+@given(
+    batch_size=st.integers(min_value=1, max_value=3),
+    interval=st.integers(min_value=2, max_value=5),
+    trace=ticker_ops,
+)
+@example(batch_size=1, interval=2, trace=['push', 'tick', 'tick'])
+@example(batch_size=2, interval=3, trace=['outcome:defer_ok', 'push', 'tick', 'push', 'tick', 'release'])
+@example(batch_size=1, interval=2, trace=['outcome:fail', 'push', 'tick', 'tick'])
+async def test_interval_flush_exactly_once_within_append_deadline(
+    batch_size: int, interval: int, trace: list[str]
+) -> None:
+    """Every row is delivered exactly once across deadline-flush / size-flush
+    / re-queue interleavings, and every row reaches an insert start within one
+    interval of its APPEND time — including rows buffered while a deferred
+    flush is still in flight (deadline anchored to append, never to flush
+    completion)."""
+    clock = FakeClock()
+    client = TimedScriptedClient({'event_id': 'String'}, clock)
+    sink = make_timed_sink(client, batch_size, interval)
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(ch_mod, '_now', clock)
+
+    async def fake_tick_wait(wake: asyncio.Event, timeout: float) -> None:
+        advance_waiter = asyncio.ensure_future(clock.wait_for_advance())
+        wake_waiter = asyncio.ensure_future(wake.wait())
+        try:
+            await asyncio.wait(
+                {advance_waiter, wake_waiter}, timeout=None, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            advance_waiter.cancel()
+            wake_waiter.cancel()
+
+    monkeypatch.setattr(ch_mod, '_tick_wait', fake_tick_wait)
+
+    async def defer_wait(awaitable: Any, timeout: float) -> None:
+        await client.entered.wait()
+        awaitable.cancel()
+        raise TimeoutError
+
+    accepted: dict[str, float] = {}
+    first_attempt_start: dict[str, float] = {}
+    delivered: list[str] = []
+    buffered: list[str] = []
+    buffered_since: dict[str, float] = {}
+    pending: deque[tuple[Attempt, list[str]]] = deque()
+
+    def check() -> None:
+        assert [row['event_id'] for row in sink._batch] == buffered
+        actual = [row['event_id'] for row in client.delivered]
+        assert actual == delivered
+        owned = [eid for _, ids in pending for eid in ids]
+        assert Counter(accepted.keys()) == Counter(buffered + owned + delivered)
+        for eid, start in first_attempt_start.items():
+            assert start <= accepted[eid] + interval, (
+                f'{eid} reached its first insert start at {start}, later than its append '
+                f'{accepted[eid]} + interval {interval}'
+            )
+        for eid in buffered:
+            assert clock.now - buffered_since[eid] <= interval, (
+                f'{eid} has been buffered longer than the interval'
+            )
+
+    async def absorb_attempt(attempt: Attempt, ids: list[str]) -> None:
+        if attempt.outcome.startswith('defer'):
+            pending.append((attempt, ids))
+        elif attempt.outcome.endswith('fail'):
+            await callbacks_finished()
+            buffered.extend(ids)
+            for eid in ids:
+                buffered_since[eid] = clock.now
+        else:
+            delivered.extend(ids)
+        for eid in ids:
+            first_attempt_start.setdefault(eid, client.start_times[-1])
+
+    async def release_pending() -> None:
+        while pending:
+            attempt, ids = pending.popleft()
+            attempt.release.set()
+            await asyncio.gather(attempt.task, return_exceptions=True)
+            await callbacks_finished()
+            if attempt.outcome.endswith('fail'):
+                buffered.extend(ids)
+                for eid in ids:
+                    buffered_since[eid] = clock.now
+            else:
+                delivered.extend(ids)
+            event('released:' + attempt.outcome)
+
+    try:
+        for operation in trace:
+            event('operation:' + operation)
+            if operation.startswith('outcome:'):
+                client.outcome = operation.split(':', 1)[1]
+                check()
+                continue
+            if operation == 'release':
+                await release_pending()
+                check()
+                continue
+            if operation == 'tick':
+                ids = list(buffered)
+                attempts_before = len(client.attempts)
+                client.entered = asyncio.Event()
+                clock.advance(interval)
+                if ids and client.outcome.startswith('defer'):
+                    with pytest.MonkeyPatch.context() as patch:
+                        patch.setattr(asyncio, 'wait_for', defer_wait)
+                        await settle_ticker(client, attempts_before + 1, attempts_before)
+                else:
+                    await settle_ticker(client, attempts_before + (1 if ids else 0), attempts_before)
+                    if ids:
+                        await callbacks_finished()
+                buffered = []
+                if ids:
+                    await absorb_attempt(client.attempts[-1], ids)
+                check()
+                continue
+            eid = str(len(accepted))
+            accepted[eid] = clock.now
+            buffered.append(eid)
+            buffered_since[eid] = clock.now
+            should_flush = len(buffered) >= batch_size
+            client.entered = asyncio.Event()
+            attempts_before = len(client.attempts)
+            ids = list(buffered)
+            task = asyncio.create_task(sink.push(SimpleNamespace(extracted_features={'event_id': eid})))
+            if should_flush and client.outcome.startswith('defer'):
+                with pytest.MonkeyPatch.context() as patch:
+                    patch.setattr(asyncio, 'wait_for', defer_wait)
+                    await settle_ticker(client, attempts_before + 1, attempts_before)
+            else:
+                await task
+                if should_flush:
+                    await callbacks_finished()
+            if should_flush:
+                buffered = []
+                await absorb_attempt(client.attempts[-1], ids)
+            check()
+        await release_pending()
+        check()
+        client.closed = False
+        client.outcome = 'ok'
+        await sink.stop()
+        delivered.extend(buffered)
+        buffered = []
+        check()
+        assert Counter(delivered) == Counter(accepted.keys())
+        assert sink._ticker_task is None
+        assert client.closed
+    finally:
+        monkeypatch.undo()
+        if sink._ticker_task is not None and not sink._ticker_task.done():
+            sink._ticker_task.cancel()
+            await asyncio.gather(sink._ticker_task, return_exceptions=True)
+        for attempt in client.attempts:
+            attempt.release.set()
+        await asyncio.gather(*sink._inflight, return_exceptions=True)
+        await callbacks_finished()

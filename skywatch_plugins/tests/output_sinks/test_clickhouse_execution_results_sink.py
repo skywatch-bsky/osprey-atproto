@@ -2,7 +2,11 @@
 
 The ClickHouse client is faked at the instance seam; no live ClickHouse.
 Covers batching, lazy schema fetch, schema evolution under the lock,
-flush-failure re-queue (no raise, no silent data loss), and async stop().
+flush-failure re-queue (no raise, no silent data loss), async stop(), and the
+deadline-based interval flush (OSP-21: ``OSPREY_CLICKHOUSE_FLUSH_INTERVAL_
+SECONDS`` bounds buffered-row age, drives concurrent flushes, and terminates
+cleanly at shutdown). Ticker tests inject a fake clock through the module's
+``_now``/``_tick_wait`` seams — no real-time sleeps.
 """
 
 import asyncio
@@ -60,6 +64,7 @@ def _config():
     config.get_int.side_effect = lambda key, default=None: {
         'OSPREY_CLICKHOUSE_PORT': 8123,
         'OSPREY_CLICKHOUSE_BATCH_SIZE': 3,
+        'OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS': 60,
     }.get(key, default)
     return config
 
@@ -68,6 +73,86 @@ def _result(action_id=1, **features):
     action = MagicMock()
     action.action_id = action_id
     return ExecutionResult(extracted_features=dict(features), action=action, effects={}, error_infos=[])
+
+
+_created_sinks: list[AsyncClickhouseExecutionResultsSink] = []
+
+
+def _make_sink():
+    sink = AsyncClickhouseExecutionResultsSink(config=_config())
+    _created_sinks.append(sink)
+    return sink
+
+
+@pytest.fixture(autouse=True)
+async def _reap_leftover_tickers():
+    """The deadline ticker starts lazily per sink; tests that never reach
+    ``stop()`` (the pure size-flush pins) must not leak a pending task into
+    the event-loop teardown."""
+    yield
+    pending = []
+    for sink in _created_sinks:
+        task = sink._ticker_task
+        sink._ticker_task = None
+        sink._ticker_stopped = True
+        if task is not None and not task.done():
+            task.cancel()
+            pending.append(task)
+    _created_sinks.clear()
+    for task in pending:
+        await asyncio.gather(task, return_exceptions=True)
+
+
+class _FakeClock:
+    """Injected monotonic clock: time moves only when a test advances it."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self._advanced = asyncio.Event()
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+        self._advanced.set()
+
+    async def wait_for_advance(self):
+        await self._advanced.wait()
+        self._advanced.clear()
+
+
+@pytest.fixture()
+def fake_clock(monkeypatch):
+    """Install the injected clock: the sink's append timestamps and deadline
+    math read ``_now``, and the ticker's wait returns when the wake event is
+    set or the clock advances — never on a real timeout."""
+    clock = _FakeClock()
+
+    async def _tick_wait(wake, timeout):
+        advance_waiter = asyncio.ensure_future(clock.wait_for_advance())
+        wake_waiter = asyncio.ensure_future(wake.wait())
+        try:
+            await asyncio.wait(
+                {advance_waiter, wake_waiter}, timeout=None, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            advance_waiter.cancel()
+            wake_waiter.cancel()
+
+    monkeypatch.setattr(ch_mod, '_now', clock)
+    monkeypatch.setattr(ch_mod, '_tick_wait', _tick_wait)
+    return clock
+
+
+async def _wait_until(predicate, description):
+    """Bounded deterministic settle loop: pure ``sleep(0)`` yields — no real
+    time — until the predicate holds."""
+    for _ in range(500):
+        if predicate():
+            return
+        await asyncio.sleep(0)
+    raise AssertionError(f'timed out waiting for {description}')
 
 
 @pytest.fixture(autouse=True)
@@ -98,10 +183,6 @@ async def test_get_async_client_is_awaited_once(fake_client):
     await sink.stop()
     assert len(fake_client.factory_calls) == 1
     assert len(fake_client.inserts) == 1
-
-
-def _make_sink():
-    return AsyncClickhouseExecutionResultsSink(config=_config())
 
 
 async def test_push_batches_until_batch_size(fake_client):
@@ -369,8 +450,6 @@ async def test_cancel_after_completion_does_not_requeue(fake_client):
     class _DeliverThenCancel(FakeAsyncClickhouseClient):
         async def insert(self, table, data, column_names):
             delivered.append([row[0] for row in data])
-            # Organic cancellation just before returning: the awaiting caller
-            # gets CancelledError even though the insert already delivered.
             raise asyncio.CancelledError()
 
     client = _DeliverThenCancel()
@@ -380,13 +459,524 @@ async def test_cancel_after_completion_does_not_requeue(fake_client):
     sink._ch_batch_size = 1
 
     with pytest.raises(asyncio.CancelledError):
-        await sink.push(_result(1, event_id='b'))  # flush starts; insert cancels
+        await sink.push(_result(1, event_id='b'))
 
-    # Delivered exactly once; NOT re-queued alongside the reconciliation.
     assert delivered == [['b']]
     assert len(sink._batch) == 0
-    assert len(sink._inflight) == 0  # done-callback reconciled and discarded
+    assert len(sink._inflight) == 0
 
-    # A following stop() with a working client must not deliver 'b' again.
     await sink.stop()
     assert delivered == [['b']]
+
+
+async def test_flush_interval_config_default():
+    """With the interval key absent from config, the sink uses the 60-second
+    code default."""
+    config = _config()
+    config.get_int.side_effect = lambda key, default=None: {
+        'OSPREY_CLICKHOUSE_PORT': 8123,
+        'OSPREY_CLICKHOUSE_BATCH_SIZE': 3,
+    }.get(key, default)
+    sink = AsyncClickhouseExecutionResultsSink(config=config)
+    _created_sinks.append(sink)
+    assert sink._flush_interval_seconds == 60.0
+
+
+def test_non_positive_flush_interval_rejected():
+    """A non-positive interval would make the ticker busy-spin (an always-due
+    deadline with an immediate re-wait); reject it at construction."""
+    config = _config()
+    original = config.get_int.side_effect
+    config.get_int.side_effect = lambda key, default=None: (
+        0 if key == 'OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS' else original(key, default)
+    )
+    with pytest.raises(ValueError, match='OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS'):
+        AsyncClickhouseExecutionResultsSink(config=config)
+
+
+async def test_interval_flush_fires_at_deadline_at_low_volume(fake_client, fake_clock):
+    """AC.2 (OSP-21): with fewer rows than the batch size, no further pushes,
+    and no ``stop()``, rows reach an insert start within one interval of their
+    APPEND time — the deadline alone flushes them."""
+    sink = _make_sink()
+    sink._flush_interval_seconds = 5.0
+
+    append_time = fake_clock.now
+    await sink.push(_result(1, event_id='late1'))
+    await sink.push(_result(2, event_id='late2'))
+    await _wait_until(
+        lambda: sink._ticker_task is not None and not sink._ticker_task.done(), 'ticker start'
+    )
+    assert fake_client.inserts == []
+
+    fake_clock.advance(5.0)
+    await _wait_until(lambda: len(fake_client.inserts) == 1, 'deadline flush')
+
+    table, data, columns = fake_client.inserts[0]
+    assert table == 'default.osprey_execution_results'
+    assert [row[0] for row in data] == ['late1', 'late2']
+    assert 'event_id' in columns
+    assert fake_clock.now - append_time <= 5.0
+
+
+async def test_rows_pushed_during_deferred_flush_flush_at_own_deadline(fake_client, fake_clock):
+    """AC.2 (OSP-21): rows pushed while a prior deferred flush is still in
+    flight are flushed at their OWN append-time deadline — the earlier
+    flush's deferral never re-anchors the deadline to its completion plus
+    another interval, and the two flushes run concurrently."""
+    sink = _make_sink()
+    sink._ch_batch_size = 100  # no size flush; the deadline must do the work
+    sink._flush_interval_seconds = 2.0
+    sink.timeout = 0.05
+
+    release = asyncio.Event()
+    insert_starts: list[tuple[list[str], float]] = []
+
+    class _BlockingClient(FakeAsyncClickhouseClient):
+        async def insert(self, table, data, column_names):
+            insert_starts.append(([row[0] for row in data], fake_clock.now))
+            await release.wait()
+
+    backend = _BlockingClient()
+    backend.describe_rows = fake_client.describe_rows
+    sink._ch_client = backend
+
+    await sink.push(_result(1, event_id='a'))
+    await sink.push(_result(2, event_id='b'))
+    await _wait_until(
+        lambda: sink._ticker_task is not None and not sink._ticker_task.done(), 'ticker start'
+    )
+    assert insert_starts == []
+
+    fake_clock.advance(2.0)
+    await _wait_until(lambda: len(insert_starts) == 1, 'first deadline flush start')
+    assert len(sink._inflight) == 1
+
+    later_append_time = fake_clock.now
+    await sink.push(_result(3, event_id='c'))
+    await sink.push(_result(4, event_id='d'))
+
+    fake_clock.advance(2.0)
+    await _wait_until(lambda: len(insert_starts) == 2, 'second deadline flush start')
+
+    assert not release.is_set()
+    assert [ids for ids, _ in insert_starts] == [['a', 'b'], ['c', 'd']]
+    assert insert_starts[1][1] <= later_append_time + 2.0
+
+    release.set()
+    await asyncio.gather(*set(sink._inflight) | set(sink._ticker_flush_tasks), return_exceptions=True)
+    assert sink._batch == []
+
+
+class _ContendedBatchLock:
+    """``_batch_lock`` proxy for deterministic ownership races: the designated
+    holder task acquires the REAL lock and parks on ``hold`` while owning it,
+    so the other contender — a due ticker or a pusher — genuinely suspends
+    inside the real lock's ``acquire()`` waiter queue until the holder
+    releases. ``contender_entered`` fires at the acquisition attempt;
+    ``contender_acquired`` only once the lock is handed over."""
+
+    def __init__(self, inner, holder_task):
+        self._inner = inner
+        self._holder_task = holder_task
+        self.holder_acquired = asyncio.Event()
+        self.hold = asyncio.Event()
+        self.contender_entered = asyncio.Event()
+        self.contender_acquired = asyncio.Event()
+
+    async def __aenter__(self):
+        if asyncio.current_task() is self._holder_task:
+            await self._inner.acquire()
+            self.holder_acquired.set()
+            await self.hold.wait()
+        else:
+            self.contender_entered.set()
+            await self._inner.acquire()
+            self.contender_acquired.set()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb):
+        self._inner.release()
+
+
+def _gate_flush_due(sink):
+    """Park the ticker's next ``_flush_due_batch`` call before its lock
+    acquisition; the returned gate releases it and the counter proves the
+    ticker is parked there."""
+    entries = 0
+    gate = asyncio.Event()
+    original = sink._flush_due_batch
+
+    async def gated():
+        nonlocal entries
+        entries += 1
+        await gate.wait()
+        await original()
+
+    sink._flush_due_batch = gated
+    return gate, lambda: entries
+
+
+async def test_concurrent_push_during_tick_delivers_each_row_exactly_once(fake_client, fake_clock):
+    """AC.3 (OSP-21): a pusher and a due ticker contending on ``_batch_lock``
+    deliver every row exactly once, in BOTH lock orderings. Each ordering
+    parks both tasks at their ``_batch_lock`` acquisition points at the same
+    injected-clock instant — the holder parked while OWNING the real lock, the
+    contender suspended in the lock's own waiter queue — then releases them in
+    a chosen order: the push's append before the ticker's snapshot merges both
+    rows into one insert; the ticker's snapshot before the push leaves the
+    pushed row to the NEXT deadline flush at its own append-time anchor. No
+    ``stop()`` and no further pushes deliver any row."""
+    sink = _make_sink()
+    sink._ch_batch_size = 5
+    sink._flush_interval_seconds = 2.0
+    client = FakeAsyncClickhouseClient(describe_rows=fake_client.describe_rows)
+    sink._ch_client = client
+
+    ticker_gate, flush_due_entries = _gate_flush_due(sink)
+    pusher_start = asyncio.Event()
+
+    async def push_racer():
+        await pusher_start.wait()
+        await sink.push(_result(2, event_id='racer'))
+
+    pusher = asyncio.ensure_future(push_racer())
+    lock_probe = _ContendedBatchLock(sink._batch_lock, pusher)
+    sink._batch_lock = lock_probe
+
+    await sink.push(_result(1, event_id='seed'))
+    await _wait_until(lambda: flush_due_entries() == 1, 'ticker parked at the flush gate')
+    assert [row['event_id'] for row in sink._batch] == ['seed']
+
+    pusher_start.set()
+    await _wait_until(lock_probe.holder_acquired.is_set, 'pusher owns the batch lock')
+    lock_probe.contender_entered.clear()
+    lock_probe.contender_acquired.clear()
+
+    fake_clock.advance(2.0)
+    ticker_gate.set()
+    await _wait_until(lock_probe.contender_entered.is_set, 'due ticker attempts the batch lock')
+    assert not lock_probe.contender_acquired.is_set()
+
+    lock_probe.hold.set()
+    await _wait_until(lambda: len(client.inserts) == 1, 'contended snapshot insert')
+    await asyncio.gather(pusher)
+    await _wait_until(lambda: not sink._ticker_flush_tasks and not sink._inflight, 'flush drained')
+
+    delivered = [row[0] for _, data, _ in client.inserts for row in data]
+    assert delivered == ['seed', 'racer']
+    assert [[row[0] for row in data] for _, data, _ in client.inserts] == [['seed', 'racer']]
+    assert len(delivered) == len(set(delivered))
+    assert sink._batch == []
+    assert sink._oldest_row_ts is None
+
+    sink2 = _make_sink()
+    sink2._ch_batch_size = 5
+    sink2._flush_interval_seconds = 2.0
+    client2 = FakeAsyncClickhouseClient(describe_rows=fake_client.describe_rows)
+    sink2._ch_client = client2
+
+    ticker_gate2, flush_due_entries2 = _gate_flush_due(sink2)
+    await sink2.push(_result(1, event_id='seed2'))
+    await _wait_until(lambda: flush_due_entries2() == 1, 'ticker parked at the flush gate')
+    assert sink2._ticker_task is not None
+
+    lock_probe2 = _ContendedBatchLock(sink2._batch_lock, sink2._ticker_task)
+    sink2._batch_lock = lock_probe2
+
+    pusher_start2 = asyncio.Event()
+
+    async def push_racer2():
+        await pusher_start2.wait()
+        await sink2.push(_result(2, event_id='racer2'))
+
+    pusher2 = asyncio.ensure_future(push_racer2())
+
+    fake_clock.advance(2.0)
+    ticker_gate2.set()
+    await _wait_until(lock_probe2.holder_acquired.is_set, 'due ticker owns the batch lock')
+    assert [row['event_id'] for row in sink2._batch] == ['seed2']
+
+    pusher_start2.set()
+    await _wait_until(lock_probe2.contender_entered.is_set, 'pusher attempts the batch lock')
+    assert not lock_probe2.contender_acquired.is_set()
+
+    lock_probe2.hold.set()
+    await _wait_until(lambda: len(client2.inserts) == 1, 'ticker snapshot delivered first')
+    await asyncio.gather(pusher2)
+
+    fake_clock.advance(2.0)
+    await _wait_until(lambda: len(client2.inserts) == 2, 'pushed row at its own deadline')
+    await _wait_until(lambda: not sink2._ticker_flush_tasks and not sink2._inflight, 'flush drained')
+
+    delivered2 = [row[0] for _, data, _ in client2.inserts for row in data]
+    assert delivered2 == ['seed2', 'racer2']
+    assert [[row[0] for row in data] for _, data, _ in client2.inserts] == [['seed2'], ['racer2']]
+    assert len(delivered2) == len(set(delivered2))
+    assert sink2._batch == []
+    assert sink2._oldest_row_ts is None
+
+
+@pytest.mark.parametrize(
+    ('failure_mode', 'row_features'),
+    [
+        ('insert', {}),
+        ('client_creation', {}),
+        ('schema_evolution', {'brand_new_field': 'x'}),
+    ],
+    ids=['insert-failure', 'client-creation-failure', 'schema-evolution-failure'],
+)
+async def test_flush_failure_requeues_reanchored_and_delivered_by_next_deadline(
+    fake_client, fake_clock, monkeypatch, failure_mode, row_features
+):
+    """AC.3 (OSP-21), strengthened: every flush-failure re-queue path — a
+    failed insert, a failed CLIENT CREATION, and a failed SCHEMA EVOLUTION
+    ALTER (the last two land in the generic before-insert except) — re-queues
+    without raising and RE-ANCHORS the deadline (a None anchor here strands
+    the rows: the ticker only flushes anchored batches), then a later
+    deadline flush delivers the rows exactly once with NO further pushes and
+    no ``stop()``."""
+    sink = _make_sink()
+    sink._ch_batch_size = 10
+    sink._flush_interval_seconds = 2.0
+
+    if failure_mode == 'insert':
+        fake_client._insert_failures_left = 1
+    elif failure_mode == 'client_creation':
+
+        async def _failing_factory(**kwargs):
+            raise RuntimeError('clickhouse unreachable')
+
+        async def _working_factory(**kwargs):
+            fake_client.factory_calls.append(kwargs)
+            return fake_client
+
+        monkeypatch.setattr(ch_mod.clickhouse_connect, 'get_async_client', _failing_factory)
+    elif failure_mode == 'schema_evolution':
+        command_calls = 0
+        original_command = fake_client.command
+
+        async def _failing_once_command(sql):
+            nonlocal command_calls
+            command_calls += 1
+            if command_calls == 1:
+                raise RuntimeError('ALTER failed')
+            await original_command(sql)
+
+        fake_client.command = _failing_once_command
+
+    await sink.push(_result(1, event_id='x', **row_features))
+    await _wait_until(lambda: sink._ticker_task is not None, 'ticker start')
+    original_anchor = sink._oldest_row_ts
+
+    fake_clock.advance(2.0)
+    await _wait_until(
+        lambda: (
+            len(sink._batch) == 1
+            and sink._oldest_row_ts is not None
+            and sink._oldest_row_ts != original_anchor
+        ),
+        're-queue with fresh anchor after flush failure',
+    )
+    assert fake_client.inserts == []
+
+    if failure_mode == 'client_creation':
+        monkeypatch.setattr(ch_mod.clickhouse_connect, 'get_async_client', _working_factory)
+
+    fake_clock.advance(2.0)
+    await _wait_until(lambda: len(fake_client.inserts) == 1, 'timed flush after re-anchor')
+    delivered = [
+        row[columns.index('event_id')] for _, data, columns in fake_client.inserts for row in data
+    ]
+    assert delivered == ['x']
+    assert sink._batch == []
+
+
+async def test_failed_deferred_insert_requeues_into_nonempty_buffer_without_resetting_anchor(
+    fake_client, fake_clock, monkeypatch
+):
+    """Recheck pin (OSP-21): when a DEFERRED insert (budget expired, rows
+    owned by the in-flight task) later fails and its rows are re-queued into
+    a buffer that already holds rows, the earlier buffered row's anchor is
+    KEPT — not reset to the requeue time — so the whole buffer flushes at the
+    kept-anchor deadline and every row is delivered exactly once. Deterministic
+    phase gates: injected-clock advances, a release event holding the failing
+    insert open across the requeue, and a wait_for patch that expires the
+    budget the moment the insert enters (no real-time waits)."""
+    sink = _make_sink()
+    sink._ch_batch_size = 100  # no size flush; the deadline must do the work
+    sink._flush_interval_seconds = 2.0
+
+    insert_starts: list[tuple[list[str], float]] = []
+    release = asyncio.Event()
+    entered = asyncio.Event()
+
+    class _DeferredFailingClient(FakeAsyncClickhouseClient):
+        def __init__(self):
+            super().__init__()
+            self.failures_left = 1
+
+        async def insert(self, table, data, column_names):
+            insert_starts.append(([row[0] for row in data], fake_clock.now))
+            entered.set()
+            await release.wait()
+            if self.failures_left > 0:
+                self.failures_left -= 1
+                raise RuntimeError('scripted deferred failure')
+            self.inserts.append((table, data, list(column_names)))
+
+    backend = _DeferredFailingClient()
+    backend.describe_rows = fake_client.describe_rows
+    sink._ch_client = backend
+
+    async def expire_budget(awaitable, timeout):
+        await entered.wait()
+        awaitable.cancel()
+        raise TimeoutError
+
+    monkeypatch.setattr(asyncio, 'wait_for', expire_budget)
+
+    await sink.push(_result(1, event_id='a'))
+    await _wait_until(lambda: sink._ticker_task is not None, 'ticker start')
+    anchor_a = sink._oldest_row_ts
+
+    fake_clock.advance(2.0)
+    await _wait_until(lambda: len(insert_starts) == 1, 'first deadline flush start')
+    await _wait_until(lambda: len(sink._inflight) == 1, 'deferred insert in flight')
+    assert sink._batch == []
+    assert sink._oldest_row_ts is None
+
+    await sink.push(_result(2, event_id='b'))
+    anchor_b = sink._oldest_row_ts
+    assert anchor_b is not None and anchor_b > anchor_a
+
+    fake_clock.advance(1.0)
+    requeue_time = fake_clock.now
+    release.set()
+    await _wait_until(
+        lambda: [row['event_id'] for row in sink._batch] == ['b', 'a'],
+        'failed deferred insert requeued into nonempty buffer',
+    )
+    assert sink._oldest_row_ts == anchor_b, (
+        'requeue into a nonempty buffer must keep the earlier buffered row anchor '
+        f'({anchor_b}), not reset it to the requeue time ({requeue_time})'
+    )
+
+    fake_clock.advance(1.0)
+    await _wait_until(lambda: len(insert_starts) == 2, 'flush at kept-anchor deadline')
+    assert insert_starts[1][1] <= anchor_b + 2.0
+    await _wait_until(lambda: sink._batch == [] and not sink._inflight, 'buffer drained')
+    delivered = [row[0] for _, data, _ in backend.inserts for row in data]
+    assert sorted(delivered) == ['a', 'b']
+    assert len(delivered) == len(set(delivered))
+
+    await sink.stop()
+    assert sorted(delivered) == ['a', 'b']
+
+
+async def test_stop_terminates_ticker_without_waiting_interval(fake_client, fake_clock):
+    """AC.4 (OSP-21): ``stop()`` terminates the ticker without waiting a
+    deadline (no clock advance here), leaves no orphaned ticker or flush
+    task, and drains the remainder."""
+    sink = _make_sink()
+    sink._flush_interval_seconds = 60.0
+
+    await sink.push(_result(1, event_id='pending1'))
+    await _wait_until(
+        lambda: sink._ticker_task is not None and not sink._ticker_task.done(), 'ticker start'
+    )
+    ticker = sink._ticker_task
+
+    await sink.stop()
+
+    assert ticker.done()
+    assert sink._ticker_task is None
+    assert sink._ticker_flush_tasks == set()
+    assert [row[0] for _, data, _ in fake_client.inserts for row in data] == ['pending1']
+
+
+async def test_stop_accounts_for_ticker_flush_task_parked_pre_insert(
+    fake_client, fake_clock, monkeypatch
+):
+    """Blocker pin (OSP-21): ``stop()`` racing a deadline flush task that is
+    still in the PRE-INSERT phase (schema fetch) must account for that task.
+    The rows it owns exist in neither ``_batch`` nor ``_inflight`` — the only
+    tracker is ``_ticker_flush_tasks`` — so the drain must wait on them and
+    the client may close only AFTER the parked flush delivers, never over a
+    task still parked in the schema/client-creation phase. A tracked set that
+    excludes ``_ticker_flush_tasks`` breaks the drain immediately, closes the
+    client over the parked task, and strands its rows; this test fails under
+    exactly that regression. Deterministic: the injected clock brings the
+    flush due, a gated DESCRIBE parks the flush task pre-insert, and a
+    one-shot ``asyncio.wait`` hook opens the gate exactly when the drain's
+    tracked wait starts (the drain passes ``timeout=<budget>``; the ticker's
+    fake ``_tick_wait`` passes ``timeout=None``, so the hook cannot fire
+    early) — no real-time waits anywhere."""
+    sink = _make_sink()
+    sink._ch_batch_size = 100  # no size flush; only the deadline may flush
+    sink._flush_interval_seconds = 2.0
+
+    gate = asyncio.Event()
+    entered = asyncio.Event()
+    events: list[str] = []
+
+    class _PreInsertGatedClient(FakeAsyncClickhouseClient):
+        async def query(self, sql):
+            events.append('schema-query-entered')
+            entered.set()
+            await gate.wait()
+            events.append('schema-query-released')
+            return await super().query(sql)
+
+        async def insert(self, table, data, column_names):
+            events.append('insert:' + ','.join(row[0] for row in data))
+            await super().insert(table, data, column_names)
+
+        async def close(self):
+            events.append('client-close')
+            await super().close()
+
+    backend = _PreInsertGatedClient()
+    backend.describe_rows = fake_client.describe_rows
+    sink._ch_client = backend
+
+    await sink.push(_result(1, event_id='a'))
+    await sink.push(_result(2, event_id='b'))
+    await _wait_until(
+        lambda: sink._ticker_task is not None and not sink._ticker_task.done(), 'ticker start'
+    )
+
+    fake_clock.advance(2.0)
+    await _wait_until(
+        lambda: entered.is_set() and len(sink._ticker_flush_tasks) == 1,
+        'ticker flush task parked in the pre-insert schema phase',
+    )
+    assert sink._batch == []
+    assert sink._inflight == set()
+
+    original_wait = asyncio.wait
+    drain_wait_started = False
+
+    async def _open_gate_on_drain_wait(aws, **kwargs):
+        nonlocal drain_wait_started
+        if not drain_wait_started and kwargs.get('timeout') is not None:
+            drain_wait_started = True
+            gate.set()
+        return await original_wait(aws, **kwargs)
+
+    monkeypatch.setattr(asyncio, 'wait', _open_gate_on_drain_wait)
+
+    try:
+        await sink.stop()
+    finally:
+        gate.set()
+        await asyncio.gather(*sink._ticker_flush_tasks, return_exceptions=True)
+
+    assert sink._ticker_flush_tasks == set()
+    assert sink._inflight == set()
+    assert sink._batch == []
+    assert len(backend.inserts) == 1
+    delivered = [row[0] for _, data, _ in backend.inserts for row in data]
+    assert delivered == ['a', 'b']
+    assert backend.closed is True
+    assert events.index('insert:a,b') < events.index('client-close')

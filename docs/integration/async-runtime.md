@@ -14,6 +14,8 @@ uv run osprey-async-cli run \
     --max-concurrent "${OSPREY_ASYNC_MAX_CONCURRENT:-12}"
 ```
 
+The public default stack's operator-provided system requirements for its 12-worker, 24-partition topology are in the root [System requirements](../../README.md#system-requirements) section.
+
 `osprey.async_worker` is the sole deployed worker runtime. It reuses `osprey.engine` for SML parsing, AST validation (`validate_sources`), execution-graph compilation (`compile_execution_graph`), and the `ExecutionContext` and `UDFRegistry` types, and imports shared configuration, metrics, and acknowledgement base classes from `osprey.worker`. The separate `osprey-cli` entry point only publishes rules (`push-rules`); it does not run the worker.
 
 ## Startup sequence

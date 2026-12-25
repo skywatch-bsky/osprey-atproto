@@ -45,6 +45,10 @@ Use a machine without another Osprey deployment. The public configuration uses f
 7. Look for `Rules path: ./example_rules/` in the terminal. This confirms that the worker selected the [example rules](example_rules/README.md). The worker reads public events. The terminal shows service logs, not a web interface.
 8. Press Ctrl+C to stop the services.
 
+## System requirements
+
+The operator-provided minimum for the public default stack is **64 GB RAM, 16 CPU cores, and an xfs filesystem**. These figures apply to the Compose topology with 12 `osprey-worker` replicas and 24 partitions for each Kafka topic, as configured in [`docker-compose.yaml.example`](docker-compose.yaml.example). For more detail about the worker runtime, see the [async runtime guide](docs/integration/async-runtime.md).
+
 ## Developer setup
 
 1. Follow steps 1–5 of [Install and run](#install-and-run) to prepare the checkout and local settings.

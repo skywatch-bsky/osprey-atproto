@@ -117,7 +117,7 @@ After the worker evaluates an event, it passes the resulting `ExecutionResult` t
 
 ### Execution results (ClickHouse and optional Kafka)
 
-- **ClickHouse (`AsyncClickhouseExecutionResultsSink`, always registered):** Persists execution results in batches to `osprey_execution_results` (`OSPREY_CLICKHOUSE_TABLE`, schema in [`clickhouse-init/01-init.sql`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/clickhouse-init/01-init.sql), batch size `OSPREY_CLICKHOUSE_BATCH_SIZE`). Operators query execution results directly in ClickHouse with SQL, and standalone statistical sidecars read this table out of band.
+- **ClickHouse (`AsyncClickhouseExecutionResultsSink`, always registered):** Persists execution results in batches to `osprey_execution_results` (`OSPREY_CLICKHOUSE_TABLE`, schema in [`clickhouse-init/01-init.sql`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/clickhouse-init/01-init.sql), batch size `OSPREY_CLICKHOUSE_BATCH_SIZE`). Rows are flushed at the batch size, or when the oldest buffered row reaches `OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS` (code default 60) since its append — whichever comes first — so the flush of a low-volume batch starts within one interval of the oldest row's append. Query visibility additionally waits for that insert to complete. The interval also bounds the crash window: rows buffered in memory are lost if the process crashes, because the Kafka input commits may already have advanced past them. Insert-completion latency, transport retries, and re-queues during a ClickHouse outage are separately configured concerns outside this bound. Operators query execution results directly in ClickHouse with SQL, and standalone statistical sidecars read this table out of band.
 - **Kafka (`KafkaOutputToThreadSink`, optional):** Publishes execution results to `osprey.execution_results` (`OSPREY_KAFKA_OUTPUT_TOPIC`) when `OSPREY_KAFKA_OUTPUT_SINK` is truthy. The sink defaults to `False` in code and is set to `True` in `docker-compose.yaml.example` so external consumers can subscribe to the results topic; set `OSPREY_KAFKA_OUTPUT_SINK=False` if nothing consumes it.
 
 ### Labels and moderation effects (Ozone, PostgreSQL, Redis)
@@ -130,7 +130,7 @@ Independently, `label-consumer` (`ghcr.io/skywatch-bsky/labeler-tail:latest`) re
 
 ## Environment variables
 
-The table below lists the main pipeline variables defined in [`docker-compose.yaml.example`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/docker-compose.yaml.example), [`.env.example`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/.env.example), and [`entrypoint.sh`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/entrypoint.sh). `OSPREY_KAFKA_INPUT_STREAM_CLIENT_ID` and `OSPREY_STDOUT_OUTPUT_SINK` also appear in `docker-compose.yaml.example`, but both are sync-runtime leftovers that `osprey-async-cli` ignores.
+The table below lists the main pipeline variables, including the ClickHouse flush interval read directly by the worker. Most are defined in [`docker-compose.yaml.example`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/docker-compose.yaml.example), [`.env.example`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/.env.example), and [`entrypoint.sh`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/entrypoint.sh). `OSPREY_KAFKA_INPUT_STREAM_CLIENT_ID` and `OSPREY_STDOUT_OUTPUT_SINK` also appear in `docker-compose.yaml.example`, but both are sync-runtime leftovers that `osprey-async-cli` ignores.
 
 | Variable | Component | Purpose |
 | --- | --- | --- |
@@ -155,6 +155,7 @@ The table below lists the main pipeline variables defined in [`docker-compose.ya
 | `OSPREY_CLICKHOUSE_DB` | `osprey-worker` | ClickHouse database (`default`). |
 | `OSPREY_CLICKHOUSE_TABLE` | `osprey-worker` | ClickHouse execution-results table (`osprey_execution_results`). |
 | `OSPREY_CLICKHOUSE_BATCH_SIZE` | `osprey-worker` | Maximum rows per ClickHouse insert batch (`10000`). |
+| `OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS` | `osprey-worker` | Maximum buffered batch age before a flush starts (default `60` seconds; positive integer). |
 | `OSPREY_KAFKA_OUTPUT_SINK` | `osprey-worker` | Enables the optional Kafka execution-results sink (`False` in code, `True` in tracked compose). |
 | `OSPREY_KAFKA_OUTPUT_TOPIC` | `osprey-worker` | Destination topic for Kafka execution results (`osprey.execution_results`). |
 | `OSPREY_KAFKA_OUTPUT_CLIENT_ID` | `osprey-worker` | Client ID for the Kafka output producer (`localhost`). |

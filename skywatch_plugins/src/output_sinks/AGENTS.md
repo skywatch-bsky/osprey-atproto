@@ -1,6 +1,6 @@
 # Output Sinks
 
-Last verified: 2026-12-19
+Last verified: 2026-12-24
 
 ## Purpose
 Apply side effects from rule execution results. Sinks receive `ExecutionResult` objects and act on their effects (labels, list memberships) and execution metadata.
@@ -32,6 +32,23 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
   while any task remains because closing it would abort pending requests.
   The `[lz4]` extra preserves compression on Python 3.14, where lz4 became
   opt-in (clickhouse-connect 1.12.0+).
+- **Async ClickHouse interval flush (OSP-21)**: besides the batch-size flush,
+  a deadline-based ticker task (lazily started on the first push, since
+  `__init__` cannot await and there is no start hook) flushes the buffer when
+  its oldest row has been buffered for
+  `OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS` (default 60). The deadline is
+  anchored to the row's monotonic append time — never to a previous flush's
+  completion — and each due flush runs as its own concurrent task, so a slow
+  or deferred in-flight flush cannot postpone the next deadline. A re-queued
+  failed batch re-anchors at its re-append only when the buffer was empty;
+  rows already buffered keep their earlier deadline, and the re-queued rows
+  flush no later than it. Rows buffered in memory are lost if the process
+  crashes (Kafka commits may already have advanced); the interval bounds
+  that crash window and when the flush starts, not query visibility — rows
+  become query-visible only once that insert completes. `stop()` terminates
+  the ticker cooperatively (stop flag plus wake event, no cancellation)
+  before running the existing never-cancel drain, and awaits the flush
+  tasks the ticker handed off.
 - **Expects**: Sinks are registered via `register_async_output_sinks` in
   `register_async_plugins.py` — the sole registration surface. The legacy
   `register_output_sinks` entry in the deleted `register_plugins.py` no longer
@@ -69,9 +86,16 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
 - `_labeler_did` must be set for write-through to activate (empty string disables it)
 - Prometheus metric `labels_emitted` is always incremented regardless of write-through outcome
 - `ClickhouseExecutionResultsSink` re-queues batches on insert failure (no silent data loss)
+- A flush of the oldest buffered row starts within one interval
+  (`OSPREY_CLICKHOUSE_FLUSH_INTERVAL_SECONDS`, default 60) of that row's
+  append; a re-queued failed batch re-anchors at its re-append only when the
+  buffer was empty, so across repeated failure cycles (a sustained ClickHouse
+  outage) buffered rows can age past a single interval before their next
+  flush starts. Size flush, re-queue-without-raise, and the never-cancel
+  shutdown drain are unchanged
 
 ## Key Files
 - `ozone_label_sink.py` - Sync label/list/tag effect sink with apply_if gating, label write-through, and emit metrics. Still present but not registered by the async runtime (removal tracked in #46)
 - `async_ozone_label_sink.py` - Async label/list/tag effect sink with the same CID forwarding and emit error reporting
 - `clickhouse_execution_results_sink.py` - Sync ClickHouse analytics sink with auto-schema. Still present but not registered by the async runtime (removal tracked in #46)
-- `async_clickhouse_execution_results_sink.py` - Async ClickHouse analytics sink: lazy schema fetch, batch re-queue on flush failure, never-cancel shutdown policy
+- `async_clickhouse_execution_results_sink.py` - Async ClickHouse analytics sink: lazy schema fetch, batch re-queue on flush failure, never-cancel shutdown policy, deadline-based interval flush bounding buffered-row age
