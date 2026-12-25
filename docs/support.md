@@ -8,11 +8,11 @@ Open a bug report with the [Bug report form](https://github.com/skywatch-bsky/os
 
 - What went wrong, and the exact steps to reproduce it, including the commands you ran.
 - The component: `worker`, `ruleset`, `plugins/UDFs`, the compose setup, `tooling`, or `documentation`.
-- How you deployed the stack: the public default stack, an operator override, the isolated smoke script, or local commands only.
+- How you deployed the stack: the public default stack, a local Compose override, the isolated smoke script, or local commands only.
 - Relevant service logs (for example `docker compose logs osprey-worker`) or console output.
 - Your OS, Docker and Docker Compose versions, and the commit or release you are running.
 
-The [README](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md) documents the supported install and run steps. A report against those steps is actionable; a report against a modified setup should say what was modified.
+The [README](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md) documents the supported install and run steps. Reports that follow those steps can be reproduced as written; if your setup differs, describe what you changed.
 
 ## Suggest a feature
 

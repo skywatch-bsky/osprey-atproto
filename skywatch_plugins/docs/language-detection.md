@@ -34,7 +34,7 @@ public exemplar defines them under `example_rules/models/` (for example
 for the ruleset layout.
 
 The recipes below follow the ruleset model-file conventions shared by
-`example_rules/` (the public exemplar) and operator rulesets: PascalCase,
+`example_rules/` (the public exemplar) and custom rulesets: PascalCase,
 no `_` prefix in shared model files (the `_` prefix is
 file-local). Detection is deterministic, so these variables behave like any
 other derived model field. Blocks tagged `sml-partial` are illustrative
@@ -196,10 +196,10 @@ block above demonstrates the post-text arm only.
 
 ## Recipes for the motivating fixes
 
-These are rule edits in an operator ruleset — production rules live in the
-separate private `skywatch-bsky/osprey-ruleset` repository — deliberately not
-applied by the plugin package; they are the integration work this UDF
-enables. All blocks below reference ruleset-internal variables.
+These are sketches for rules in your own ruleset — the plugin ships the UDF,
+not the rules. None of the files or rule names below exist in this repository
+or in `example_rules/`; all blocks reference ruleset-internal variables you
+would define yourself.
 
 `ContainsSlurEmbedPostRule` (the French-COP31 false positive) — add a
 detected-English arm for each embed arm you gate:

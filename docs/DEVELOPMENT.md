@@ -80,7 +80,7 @@ See [Integrations](integration/integrations.md) for the plugin authoring guide, 
 
 Rules are written in SML with YAML configuration inside a ruleset directory. This repository ships [`example_rules/`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md) as the default public ruleset. The worker resolves rules from `OSPREY_RULES_PATH`, which [`entrypoint.sh`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/entrypoint.sh) passes to `osprey-async-cli run` as `--rules-path` (default `./example_rules/`).
 
-To run a custom ruleset, mount its directory and set `OSPREY_RULES_PATH` in your local Compose configuration; see [Configure rules and moderation actions](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#configure-rules-and-moderation-actions) in the root README. Production rulesets live in a separate private repository, not in this fork.
+To run a custom ruleset, mount its directory and set `OSPREY_RULES_PATH` in a `docker-compose.override.yaml`; see [Configure rules and moderation actions](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#configure-rules-and-moderation-actions) in the root README.
 
 See [Writing Rules](rules/index.md) for SML syntax, examples, and configuration.
 

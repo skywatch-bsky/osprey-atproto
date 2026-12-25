@@ -10,7 +10,7 @@ This member contains the rules engine, shared worker infrastructure, and the sol
 - `src/osprey/worker/` contains shared compatibility and infrastructure code: configuration, storage, instrumentation, data types, sink interfaces, and acknowledgement contracts imported by `osprey.async_worker`. It is not an alternate production execution implementation.
 - Preserve the `osprey.engine`, `osprey.worker`, and `osprey.async_worker` import paths. SkyWatch plugins and the async runtime depend on these interfaces.
 - `osprey-cli` publishes rules; it does not run the deployed worker.
-- Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and an operator override selects a different ruleset through `OSPREY_RULES_PATH`.
+- Root `entrypoint.sh` maps Compose's `osprey-worker` command to `osprey-async-cli run` with plugins and Kafka input. It passes `--rules-path "${OSPREY_RULES_PATH:-./example_rules/}"`; the public image includes `example_rules/`, and a local Compose override selects a different ruleset through `OSPREY_RULES_PATH`.
 - Kafka consumption uses a thread bridge for the blocking kafka-python consumer.
 - Keep fork-specific plugin behavior in `skywatch_plugins/` where the extension hooks permit it.
 - Execution behavior belongs only in `osprey.async_worker`; there is no non-async execution path in this member. Change `osprey.worker` only when the async runtime directly consumes the shared contract.

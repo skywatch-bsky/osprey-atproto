@@ -283,7 +283,7 @@ When evaluating `HasLabel`:
 - `HasLabel(entity=..., label='...', labeler='did:plc:...')` restricts the check to that specific trusted source.
 - Passing a `labeler=` DID that is not in the trusted source list returns `False` and logs a warning.
 
-For operator migration steps when updating trusted labeler DIDs, see [Migrate trusted label sources](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#migrate-trusted-label-sources).
+For migration steps when updating trusted labeler DIDs, see [Migrate trusted label sources](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#migrate-trusted-label-sources).
 
 ### Label guards with `apply_if`
 
@@ -325,7 +325,7 @@ NotHasExampleImpersonationLabelRule = Rule(
 Osprey distinguishes between an actual `None` value and a **failed node**, even though both are recorded as `None` in extracted features:
 
 - **Actual `None` values** come from `Optional[T]` features—such as `JsonData(..., required=False)` annotated `Optional[T]` or a fail-open UDF like an unconfigured `ClassifierScore`. Static type checking rejects ordering comparisons (`<`, `<=`, `>`, `>=`) on `Optional[T]` unless you narrow with `!= None` / `== None` inside `and`/`or` or unwrap with `ResolveOptional`. When an ordering comparison executes with an actual `None` operand (for example, inside `OptField != None and OptField > 1`), it evaluates to `False`.
-- **Failed nodes** occur when a non-optional `JsonData` or `EntityJson` with `required=False` finds no value or JSON `null` (raising `ExpectedUdfException`), when `ResolveOptional` has no `default_value` and receives `None`, or when a UDF raises at runtime. Downstream behavior depends on the operator:
+- **Failed nodes** occur when a non-optional `JsonData` or `EntityJson` with `required=False` finds no value or JSON `null` (raising `ExpectedUdfException`), when `ResolveOptional` has no `default_value` and receives `None`, or when a UDF raises at runtime. Each operator handles failed operands differently:
   - `==` and `!=` map failed operands on either side to `None`, so `FailedField != None` evaluates to `False` and `FailedField == None` evaluates to `True`.
   - `in` and `not in` map a failed left operand to `None`.
   - `<`, `<=`, `>`, and `>=` do **not** accept failed operands—they propagate the failure instead of returning `False`.

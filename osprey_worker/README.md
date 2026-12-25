@@ -1,12 +1,12 @@
 # Osprey worker
 
-This workspace member provides the Osprey rules engine and worker libraries for SkyWatch developers and operators. `osprey.async_worker` is the sole deployed worker runtime. The `osprey.worker` package supplies compatibility types and shared configuration, instrumentation, storage, sink, and acknowledgement contracts. It is not a second production executor.
+This workspace member provides the Osprey rules engine and worker libraries. `osprey.async_worker` is the sole deployed worker runtime and the only runtime that executes rules. The `osprey.worker` package supplies compatibility types and shared configuration, instrumentation, storage, sink, and acknowledgement contracts.
 
 ## Install and run
 
-There is no standalone end-user installation for this member. Operators run the worker as part of the repository's configured service stack.
+There is no standalone install; run the worker through the repository's Compose stack.
 
-Follow the repository's [setup and deployment instructions](../README.md#developer-setup) for prerequisites, configuration, startup, and shutdown. Review rules and output sinks before starting services. They can apply moderation actions to external services.
+Follow the repository's [Install and run](../README.md#install-and-run) for prerequisites, configuration, startup, and shutdown. Review rules and output sinks before starting services. They can apply moderation actions to external services.
 
 To change or test the worker, follow [Developer setup](#developer-setup).
 

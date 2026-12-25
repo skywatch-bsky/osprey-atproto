@@ -1,6 +1,6 @@
 # Osprey for AT Protocol
 
-Osprey for AT Protocol is a fork of [ROOST's Osprey](https://github.com/roostorg/osprey) for platform operators and moderation teams. It evaluates AT Protocol events with SML rules and user-defined functions. Output sinks record results or apply moderation actions.
+Osprey for AT Protocol is a fork of [ROOST's Osprey](https://github.com/roostorg/osprey) for platforms and moderation teams. It evaluates AT Protocol events with SML rules and user-defined functions. Output sinks record results or apply moderation actions.
 
 ## Install and run
 
@@ -47,7 +47,7 @@ Use a machine without another Osprey deployment. The public configuration uses f
 
 ## System requirements
 
-The operator-provided minimum for the public default stack is **64 GB RAM, 16 CPU cores, and an xfs filesystem**. These figures apply to the Compose topology with 12 `osprey-worker` replicas and 24 partitions for each Kafka topic, as configured in [`docker-compose.yaml.example`](docker-compose.yaml.example). For more detail about the worker runtime, see the [async runtime guide](docs/integration/async-runtime.md).
+The public default stack requires at least **64 GB RAM, 16 CPU cores, and an xfs filesystem**. These figures apply to the Compose topology with 12 `osprey-worker` replicas and 24 partitions for each Kafka topic, as configured in [`docker-compose.yaml.example`](docker-compose.yaml.example). For more detail about the worker runtime, see the [async runtime guide](docs/integration/async-runtime.md).
 
 ## Developer setup
 
@@ -93,7 +93,7 @@ For an existing deployment, update **both** `.env` and the worker environment in
 
 ## Configure rules and moderation actions
 
-The public worker uses `./example_rules/`. For a custom ruleset, edit the worker in your local `docker-compose.yaml`. Mount the rules directory and set `OSPREY_RULES_PATH` to its path inside the container. Declare each label in the ruleset’s `config/labels.yaml`.
+The public worker uses `./example_rules/`. For a custom ruleset, create a `docker-compose.override.yaml` beside your `docker-compose.yaml`; Compose merges it automatically into plain `docker compose` commands. In that override, mount the rules directory and set `OSPREY_RULES_PATH` to its path inside the container. Declare each label in the ruleset’s `config/labels.yaml`.
 
 Review the active rules and output sinks before adding real credentials. Ozone sinks can apply moderation actions. Set `OSPREY_BLUESKY_LABELER_DID`, `OSPREY_BLUESKY_IDENTIFIER`, `OSPREY_BLUESKY_PASSWORD`, and `OSPREY_BLUESKY_PDS_URL` for the authorized account. Git ignores `.env`. Do not commit credentials. Replace development database passwords before exposing database ports beyond localhost.
 
@@ -101,7 +101,7 @@ The [classifier registry](example_rules/config/classifiers.yaml) lists the examp
 
 ## Documentation
 
-Start with the [documentation guide](docs/README.md), browse the [topic list](docs/SUMMARY.md), or read [how to update the docs](docs/docs.md). Read the Markdown files directly in the repository.
+Start with the [documentation guide](docs/README.md) or read [how to update the docs](docs/docs.md). Read the Markdown files directly in the repository.
 
 ## Getting help
 

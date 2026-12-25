@@ -14,7 +14,7 @@ uv run osprey-async-cli run \
     --max-concurrent "${OSPREY_ASYNC_MAX_CONCURRENT:-12}"
 ```
 
-The public default stack's operator-provided system requirements for its 12-worker, 24-partition topology are in the root [System requirements](../../README.md#system-requirements) section.
+The public default stack's system requirements (12 workers, 24 partitions per Kafka topic) are in the root [System requirements](../../README.md#system-requirements) section.
 
 `osprey.async_worker` is the sole deployed worker runtime. It reuses `osprey.engine` for SML parsing, AST validation (`validate_sources`), execution-graph compilation (`compile_execution_graph`), and the `ExecutionContext` and `UDFRegistry` types, and imports shared configuration, metrics, and acknowledgement base classes from `osprey.worker`. The separate `osprey-cli` entry point only publishes rules (`push-rules`); it does not run the worker.
 
@@ -34,7 +34,7 @@ In [`osprey_worker/src/osprey/async_worker/cli/main.py`](https://github.com/skyw
 
 ## Kafka consumer thread bridge and acknowledgement
 
-`build_kafka_input_stream()` reads the poll controls `OSPREY_KAFKA_MAX_POLL_INTERVAL_MS` (default `300000`) and `OSPREY_KAFKA_MAX_RECORDS` (default `1`) from the environment after `init_config()`, rejects boolean and non-positive values for both keys before any consumer is constructed, and creates a `kafka-python` `KafkaConsumer` with `enable_auto_commit=False`, `max_poll_interval_ms`, and `max_poll_records` set from them. The tracked Compose example forwards both keys through defaulted `${VAR}` interpolation with matching `.env.example` values; the controls apply when the worker process starts, so operators with gitignored local copies of the Compose example must add the same environment passthrough (or refresh their copy) to use them.
+`build_kafka_input_stream()` reads the poll controls `OSPREY_KAFKA_MAX_POLL_INTERVAL_MS` (default `300000`) and `OSPREY_KAFKA_MAX_RECORDS` (default `1`) from the environment after `init_config()`, rejects boolean and non-positive values for both keys before any consumer is constructed, and creates a `kafka-python` `KafkaConsumer` with `enable_auto_commit=False`, `max_poll_interval_ms`, and `max_poll_records` set from them. The tracked Compose example passes both keys to the worker as defaulted `${VAR}` interpolations with matching `.env.example` values. The controls are read when the worker starts, so if you created your `docker-compose.yaml` from an older copy of the example, add the same environment passthrough (or re-copy the example) to use them.
 
 Because `kafka-python` is blocking, `AsyncKafkaInputStream` in [`sinks/sink/input_stream.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/osprey_worker/src/osprey/async_worker/sinks/sink/input_stream.py) runs `poll()` (default `poll_timeout_ms=1000`, `max_records=1`), `commit()`, and `close()` on a dedicated single-worker `ThreadPoolExecutor` (`async-kafka-consumer`). Keeping poll timeouts bounded lets `stop()` interrupt cleanly between polls without blocking the event loop.
 

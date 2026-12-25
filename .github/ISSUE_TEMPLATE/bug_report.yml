@@ -69,7 +69,7 @@ body:
       description: How was the stack deployed when the problem occurred?
       options:
         - public default stack
-        - operator override
+        - local Compose override
         - isolated smoke script
         - local commands only
     validations:

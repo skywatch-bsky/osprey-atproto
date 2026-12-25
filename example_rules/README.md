@@ -7,15 +7,15 @@ domains (`example.invalid`) and vocabulary that cannot match real traffic —
 but two rule families are live by design and DO evaluate real events: the
 language-detection rule labels unambiguous French posts, and the velocity
 rules fire on real event bursts. Evaluate with placeholder credentials (or
-the isolated smoke, which dead-ends emission at a local address): with
-real emission credentials configured, those effects would be delivered as
+the isolated smoke script, which sends emissions to a dead-end local address):
+with real emission credentials configured, those effects would be delivered as
 `example-*` labels on live traffic.
 
-This is the default ruleset for a public boot: compose sets
+This is the default ruleset for the public default stack: Compose sets
 `OSPREY_RULES_PATH=./example_rules/` and bind-mounts this directory.
-Operators with their own ruleset (such as the SkyWatch production ruleset)
-override the path and the volume via `docker-compose.override.yaml` (see
-`docker-compose.override.yaml.example`).
+To use your own ruleset, override the path and the volume via
+`docker-compose.override.yaml` (see
+[Using your own ruleset](#using-your-own-ruleset)).
 
 ## Layout
 
@@ -71,7 +71,7 @@ environment:
   - OSPREY_RULES_PATH=./example_rules/
 ```
 
-With an override (see `docker-compose.override.yaml.example`):
+With a local override:
 
 ```yaml
 volumes:

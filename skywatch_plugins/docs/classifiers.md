@@ -62,8 +62,9 @@ Four backends exist:
 
 ### `local`, family `sequence_classification`
 
-An operator-staged Hugging Face sequence-classification checkpoint. Score
-kinds derive from the checkpoint's `id2label` mapping at load time.
+A Hugging Face sequence-classification checkpoint staged under
+`models/<classifier-id>/`. Score kinds derive from the checkpoint's `id2label`
+mapping at load time.
 
 ```yaml
 classifiers:
@@ -326,7 +327,7 @@ typed Noul questions, and each answer is P(yes).
 
 - **Jev** (`model: jev-latest`) is the TypeSafe flagship System One model,
   served at `https://api.typesafe.ai`. Bearer auth via `api_key_env`.
-  API costs and rate limits are the operator's concern.
+  You are responsible for API costs and rate limits.
 - **CoPE-B-S1** (`zentropi-ai/cope-b-s1`, Apache-2.0) is a System One-spec
   decision model tuned for safety and moderation. Self-host it with the
   SGLang container `zentropiai/cope-s1-sglang`, which exposes
@@ -335,7 +336,7 @@ typed Noul questions, and each answer is P(yes).
 
 ## Model staging
 
-`local` checkpoints are operator-staged artifacts under `models/<classifier-id>/`
+`local` checkpoints are staged artifacts under `models/<classifier-id>/`
 (gitignored):
 
 - `sequence_classification`: the HF checkpoint sits directly in
@@ -358,10 +359,9 @@ backend resolves the named variable through the worker config at construction
 time, and the Authorization header is omitted when the variable is unset.
 An empty `api_key_env` value means "no credential".
 
-As an operator, pass the named variable to the workers through your
-`docker-compose.override.yaml` environment passthrough.
-`docker-compose.override.yaml.example` shows the commented shape. The public
-compose stays keyless because every shipped example is inert.
+Pass the named variable to the workers through your
+`docker-compose.override.yaml` environment passthrough. The tracked Compose
+example ships no credentials because every example entry is inert.
 
 ## Metrics
 
@@ -447,8 +447,8 @@ Rules to follow:
 
 The six purpose-built UDFs (`SkywatchHateScore`, `SkywatchSpamTitleScore`,
 `SkywatchPiiScore`, `AnalyzeSentiment`, `AnalyzeToxicity`, `ShieldEvaluate`)
-are removed, with no deprecated aliases. Migrating a ruleset that referenced
-them is the operator's responsibility. This mapping is the complete guide.
+are removed, with no deprecated aliases. Migrate any ruleset that referenced
+them; this mapping is the complete guide.
 
 UDF name → replacement:
 
@@ -509,8 +509,8 @@ Behavior changes to plan for:
   while the UDF class timeout is 60.0). The config validators degrade an
   over-budget value to its default, and the timeout-budget test asserts the
   backstop ordering.
-- **`kind` label cardinality follows your config**, and classifier ids are
-  operator-written rule text: keep ids stable, because dashboards and the
+- **`kind` label cardinality follows your config**, and classifier ids come
+  from your ruleset config: keep ids stable, because dashboards and the
   once-per-id warnings key on them.
 - **System One accepts at most 26 kinds per entry**, and CoPE-B-S1 is
   text-only.

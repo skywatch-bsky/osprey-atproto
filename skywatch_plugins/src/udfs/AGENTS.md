@@ -68,8 +68,7 @@ post can evaluate a UDF thousands of times per minute.
   `udfs.cache` re-exports these names for existing imports and keeps the `Cache*` UDF classes.
   UDFs also use the osprey engine's `udf.arguments` / `udf.base`.
 - **Used by**: SML rules in the public default `example_rules/` and
-  operator-provided rulesets (production rules live in the separate private
-  `skywatch-bsky/osprey-ruleset` repository), via registered names;
+  custom rulesets, via registered names;
   `register_async_plugins.py` wires registration.
 - **Boundary**: Consume Redis exclusively through the shared cache clients —
   `async_cache_client` on the async path and `cache_client` on the
@@ -107,7 +106,7 @@ post can evaluate a UDF thousands of times per minute.
   `classifier` label (`lang_detect_*` stayed untouched).
 - Language detection stays a bespoke UDF (`lang_detect.py`) rather than a
   `ClassifierScore` backend: detection is a fixed capability shipped in the
-  wheel, not operator-configured inference.
+  wheel, not user-configured inference.
 
 ## Invariants
 - Every UDF in `register_udfs()` is importable at module top level —
@@ -135,7 +134,7 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
 - `classifier_score.py` - the generic scorer UDF (`ClassifierScore`): rules
   declare `classifier_id` + `text` (plus optional `score_kind`, `when_all`);
   the ruleset's `config/classifiers.yaml` maps the id to a backend spec, so
-  operators register classifiers or model endpoints without code changes.
+  you can register classifiers or model endpoints without code changes.
   Class-level `timeout = 60.0` is the max budget across backends; every
   backend-internal budget stays strictly below it (asserted in
   `tests/udfs/test_async_udf_timeout_budgets.py`).
@@ -162,7 +161,7 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
 - `lang_detect.py` - in-process language-detection UDF
   (`SkywatchDetectLanguage`) — deliberately kept bespoke, NOT a
   `ClassifierScore` backend (detection is a fixed capability shipped in the
-  wheel, not operator-configured inference): lingua ISO 639-1/639-3 code
+  wheel, not user-configured inference): lingua ISO 639-1/639-3 code
   for post text,
   embed-card text, or profile text, with a confidence threshold
   (`OSPREY_LANG_MIN_CONFIDENCE`) and a deterministic fail-open `None`

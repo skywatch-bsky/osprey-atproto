@@ -25,7 +25,7 @@ In `example_rules/`, `UserId` identifies an account by its DID (`$.did`), `Handl
 
 A **rule** is a named condition over features written in Osprey's rule language, SML. The engine evaluates active rules against every matching event as it arrives. When `Rule` runs, it returns `True` if all signals in `when_all` are true and `False` otherwise. Matching rules can trigger [effects](#effects).
 
-A missing optional feature can still satisfy a condition: `Field == None` is true when `Field` is `None`. If a failure propagates to a signal in `when_all` or to a feature used in the rule’s `description`, the engine skips `Rule` and records `None` for the rule in the extracted features. See [None values](rules/index.md#none-values) for how operators handle failures.
+A missing optional feature can still satisfy a condition: `Field == None` is true when `Field` is `None`. If a failure propagates to a signal in `when_all` or to a feature used in the rule’s `description`, the engine skips `Rule` and records `None` as the rule’s result in the extracted features. See [None values](rules/index.md#none-values) for how failures propagate.
 
 Two live rules from `example_rules/` show the pattern:
 

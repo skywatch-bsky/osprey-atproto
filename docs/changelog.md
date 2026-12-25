@@ -92,19 +92,9 @@ example ruleset, and the mdBook documentation site.
   [#30](https://github.com/skywatch-bsky/osprey-atproto/pull/30),
   [667e58e](https://github.com/skywatch-bsky/osprey-atproto/commit/667e58e))
 
-### Fixed
-
-- Multi-DID label reads from environment arrays restored: `LABEL_VALUE_SOURCE_DIDS` stays
-  aligned with `labelers.yaml`
-  ([#18](https://github.com/skywatch-bsky/osprey-atproto/pull/18))
-- Comment normalization in the Jira feedback bridge
-  ([0758d6e](https://github.com/skywatch-bsky/osprey-atproto/commit/0758d6e))
-- The proto codegen checker cleans up its generation temp directory
-  ([4ac05de](https://github.com/skywatch-bsky/osprey-atproto/commit/4ac05de))
-
 ### Removed
 
-- The unused coordinator and the private rules submodule
+- The unused coordinator
   ([#8](https://github.com/skywatch-bsky/osprey-atproto/issues/8),
   [#11](https://github.com/skywatch-bsky/osprey-atproto/pull/11))
 - Druid query support; the query AST is ClickHouse-only
@@ -126,3 +116,4 @@ example ruleset, and the mdBook documentation site.
   [83e88c7](https://github.com/skywatch-bsky/osprey-atproto/commit/83e88c7))
 - The changelog draft carried over from the fork import; this document replaces it
   ([3034f79](https://github.com/skywatch-bsky/osprey-atproto/commit/3034f79))
+  

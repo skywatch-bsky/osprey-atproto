@@ -17,8 +17,7 @@ et avec un **retard** historique" contains "retard" (French for "delay") —
 an English slur-list hit on a rule with no language gate at all. The
 rules-integration guide (``skywatch_plugins/docs/language-detection.md``)
 documents the gate recipes and the not-English footgun; rule changes
-themselves live in the ruleset — production rules in the separate private
-``skywatch-bsky/osprey-ruleset`` repository — and are out of scope here.
+themselves live in the ruleset and are out of scope here.
 
 Score semantics
 ---------------
