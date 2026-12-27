@@ -112,7 +112,7 @@ uv lock --upgrade
 
 **Rule**: A single-file Python script declares its dependencies in a PEP 723 metadata block at the top. Run the script with `uv run <script>`. uv resolves the declared dependencies and runs the script with no venv activation. Multi-file projects do not use PEP 723. They keep `pyproject.toml`.
 
-Exception: a script that imports first-party workspace modules cannot declare its dependency set in PEP 723 metadata without drifting from `uv.lock`. Such scripts carry no PEP 723 block and run in the workspace environment with `uv run python <script>` (see `scripts/smoke_clickhouse_async_sink.py`). `scripts/check_proto_codegen.py` stays workspace-run for a different reason: it shells out to `gen-protos.sh` so the protobuf codegen it compares against comes from the workspace's pinned `grpcio-tools` in `uv.lock`, not from an isolated script environment.
+Exception: a script that imports first-party workspace modules cannot declare its dependency set in PEP 723 metadata without drifting from `uv.lock`. Such scripts carry no PEP 723 block and run in the workspace environment with `uv run python <script>` (see `scripts/smoke_clickhouse_async_sink.py`). `scripts/check_proto_codegen.py` stays workspace-run for a different reason: it shells out to `tools/gen-protos.sh` so the protobuf codegen it compares against comes from the workspace's pinned `grpcio-tools` in `uv.lock`, not from an isolated script environment.
 
 **Script header format**:
 

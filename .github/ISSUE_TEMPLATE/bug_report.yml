@@ -7,8 +7,6 @@ body:
       value: |
         Thanks for taking the time to report a problem. Fill out the fields below so the report can be triaged quickly.
 
-        Statistical sidecars under `sidecars/` are a separate repository. Report their issues in that repository.
-
         **Do not report security vulnerabilities with this form.** See [SECURITY.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/SECURITY.md) for the private reporting path.
 
   - type: textarea
