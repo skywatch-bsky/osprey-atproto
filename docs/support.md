@@ -1,6 +1,6 @@
-# Getting help and reporting issues
+# Getting help
 
-Osprey for AT Protocol uses its public issue tracker for bugs, feature ideas, and documentation problems: <https://github.com/skywatch-bsky/osprey-atproto/issues>. You do not need an account to read the tracker, and you can subscribe to issues you care about.
+Osprey for AT Protocol uses its public issue tracker for bugs, feature ideas, and documentation problems: <https://github.com/skywatch-bsky/osprey-atproto/issues>. You do not need an account to read the tracker, and you can subscribe to the issues you care about.
 
 ## Report a bug
 
@@ -24,7 +24,7 @@ Never report a security vulnerability in a public issue. See [SECURITY.md](https
 
 ## Fix or report a documentation problem
 
-Documentation fixes are welcome. Follow the editing process in [Edit the documentation](docs.md) and open a pull request. If you would rather point at the problem, open a bug report with the [Bug report form](https://github.com/skywatch-bsky/osprey-atproto/issues/new?template=bug_report.yml) and set the component to `documentation`.
+Documentation fixes are welcome. Follow the editing process in [Editing the Docs](docs.md) and open a pull request. If you would rather report the problem, open a bug report with the [Bug report form](https://github.com/skywatch-bsky/osprey-atproto/issues/new?template=bug_report.yml) and set the component to `documentation`.
 
 ## Statistical sidecars
 

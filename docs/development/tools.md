@@ -1,17 +1,26 @@
-# Development Tools Overview
+# Development Tools
 
 ## Ruff - Linting and Formatting
 
-**Purpose**: Replaces Black, isort, Flake8, and other tools
+**Purpose**: Ruff lints and formats Python code. It replaces Black, isort, Flake8, and similar tools.
 
 **Configuration**: Located in `pyproject.toml` under `[tool.ruff]`
 
-**Key Rules Enabled**:
+**Enabled rules**:
 
-- `E` - pycodestyle errors
-- `F` - pyflakes
-- `I` - isort (import sorting)
-- `B006` - flake8-bugbear (mutable default arguments)
+The `select` list in `[tool.ruff.lint]` enables these rule families:
+
+- `E`: pycodestyle errors
+- `F`: pyflakes
+- `I`: isort import sorting
+- `UP`: pyupgrade
+- `RUF`: ruff-specific rules
+- `SIM`: flake8-simplify
+- `TCH`: flake8-type-checking
+- `PERF`: perflint
+- `B006`: the one enabled rule from the flake8-bugbear family; it catches mutable default arguments
+
+Ruff ignores `E501` (line length) because the formatter handles line lengths.
 
 **Commands**:
 
@@ -33,7 +42,6 @@ uv run ruff check path/to/file.py
 
 Configure ty in the root `pyproject.toml` under `[tool.ty]`. The explicit Python target is 3.14.
 The check includes the source directories of all three workspace members. Tests and generated protobuf files are excluded.
-Adding tests to the type-checking scope is a separate follow-up.
 
 ```bash
 uv run ty check
@@ -49,7 +57,7 @@ uv run ty check --update-baseline
 uv run ty check
 ```
 
-Do not regenerate the baseline to hide new errors. The baseline file's format is a ty preview feature; the locked ty version reads and writes it without `--preview`. When upgrading ty, regenerate and review the baseline.
+Do not regenerate the baseline to hide new errors. The baseline file's format is a ty preview feature; the locked ty version reads and writes it without `--preview`. When you upgrade ty, regenerate and review the baseline.
 The retained `types-*` packages provide PEP 561 stubs. `mypy-extensions` remains only as a transitive dependency of `typing-inspect`.
 
 ## Pre-commit - Git Hooks
@@ -75,9 +83,6 @@ uv run pre-commit run ruff
 
 # Update hook versions in .pre-commit-config.yaml
 uv run pre-commit autoupdate
-
-# Bypass hooks (emergency only)
-git commit --no-verify
 ```
 
 ## UV - Package Management
@@ -135,6 +140,18 @@ uv run path/to/script.py
 uv add --script path/to/script.py package-name
 ```
 
-**Current state**: `scripts/` holds `smoke_clickhouse_async_sink.py` (workspace-importing, run with `uv run python scripts/smoke_clickhouse_async_sink.py`), `check_proto_codegen.py` (workspace-run protobuf codegen freshness checker and the `proto-codegen-fresh` pre-commit hook, run with `uv run python scripts/check_proto_codegen.py`), `smoke_lang_detect_gil_heartbeat.py` (PEP 723, lingua-only — the GIL-heartbeat gate for `SkywatchDetectLanguage`, run with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`), and bash scripts (`smoke_public_boot.sh`, `verify_public_release.sh`, `verify-freethreading.sh`). `example_data/` holds `atproto_fixtures.py` (a stdlib-only fixture emitter run with `uv run example_data/atproto_fixtures.py` or invoked by `scripts/smoke_public_boot.sh`), the legacy bash generator (`generate_test_data.sh`), and `template.json`. The convention governs future standalone single-file scripts.
+`scripts/` contains the standalone smoke and verification scripts:
+
+- `smoke_clickhouse_async_sink.py` imports first-party workspace modules, so it runs in the workspace environment with `uv run python scripts/smoke_clickhouse_async_sink.py`.
+- `check_proto_codegen.py` backs the `proto-codegen-fresh` pre-commit hook by comparing committed protobuf codegen against `tools/gen-protos.sh` output; run it with `uv run python scripts/check_proto_codegen.py`.
+- `smoke_lang_detect_gil_heartbeat.py` is a PEP 723 script that depends only on lingua; it exercises the GIL-heartbeat gate for `SkywatchDetectLanguage` and runs with `uv run scripts/smoke_lang_detect_gil_heartbeat.py`.
+- `smoke_public_boot.sh`, `verify_public_release.sh`, and `verify-freethreading.sh` are bash scripts.
+
+`example_data/` holds the test data generation scripts:
+
+- `atproto_fixtures.py` is a stdlib-only fixture emitter; run it with `uv run example_data/atproto_fixtures.py`, or let `scripts/smoke_public_boot.sh` invoke it.
+- `generate_test_data.sh` is the legacy bash generator, paired with `template.json`.
+
+The convention governs future standalone single-file scripts.
 
 **Out of scope**: Git submodules (`sidecars/`). Each sidecar is a standalone multi-file project with its own `pyproject.toml` in the `skywatch-bsky/osprey-sidecars` repository.

@@ -2,9 +2,9 @@
 
 ## Branch Management
 
-- **Branch naming convention**: Use `github_username/description` format (e.g., `caidanw/feature-auth`, `caidanw/fix-database-timeout`)
+- **Branch naming convention**: Use `username/description` format (for example, `your-name/feature-auth`, `your-name/fix-database-timeout`)
 - **Base branch**: Always branch from `main`
-- **Worktree safety on a live host**: When the live stack runs from the main checkout, its containers bind-mount `./osprey_worker`, `./skywatch_plugins`, and `./entrypoint.sh` from that directory. Never create or switch branches in the live checkout. Create a detached git worktree from `main` and create your feature branch inside it:
+- **Worktree safety on a live host**: When the live stack runs from the main checkout, its containers bind-mount `./osprey_worker`, `./skywatch_plugins`, and `./tools/entrypoint.sh` from that directory. Never create or switch branches in the live checkout. Create a detached git worktree from `main` and create your feature branch inside it:
 
   ```bash
   git worktree add --detach .worktrees/<worktree-name> main
@@ -13,13 +13,13 @@
   ```
 
   Do not run `docker compose up` or `docker compose down` from a worktree against unmodified compose files, because the fixed `container_name` values and host ports belong to the live stack. Verify worktree changes with `docker compose config`, `build`, or `pull`, and `./scripts/smoke_public_boot.sh`.
-- **Standalone clone (no live stack running)**: `git checkout -b username/feature-name` from `main`
+- **Standalone clone (no live stack running)**: Run `git checkout -b username/feature-name` from `main`
 
 ## Code Quality Standards
 
 ### Automated Checks
 
-Once installed (`uv run pre-commit install`, see [Development Tools Overview](tools.md#pre-commit---git-hooks)), every commit runs the hooks configured in `.pre-commit-config.yaml` (`fail_fast: true`, `python3.14`):
+After you run `uv run pre-commit install` (see [Pre-commit - Git Hooks](tools.md#pre-commit---git-hooks)), every commit runs the hooks in `.pre-commit-config.yaml` (`fail_fast: true`, `python3.14`):
 
 1. **File and syntax checks** (`pre-commit-hooks`): `check-case-conflict`, `check-merge-conflict`, `debug-statements`, `check-json`, `check-toml`, and `mixed-line-ending` (`--fix=lf`, excluding test `.txt` files)
 2. **Ruff linting and formatting**: `ruff` (`--fix --exit-non-zero-on-fix`) and `ruff-format`
@@ -28,7 +28,7 @@ Once installed (`uv run pre-commit install`, see [Development Tools Overview](to
 
 ### Manual Checks
 
-Before pushing, run:
+Before you push, run:
 
 ```bash
 # Comprehensive linting check
@@ -66,13 +66,7 @@ refactor: simplify rule evaluation logic
 
 ## Making Changes
 
-1. **Create a new branch** (inside a detached worktree from `main` if the live stack runs from the main checkout, or directly from `main` on a standalone clone):
-
-   ```bash
-   git worktree add --detach .worktrees/<worktree-name> main
-   cd .worktrees/<worktree-name>
-   git checkout -b username/feature-name
-   ```
+1. **Create a new branch** inside a detached worktree (see [Branch Management](#branch-management)) when the live stack runs from the main checkout, or directly from `main` on a standalone clone.
 
 2. **Make your changes**
 
@@ -83,7 +77,7 @@ refactor: simplify rule evaluation logic
    uv run ruff format
    ```
 
-4. **Test your changes:** `uv run pytest` (runs all workspace members). Database-backed tests require a disposable PostgreSQL instance configured via `POSTGRES_HOSTS` — see `osprey_worker/AGENTS.md`.
+4. **Test your changes:** `uv run pytest` (runs all workspace members). Database-backed tests require a disposable PostgreSQL instance; configure it through `POSTGRES_HOSTS` as `osprey_worker/AGENTS.md` describes.
 
 5. **Commit your changes:**
 
@@ -92,7 +86,7 @@ refactor: simplify rule evaluation logic
    git commit -m "feat: descriptive commit message"
    ```
 
-   Pre-commit hooks will run automatically and may fix formatting issues. If a hook rewrites files, the commit fails; stage the fixes with `git add` and commit again.
+   Pre-commit hooks run automatically and may fix formatting issues. If a hook rewrites files, the commit fails; stage the fixes with `git add` and commit again.
 
 6. **Push your branch:**
 

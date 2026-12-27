@@ -1,19 +1,19 @@
-# Integrations & Plugins
+# Integrations
 
-You can extend the Osprey asyncio worker without modifying `osprey_worker/`. Plugin packages register custom detection functions, side-effect outputs, and service helpers that the worker discovers at startup.
+You can extend the Osprey asyncio worker without modifying `osprey_worker/`. Plugin packages register custom detection functions, side-effect outputs, and service helpers, and Osprey discovers and loads them at startup.
 
-Use [`skywatch_plugins/`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/README.md) — specifically [`skywatch_plugins/src/register_async_plugins.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/register_async_plugins.py) — as the working reference package for every hook described below.
+Use [`skywatch_plugins/`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/README.md) as the working reference package for every hook described below; its registrations live in [`skywatch_plugins/src/register_async_plugins.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/register_async_plugins.py). To test a plugin from a development checkout, see [Development setup](../DEVELOPMENT.md).
 
-## How plugins are loaded
+## How Osprey loads plugins
 
-The async worker discovers plugins through [pluggy](https://pluggy.readthedocs.io/) under a single entry-point group: `osprey_async_plugin` (`osprey_worker/src/osprey/async_worker/adaptor/plugin_manager.py`). A plugin package declares its registration module in `pyproject.toml`, as [`skywatch_plugins/pyproject.toml`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/pyproject.toml) does:
+The async worker discovers plugins through [pluggy](https://pluggy.readthedocs.io/) under a single entry-point group, `osprey_async_plugin` ([`osprey_worker/src/osprey/async_worker/adaptor/plugin_manager.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/osprey_worker/src/osprey/async_worker/adaptor/plugin_manager.py)). A plugin package declares its registration module in `pyproject.toml`, as [`skywatch_plugins/pyproject.toml`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/pyproject.toml) does:
 
 ```toml
 [project.entry-points."osprey_async_plugin"]
 register_async_plugins = "register_async_plugins"
 ```
 
-Hook functions inside that module carry the `@hookimpl_osprey_async` decorator (`from osprey.async_worker.adaptor.plugin_manager import hookimpl_osprey_async`). The async hook specification (`osprey_worker/src/osprey/async_worker/adaptor/hookspecs.py`) defines five hooks:
+Hook functions inside that module carry the `@hookimpl_osprey_async` decorator (`from osprey.async_worker.adaptor.plugin_manager import hookimpl_osprey_async`). The async hook specification ([`osprey_worker/src/osprey/async_worker/adaptor/hookspecs.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/osprey_worker/src/osprey/async_worker/adaptor/hookspecs.py)) defines five hooks:
 
 | Hook | Purpose |
 | --- | --- |
@@ -27,7 +27,7 @@ The async plugin surface has no custom input-stream hook and no separate executi
 
 ## Writing UDFs
 
-A user-defined function (UDF) exposes reusable Python logic as a named function in SML rules. For how rules call UDFs, see [Writing Rules](../rules/index.md).
+A user-defined function (UDF) exposes reusable Python logic as a named function in SML rules. For how rules call UDFs, see [Rule Development](../rules/index.md).
 
 ### Anatomy of a pure UDF
 
@@ -74,7 +74,7 @@ Once registered, rules call it as:
 StringContains(s=PostText, phrase='spam')
 ```
 
-Pure-computation `UDFBase` subclasses run directly in the async worker without changes.
+Pure-computation `UDFBase` subclasses run in the async worker without changes.
 
 ### Async UDFs (I/O)
 
@@ -84,8 +84,8 @@ Native async UDFs enforce an execution timeout (`asyncio.timeout(type(udf).timeo
 
 - The built-in default is **2.0 seconds** (`DEFAULT_ASYNC_UDF_TIMEOUT`).
 - Set `OSPREY_ASYNC_UDF_DEFAULT_TIMEOUT` to change the process-wide default.
-- Set a numeric `timeout` class attribute (in seconds) on a UDF subclass to override the process default for that UDF (for example, `MXLookup` sets `31.0` and `ClassifierScore` sets `60.0`).
-- Timeout values must be finite numbers greater than zero (booleans, zero, negative values, NaN, and infinity are rejected at startup).
+- Set a numeric `timeout` class attribute, in seconds, on a UDF subclass to override the process default for that UDF (for example, `MXLookup` sets `31.0` and `ClassifierScore` sets `60.0`).
+- Timeout values must be finite numbers greater than zero: Osprey rejects booleans, zero, negative values, `NaN`, and infinity at startup.
 - `async_execute()` must never suppress `asyncio.CancelledError`: catch it only for cleanup, then re-raise it.
 
 ### Registering UDFs
@@ -101,13 +101,13 @@ def register_udfs():
     return [StringContains]
 ```
 
-Plugin UDFs shadow standard-library UDFs with the same class name. `UDFBase.category` defaults to `None` and is optional; registration does not require a category.
+Plugin UDFs shadow standard-library UDFs that share the same class name. `UDFBase.category` defaults to `None` and is optional; registration does not require a category.
 
 ## Effect UDFs
 
 Rules trigger downstream moderation actions by emitting **effects** inside `WhenRules(..., then=[...])`. An effect UDF returns a subclass of `EffectBase` (typically `EffectToCustomExtractedFeatureBase`, which also serializes the effect into the execution result's extracted features).
 
-In `skywatch_plugins/`, `AtprotoLabel` (`skywatch_plugins/src/udfs/atproto/label.py`) synthesizes an `AtprotoLabelEffect`:
+In `skywatch_plugins/`, `AtprotoLabel` ([`skywatch_plugins/src/udfs/atproto/label.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/udfs/atproto/label.py)) synthesizes an `AtprotoLabelEffect`:
 
 ```python
 class AtprotoLabelArguments(ArgumentsBase):
@@ -127,7 +127,7 @@ class AtprotoLabel(UDFBase[AtprotoLabelArguments, AtprotoLabelEffect]):
         return synthesize_effect(arguments)
 ```
 
-`synthesize_effect` records `dependent_rule=arguments.apply_if` and sets `suppressed=True` when `apply_if` was supplied in SML but resolved to `None` because that rule errored. The UDF only declares intent; `AsyncOzoneLabelSink` enforces `suppressed` and `dependent_rule` fail-closed after rule evaluation. Sibling effect UDFs in `skywatch_plugins/src/udfs/atproto/` follow the same pattern: `AtprotoList` (`list.py`) and `AtprotoTag` (`tag.py`).
+`synthesize_effect` records `dependent_rule=arguments.apply_if` and sets `suppressed=True` when the SML source supplies `apply_if` but the referenced rule errored, so the engine resolves the argument to `None`. The UDF only declares intent; `AsyncOzoneLabelSink` enforces `suppressed` and `dependent_rule` fail-closed after rule evaluation. Sibling effect UDFs in `skywatch_plugins/src/udfs/atproto/` follow the same pattern: `AtprotoList` (`list.py`) and `AtprotoTag` (`tag.py`).
 
 ## Async output sinks
 
@@ -163,10 +163,10 @@ def register_async_output_sinks(config):
 
 `AsyncBaseOutputSink.timeout` defaults to `2.0` seconds; override it when network I/O needs a larger budget.
 
-`skywatch_plugins/src/register_async_plugins.py` registers three sinks:
+[`skywatch_plugins/src/register_async_plugins.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/register_async_plugins.py) registers three sinks:
 
 - **`AsyncClickhouseExecutionResultsSink` (always registered):** Batches execution results into ClickHouse (`osprey_execution_results`, `timeout = 30.0`). This is the shipped execution-result store.
-- **`KafkaOutputToThreadSink` (conditional):** Wraps `KafkaOutputSink` and runs only when `OSPREY_KAFKA_OUTPUT_SINK` is true (enabled in `docker-compose.yaml.example`, `timeout = 10.0`).
+- **`KafkaOutputToThreadSink` (conditional):** Wraps `KafkaOutputSink` and runs only when `OSPREY_KAFKA_OUTPUT_SINK` is true (`docker-compose.yaml.example` enables it; `timeout = 10.0`).
 - **`AsyncOzoneLabelSink` (always registered):** Applies `AtprotoLabel`, `AtprotoList`, and `AtprotoTag` effects to Ozone (`timeout = 30.0`).
 
 To forward execution results into an external review queue, webhook, or datastore, register an additional `AsyncBaseOutputSink` from `register_async_output_sinks`.
@@ -175,7 +175,7 @@ To forward execution results into an external review queue, webhook, or datastor
 
 UDFs that need a config-backed external service bind their helper through `register_udf_helpers(config)` instead of constructing clients inside the UDF class. Return `(udf_class, helper)` pairs; the plugin manager attaches each helper before rules execute.
 
-In `skywatch_plugins/src/register_async_plugins.py`, `register_udf_helpers` builds `AsyncLocalDbLabelsService` (an `AsyncExternalService` backed by PostgreSQL and a shared Redis read cache with generation-guarded fills and post-commit invalidation) and binds it to `osprey.async_worker.stdlib_udfs.async_has_label.HasLabel`:
+In [`skywatch_plugins/src/register_async_plugins.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/register_async_plugins.py), `register_udf_helpers` builds `AsyncLocalDbLabelsService` (an `AsyncExternalService` backed by PostgreSQL and a shared Redis read cache with generation-guarded fills and post-commit invalidation) and binds it to `osprey.async_worker.stdlib_udfs.async_has_label.HasLabel`:
 
 ```python
 @hookimpl_osprey_async
@@ -193,21 +193,21 @@ def register_udf_helpers(config):
     return [(AsyncHasLabel, labels_service)]
 ```
 
-Ozone API transport and session helpers (`AsyncOzoneClient`, `AsyncOzoneSession`) also live under `skywatch_plugins/src/services/`. For label read-trust semantics (`LABEL_VALUE_SOURCE_DIDS` and `OSPREY_BLUESKY_LABELER_DID`), see [Writing Rules](../rules/index.md); for Redis cache guarantees and failure modes, see [`skywatch_plugins/src/services/AGENTS.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/services/AGENTS.md).
+Ozone API transport and session helpers (`AsyncOzoneClient`, `AsyncOzoneSession`) also live under `skywatch_plugins/src/services/`. For label read-trust semantics (`LABEL_VALUE_SOURCE_DIDS` and `OSPREY_BLUESKY_LABELER_DID`), see [Rule Development](../rules/index.md); for Redis cache guarantees and failure modes, see [Async Runtime](async-runtime.md).
 
 ## Classifiers and language detection
 
-This fork ships two built-in ML/NLP integration paths rather than requiring a new UDF per model:
+Osprey ships two built-in ML/NLP integration paths, so a new model does not require a new UDF:
 
 - **`ClassifierScore`:** A generic async scorer configured per ruleset in `config/classifiers.yaml` (top-level `classifiers:` key), supporting `local` (PyTorch/transformers checkpoints staged under `models/<classifier-id>/`, see [`models/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/models/README.md)), `http`, `systemone`, and `llm` (OpenAI-compatible chat completions) backends. See [`skywatch_plugins/docs/classifiers.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/classifiers.md) for backend configuration, fail-open behavior, and metrics.
 - **`SkywatchDetectLanguage`:** In-process language detection backed by `lingua-language-detector` (models ship inside the wheel). See [`skywatch_plugins/docs/language-detection.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md) for configuration and rule gating.
 
-`ClassifierScore` caches one lazily-built backend instance per `classifier_id` across the worker process (`skywatch_plugins/src/udfs/classifiers/backends/__init__.py`). If you instead write a custom ML UDF and load weights inside `__init__`, keep in mind that the engine constructs one UDF instance **per call site** at rule compilation time: share loaded weights through a module-level cache or call the UDF from a single rule so you do not load duplicate copies of the model.
+`ClassifierScore` caches one lazily-built backend instance per `classifier_id` across the worker process ([`skywatch_plugins/src/udfs/classifiers/backends/__init__.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/udfs/classifiers/backends/__init__.py)). The engine constructs one UDF instance **per call site** at rule compilation time. If you write a custom ML UDF that loads weights inside `__init__`, share the weights through a module-level cache or call the UDF from a single rule, so the process does not load duplicate copies of the model.
 
 ## Hash and list lookups
 
-- **Hashing:** The engine standard library provides `HashMd5`, `HashSha1`, `HashSha256`, and `HashSha512` without plugin registration. Compose them with SML's `in` operator for small inline sets or with `HasLabel` for entity-level state maintained by external processes.
-- **List lookups:** `skywatch_plugins/src/udfs/list.py` provides file-backed matching (`ListContains`, `ListContainsCount`, `RegexListContains`, and `CensorizedListContains` over ruleset YAML files under `lists/<name>.yaml`), inline list matching (`SimpleListContains`), and list combining (`ConcatStringLists`); see [Writing Rules](../rules/index.md) and [Ruleset Configuration](../rules/configuration.md).
+- **Hashing:** The engine standard library provides `HashMd5`, `HashSha1`, `HashSha256`, and `HashSha512` without plugin registration. Compose them with SML's `in` operator for small inline sets, or with `HasLabel` for entity-level state maintained by external processes.
+- **List lookups:** [`skywatch_plugins/src/udfs/list.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/udfs/list.py) provides file-backed matching (`ListContains`, `ListContainsCount`, `RegexListContains`, and `CensorizedListContains` over ruleset YAML files under `lists/<name>.yaml`), inline list matching (`SimpleListContains`), and list combining (`ConcatStringLists`); see [Rule Development](../rules/index.md) and [Ruleset Configuration](../rules/configuration.md).
 - **Large external datasets:** For very large or frequently changing lookup tables that do not fit in ruleset YAML files, write a custom `AsyncUDFBase` that queries your store directly.
 
 ## Packaging your plugin

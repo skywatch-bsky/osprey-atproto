@@ -1,8 +1,8 @@
 # Examples
 
-This page walks through the default public ruleset in [`example_rules/`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md) file by file. Every SML and YAML snippet below is taken verbatim from `example_rules/`. For the one-line summary table of every capability and file, see the capability matrix in [`example_rules/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md); for how YAML files in `config/` are discovered, merged, and validated, see [Ruleset Configuration](configuration.md).
+The default public ruleset in [`example_rules/`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md) demonstrates every rule-language capability, wired and reachable from `main.sml`. Every SML and YAML snippet on this page comes verbatim from `example_rules/`. For a one-line summary of every capability and file, see the capability matrix in [`example_rules/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md); for how YAML files in `config/` are discovered, merged, and validated, see [Ruleset Configuration](configuration.md).
 
-**Fiction and live-rule disclosure:** `example_rules/` exercises every rule-language capability, wired and reachable from `main.sml`. Its pattern and list entries are fictional (`example.invalid` domains and invented terms that cannot match real traffic), **except for two rule families that are live by design**: the language-detection rule labels unambiguous French posts, and the velocity rules fire on real event bursts. Run `example_rules/` with placeholder Ozone credentials (or through `./scripts/smoke_public_boot.sh`, which dead-ends emission at a local address); with live emission credentials configured, those rules would emit `example-*` labels on real traffic.
+**Fiction and live-rule disclosure:** the pattern and list content in `example_rules/` is fictional (`example.invalid` domains and invented terms that cannot match real traffic), **except for two rule families that are live by design**: the language-detection rule labels unambiguous French posts, and the velocity rules fire on real event bursts. Run `example_rules/` with placeholder Ozone credentials (or through `./scripts/smoke_public_boot.sh`, which dead-ends emission at a local address); with live emission credentials configured, those rules would emit `example-*` labels on real traffic.
 
 ## Layout and dispatch chain
 
@@ -17,7 +17,7 @@ Import(rules=['models/base.sml'])
 Require(rule='rules/index.sml')
 ```
 
-`example_rules/rules/index.sml` separates AT Protocol firehose events into three top-level families—repository record commits (`IsOperation`), `#identity` updates, and `#account` status events:
+`example_rules/rules/index.sml` separates AT Protocol firehose events into three top-level families: repository record commits (`IsOperation`), `#identity` updates, and `#account` status events:
 
 ```python
 # example_rules/rules/index.sml (lines 1-20)
@@ -130,7 +130,7 @@ ExamplecoinPattern = r'examplecoin[-\s]?(airdrop|giveaway)'
 ExampleImpersonationHandlePattern = r'^(official|support|admin)\.example\.invalid$'
 ```
 
-- `example_rules/models/label_guards.sml` defines shared `HasLabel` lookups and `NotHas*Rule` guards (shown in [Labels as state](#labels-as-state) below).
+- `example_rules/models/label_guards.sml` defines shared `HasLabel` lookups and `NotHas*Rule` guards (see [Labels as state](#labels-as-state) below).
 
 ## Capability walkthrough
 
@@ -183,7 +183,7 @@ WhenRules(
 
 ### Velocity and counting
 
-`example_rules/rules/record/follow/velocity_rule.sml` uses `IncrementWindow` with a kebab-case f-string key scoped to `UserId` and a `5 * Minute` window from `models/base.sml`. Because `IncrementWindow` is backed by Redis, counters silently return `0` when Redis is unavailable. When `ExampleBulkFollowRule` matches, two `WhenRules` blocks emit an `AtprotoLabel` and an `AtprotoList` effect, both gated with `apply_if=NotHasExampleBulkFollowingLabelRule`:
+`example_rules/rules/record/follow/velocity_rule.sml` uses `IncrementWindow` with a kebab-case f-string key scoped to `UserId` and a `5 * Minute` window from `models/base.sml`. Window counters live in Redis, part of the Compose stack. If Redis is unreachable, counting cannot work, so the counters fail open and return `0`. When `ExampleBulkFollowRule` matches, two `WhenRules` blocks emit an `AtprotoLabel` and an `AtprotoList` effect, both with `apply_if=NotHasExampleBulkFollowingLabelRule`, which suppresses the effects while the account already carries the label:
 
 ```python
 # example_rules/rules/record/follow/velocity_rule.sml (lines 10-46)
@@ -230,7 +230,7 @@ The other velocity rules (`post/velocity_rule.sml`, `repost/velocity_rule.sml`, 
 
 ### List-backed matching
 
-`ListContains` (shown in `pattern_rule.sml` above) matches entries from a YAML list with word boundaries by default, while `CensorizedListContains` normalizes obfuscated spellings and optionally matches plurals. `example_rules/rules/record/list/name_rule.sml` checks `ListNameCleaned` against `lists/example_spam_terms.yaml`:
+`ListContains` (see `pattern_rule.sml` above) matches entries from a YAML list with word boundaries by default, while `CensorizedListContains` normalizes obfuscated spellings and optionally matches plurals. `example_rules/rules/record/list/name_rule.sml` checks `ListNameCleaned` against `lists/example_spam_terms.yaml`:
 
 ```python
 # example_rules/rules/record/list/name_rule.sml (lines 9-33)
@@ -261,7 +261,7 @@ WhenRules(
 )
 ```
 
-List files under `lists/` are plain YAML lists read directly by the list UDFs—not registered ruleset configuration sections (see [Writing Rules § List-backed matching](index.md#list-backed-matching)):
+The list UDFs read the YAML files under `lists/` directly; they are plain YAML sequences, not registered ruleset configuration sections (see [List-backed matching](index.md#list-backed-matching)):
 
 ```yaml
 # example_rules/lists/example_domains.yaml (lines 1-3)
@@ -272,10 +272,10 @@ List files under `lists/` are plain YAML lists read directly by the list UDFs—
 
 ### `ClassifierScore` variants
 
-`ClassifierScore` invokes classifiers declared in `example_rules/config/classifiers.yaml` (see [Ruleset Configuration § Classifiers](configuration.md#classifiers) and [`skywatch_plugins/docs/classifiers.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/classifiers.md)). All four classifier rules in `example_rules/` stay inert until their backend is activated, and each gates the call with `when_all=[IsCreate, ...]` so irrelevant events skip inference:
+`ClassifierScore` invokes classifiers declared in `example_rules/config/classifiers.yaml` (see [Classifiers](configuration.md#classifiers) and [`skywatch_plugins/docs/classifiers.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/classifiers.md)). All four classifier rules in `example_rules/` stay inert until you activate their backend, and each gates the call with `when_all=[IsCreate, ...]` so irrelevant events skip inference:
 
-- **Local checkpoints:** `example_rules/rules/record/post/hate_score_rule.sml` (`example-hate`) and `example_rules/rules/record/starterpack/spam_title_rule.sml` (`example-spam-title`) remain inert until their checkpoints are staged under `models/<classifier-id>/` (see [`models/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/models/README.md)).
-- **Remote backends:** `example_rules/rules/record/post/shield_rule.sml` (`llm` backend, `example-shield-intolerance`) and `example_rules/rules/record/post/jev_classifier_rule.sml` (`systemone` backend, `example-jev-intolerance`) remain inert until `base_url` is set in `config/classifiers.yaml` (with any required key supplied through the environment variable named by `api_key_env`).
+- **Local checkpoints:** `example_rules/rules/record/post/hate_score_rule.sml` (`example-hate`) and `example_rules/rules/record/starterpack/spam_title_rule.sml` (`example-spam-title`) remain inert until you stage their checkpoints under `models/<classifier-id>/` (see [`models/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/models/README.md)).
+- **Remote backends:** `example_rules/rules/record/post/shield_rule.sml` (`llm` backend, `example-shield-intolerance`) and `example_rules/rules/record/post/jev_classifier_rule.sml` (`systemone` backend, `example-jev-intolerance`) remain inert until you set `base_url` in `config/classifiers.yaml`, supplying any required key through the environment variable named by `api_key_env`.
 
 Because `ClassifierScore` returns `Optional[float]` and fails open to `None`, each rule unwraps the score with `ResolveOptional` and guards on `!= None` before comparing against a threshold:
 
@@ -331,7 +331,7 @@ ShieldFlaggedPostRule = Rule(
 
 ### Language detection (`SkywatchDetectLanguage`)
 
-`example_rules/rules/record/post/lang_detect_rule.sml` is **active by default** because `lingua-language-detector` models ship inside the Python wheel (minimum confidence is controlled by `OSPREY_LANG_MIN_CONFIDENCE`; see [`skywatch_plugins/docs/language-detection.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md)). This is the live-by-design labeling rule noted at the top of the page:
+`example_rules/rules/record/post/lang_detect_rule.sml` is **active by default**: language detection runs inside Osprey with no extra setup (`OSPREY_LANG_MIN_CONFIDENCE` sets the minimum confidence; see [`skywatch_plugins/docs/language-detection.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/language-detection.md)). This rule is one of the two live-by-design rule families:
 
 ```python
 # example_rules/rules/record/post/lang_detect_rule.sml (lines 1-36)
@@ -406,17 +406,10 @@ WhenRules(
 )
 ```
 
-`example_rules/rules/account/index.sml` demonstrates the `SIGNAL-ONLY` idiom: `AccountStatusSignalRule` evaluates `AccountEventStatus != None` so takedown and suspension events are recorded in ClickHouse, while deliberately omitting `WhenRules` so no label effect is emitted:
+`example_rules/rules/account/index.sml` demonstrates the `SIGNAL-ONLY` idiom: `AccountStatusSignalRule` evaluates `AccountEventStatus != None`, so Osprey records takedown and suspension events in ClickHouse. The ruleset deliberately leaves the rule out of `WhenRules`, so Osprey emits no label effect:
 
 ```python
-# example_rules/rules/account/index.sml (lines 1-13)
-Import(
-  rules=[
-    'models/base.sml',
-  ],
-)
-
-# SIGNAL-ONLY: account-status field extraction — evaluated for ClickHouse signal (AccountEventStatus column); deliberately unwired (no effects) so takedown capture stays queryable without labeling.
+# example_rules/rules/account/index.sml (lines 8-13)
 AccountStatusSignalRule = Rule(
   when_all=[
     AccountEventStatus != None,
@@ -452,7 +445,7 @@ NotHasExampleImpersonationLabelRule = Rule(
 )
 ```
 
-`example_rules/rules/record/profile/display_name_rule.sml` consumes that label on a completely different event type (`app.bsky.actor.profile`): once an account carries a `skywatch.blue`-issued `example-impersonation` label, updating its display name with an impersonation term triggers `example-profile-list-match`:
+`example_rules/rules/record/profile/display_name_rule.sml` consumes that label on a completely different event type (`app.bsky.actor.profile`): once an account carries the `example-impersonation` label from the specific trusted source named in the guard, updating its display name with an impersonation term triggers `example-profile-list-match`:
 
 ```python
 # example_rules/rules/record/profile/display_name_rule.sml (lines 10-33)
@@ -482,7 +475,7 @@ WhenRules(
 )
 ```
 
-Every label emitted or checked by these rules is declared in `example_rules/config/labels.yaml`. Here is an excerpt:
+The ruleset declares every label these rules emit or check in `example_rules/config/labels.yaml`. Here is an excerpt:
 
 ```yaml
 # example_rules/config/labels.yaml (lines 1-9)
@@ -497,7 +490,7 @@ labels:
     description: Example label emitted by the language-detection rule on unambiguous French posts (detection is active by default).
 ```
 
-For the full `HasLabel` trusted-source resolution order (`LABEL_VALUE_SOURCE_DIDS` → `OSPREY_BLUESKY_LABELER_DID` → fail closed), see [Writing Rules § Labels](index.md#labels). For how `config/labels.yaml` is validated, see [Ruleset Configuration](configuration.md#labels).
+For the full `HasLabel` trusted-source resolution order (`LABEL_VALUE_SOURCE_DIDS`, then `OSPREY_BLUESKY_LABELER_DID`, then no trusted sources), see [Labels](index.md#labels). For how `config/labels.yaml` is validated, see [Ruleset Configuration](configuration.md#labels).
 
 ## Multi-file organization
 
@@ -533,7 +526,7 @@ Validate syntax, static types, UDF signatures, and `config/` schemas from the re
 uv run osprey-cli push-rules example_rules --dry-run
 ```
 
-The contract suite in `tests/test_example_rules.py` runs that same validation alongside reachability and coverage checks:
+The contract suite in `tests/test_example_rules.py` runs the same validation alongside reachability and coverage checks:
 
 ```bash
 uv run pytest tests/test_example_rules.py
@@ -549,4 +542,4 @@ To verify end-to-end execution against the AT Protocol fixture set in `example_d
 
 The tracked `docker-compose.yaml.example` mounts `./example_rules` and sets `OSPREY_RULES_PATH=./example_rules/`. To run a custom ruleset without editing tracked compose files, create a local gitignored `docker-compose.override.yaml` that bind-mounts your rules directory into the worker container and points `OSPREY_RULES_PATH` at that path.
 
-Your ruleset needs the same minimum structure as `example_rules/`: a `main.sml` entry point, model files for the events you consume, and a `config/labels.yaml` declaring every label your rules emit or check. See [Ruleset Configuration](configuration.md) for the configuration file rules, or [Integrations & Plugins](../integration/integrations.md) when your rules need a custom Python UDF.
+Your ruleset needs the same minimum structure as `example_rules/`: a `main.sml` entry point, model files for the events you consume, and a `config/labels.yaml` declaring every label your rules emit or check. See [Ruleset Configuration](configuration.md) for the configuration file rules, or [Integrations](../integration/integrations.md) when your rules need a custom Python UDF.

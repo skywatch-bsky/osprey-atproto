@@ -171,7 +171,7 @@ After drafting, send the page to independent reviewers:
     in a row with the same word. This includes particles such as "the", but also
     names like "Osprey".
   - **Repetitive sentence structure** - we should try to avoid multiple sentences
-    in a row with similar structure. For example, two sentences in a row with 
+    in a row with similar structure. For example, two sentences in a row with
     a leading dependent clause is sometimes, though not always, problematic.
     Three sentences in a row with similar structure is always wrong.
   - **Leaked AI thinking** — content that reflects what the agent was thinking
@@ -235,3 +235,34 @@ Wire the code/docs link in both directions:
   areas it documents — so the link is discoverable from this side too.
 
 Finding and wiring these links is part of building a page, not a later cleanup.
+
+## Inverse map: sidebar pages to owning code
+
+The table lists every page on the approved sidebar (`docs/SUMMARY.md`, sidebar
+order) with the behavior areas it documents and the code that owns them. The
+last column names the instruction file carrying the matching code-to-docs
+note. Update a row when a page documents new behavior or when ownership moves,
+in the same change as the page or the code.
+
+| Sidebar page | Documents | Owned by | Instruction file |
+|---|---|---|---|
+| `README.md` (What is Osprey?) | Product overview: real-time SML rules over AT Protocol events, ClickHouse execution results, Ozone labels | Whole stack; Compose wiring in `docker-compose.yaml.example`; root `README.md` | root `AGENTS.md` |
+| `concepts.md` | Events and actions, features, entities, rules, effects, labels, verdicts, and the three execution-result surfaces | `osprey_worker/src/osprey/engine/`, `osprey_worker/src/osprey/async_worker/` | `osprey_worker/AGENTS.md` |
+| `getting-started/installation.md` | Requirements, Compose provisioning from the tracked templates, first boot, default-ruleset confirmation | Root `README.md` install-and-run steps, `docker-compose.yaml.example`, `.env.example` | root `AGENTS.md` |
+| `getting-started/quick-start.md` | First-run walkthrough: sending test events (compose `test_data` profile and `example_data/atproto_fixtures.py`), inspecting execution results in ClickHouse, editing and validating an example rule | `example_data/` fixture generator, the compose `test_data` profile, `example_rules/` with `osprey-cli push-rules --dry-run`, the ClickHouse results table | root `AGENTS.md`, `example_rules/README.md` |
+| `changelog.md` | Product release notes and their format | `docs/changelog.md` itself; the release workflow | `docs/AGENTS.md` (Changelog entries) |
+| `integration/data-flow.md` | Pipeline topology, Kafka input envelope, file replay, execution-result outputs (ClickHouse plus optional Kafka), label read and write paths, pipeline environment variables | `osprey_worker/src/osprey/async_worker/` input stream and CLI replay, `tools/entrypoint.sh`, compose templates; sinks in `skywatch_plugins/src/output_sinks/`; write-through and cache in `skywatch_plugins/src/services/` | `osprey_worker/AGENTS.md`, `skywatch_plugins/src/output_sinks/AGENTS.md`, `skywatch_plugins/src/services/AGENTS.md` |
+| `rules/index.md` | SML syntax and rule structuring, models, effects with WhenRules, UDF calls, list-backed matching, label reads with read-source trust, label guards, None-value propagation | Engine language semantics in `osprey_worker/src/osprey/engine/`; plugin UDFs in `skywatch_plugins/src/udfs/`; read-trust resolution in `skywatch_plugins/src/services/`; examples from `example_rules/` | `osprey_worker/AGENTS.md`, `skywatch_plugins/src/udfs/AGENTS.md`, `skywatch_plugins/src/services/AGENTS.md` |
+| `rules/examples.md` | File-by-file walkthrough of the public ruleset: dispatch chain, models, capability examples, labels as state, multi-file organization, validation | `example_rules/` and its contract tests in `tests/test_example_rules.py` | `example_rules/README.md`, `skywatch_plugins/src/udfs/AGENTS.md` |
+| `rules/configuration.md` | Ruleset configuration discovery and merge rules, `config/labels.yaml`, `config/classifiers.yaml`, the `lists/*.yaml` contrast, applying updates | `osprey_worker/src/osprey/engine/ast/sources.py`, `engine/config/config_registry.py`, `engine/stdlib/configs/labels_config.py`; classifier registry in `skywatch_plugins/src/udfs/classifiers/`; list UDFs in `skywatch_plugins/src/udfs/list.py` | `osprey_worker/AGENTS.md`, `skywatch_plugins/src/udfs/AGENTS.md`, `example_rules/README.md` |
+| `rules/why-sml.md` | Why SML: restricted AST subset, assign-once names, static execution graph, static typing | `osprey_worker/src/osprey/engine/ast/py_ast.py`, `engine/ast_validator/`, `engine/executor/execution_graph.py`, `async_worker/executor.py` | `osprey_worker/AGENTS.md` |
+| `integration/integrations.md` | Plugin loading (pluggy entry points, the five hooks), writing UDFs, effect UDFs, async output sinks, labels service helpers, classifiers and language detection, list lookups, plugin packaging | Hook machinery in `osprey_worker/src/osprey/async_worker/adaptor/`; reference plugin `skywatch_plugins/` (`register_async_plugins.py`, `udfs/`, `output_sinks/`, `services/`) | `osprey_worker/AGENTS.md` plus the three plugin `AGENTS.md` files |
+| `development/troubleshooting.md` | Development environment failures: uv missing, pre-commit failures, protobuf type-check issues | Development gates: ruff, ty, pre-commit, proto codegen freshness | root `AGENTS.md` |
+| `DEVELOPMENT.md` | Development setup: prerequisites, `uv sync`, pre-commit install, running the stack, plugin and rules development, releases, test data | Root `README.md` developer setup, the uv workspace, `.github` release workflows, `example_data/` | root `AGENTS.md` |
+| `development/workflow.md` | Branch management, quality gates, commit standards | Root `AGENTS.md` branch model and gates; `tools/` | root `AGENTS.md` |
+| `development/tools.md` | ruff, ty, pre-commit, uv, PEP 723 single-file scripts | `.pre-commit-config.yaml`, `pyproject.toml`, `scripts/` | root `AGENTS.md` |
+| `development/polytoken-setup.md` | Coding-agent session setup | `.polytoken/` configuration | root `AGENTS.md` |
+| `docs.md` | Editing and building the manual: mdBook, `docs/SUMMARY.md`, the publish workflow | `book.toml`, `docs/SUMMARY.md`, `.github/workflows/docs-pages.yml` | `docs/AGENTS.md` |
+| `integration/async-runtime.md` | Startup sequence, Kafka thread bridge and manual acknowledgement, per-event execution and concurrency, async UDF timeouts, labels Redis cache, sink fan-out contracts | `osprey_worker/src/osprey/async_worker/` (`cli/main.py`, `sinks/`, `executor.py`, `adaptor/`); sink registration in `skywatch_plugins/src/register_async_plugins.py`; cache contract in `skywatch_plugins/src/services/`; sinks in `skywatch_plugins/src/output_sinks/` | `osprey_worker/AGENTS.md`, `skywatch_plugins/src/services/AGENTS.md`, `skywatch_plugins/src/output_sinks/AGENTS.md` |
+| `licensing.md` | License terms for Osprey and the sidecars repo boundary | `LICENSE.md` (Apache-2.0), referenced from root `README.md`; sidecars maintained in `skywatch-bsky/osprey-sidecars` | root `AGENTS.md` |
+| `support.md` | Issue tracker, bug and feature forms, private security reporting, the sidecars repo boundary | `SECURITY.md`, `.github` issue templates, root `README.md` | root `AGENTS.md` |

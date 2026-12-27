@@ -92,3 +92,6 @@ Keep local label state consistent with successful Ozone mutations.
 - `ozone_labels_service.py` and `ozone_direct_db_labels_service.py` are unregistered legacy implementations.
   Their mutation paths need emit-failure handling before reuse.
 - `OzoneClient.get_did_labels()` is not part of the active provider read path.
+
+## Manual pages to keep current
+Read-source trust resolution and the label cache contract are documented in the manual: `docs/rules/index.md` (read-source trust semantics), `docs/integration/data-flow.md` (label read and write paths), `docs/integration/async-runtime.md` (labels read path), and `docs/integration/integrations.md` (labels service helpers). Changing behavior documented on those pages means updating the page in the same change.

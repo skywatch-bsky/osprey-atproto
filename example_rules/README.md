@@ -82,3 +82,12 @@ environment:
 
 Your ruleset needs the same shape: a `main.sml` entry point, models, and
 a `config/labels.yaml` declaring every label your rules emit.
+
+## Keeping the manual current
+
+The manual walkthrough of this ruleset is `docs/rules/examples.md`, with
+configuration excerpts in `docs/rules/configuration.md`; the first-run
+walkthrough `docs/getting-started/quick-start.md` uses this ruleset's fixture
+rules and `push-rules --dry-run` validation. Changing the layout,
+the capability matrix, or a rule those pages quote means updating the page in
+the same change.

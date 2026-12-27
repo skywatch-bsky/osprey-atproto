@@ -1,24 +1,27 @@
-# Osprey Documentation
+# What is Osprey?
 
-Osprey for AT Protocol is a real-time SML rules engine that evaluates AT Protocol event streams, stores execution results in ClickHouse, and emits labels through Ozone as a Bluesky labeler. The tracked Compose stack runs `kafka`, `at-kafka`, `osprey-worker`, `snowflake-id-worker`, `clickhouse`, `postgresosprey`, `label-consumer`, and `redis` (plus one-shot topic and schema initialization jobs) as a headless pipeline with no web interface.
+Osprey evaluates AT Protocol events against rules you write, in real time. Each event runs through your ruleset once. Osprey records the outcome of every event in ClickHouse and applies moderation labels through Ozone as a Bluesky labeler. You install the stack with Docker Compose. There is no web interface: labels and queryable execution results are Osprey's output.
 
-The rules engine and parts of this documentation structure come from upstream ROOST Osprey, adapted to this fork's asyncio worker and AT Protocol services. The pages in this directory describe only the components shipped in this repository.
+## Get started
 
-## Start here
+1. **[Install Osprey](getting-started/installation.md)** provisions the stack: Docker Compose configuration, environment settings, and the databases Osprey needs.
+2. **[Quick Start](getting-started/quick-start.md)** takes the stack from first boot to labeled test events using the example ruleset that ships with the default installation.
 
-Choose the guide that matches your task:
+## How Osprey works
 
-- [Concepts](concepts.md) — shared terminology for events, features, entities, rules, effects, labels, and verdicts.
-- [Writing Rules](rules/index.md) — SML syntax, [worked examples](rules/examples.md), [ruleset configuration](rules/configuration.md), and [why Osprey uses SML](rules/why-sml.md).
-- [Integration Guide](integration/index.md) — [end-to-end data flow](integration/data-flow.md) and [async plugin extensions](integration/integrations.md).
-- [Development Guide](DEVELOPMENT.md) — local setup, running the stack, tooling, and the [async runtime](integration/async-runtime.md).
+- **[Concepts](concepts.md)** defines the vocabulary the rest of the manual uses: events, features, entities, rules, effects, labels, verdicts, and results.
+- **[Data flow](integration/data-flow.md)** traces an event from Kafka through rule evaluation to storage and label emission.
+- **[Rule Development](rules/index.md)** documents SML, the rule language, with [worked examples](rules/examples.md), [ruleset configuration](rules/configuration.md), and [why SML](rules/why-sml.md).
+- **[Integrations](integration/integrations.md)** shows how to extend Osprey with plugins: UDFs, services, and output sinks.
 
-## Hands-on starting points
+## Development
 
-- **Boot the public stack:** Follow [Install and run](https://github.com/skywatch-bsky/osprey-atproto/blob/main/README.md#install-and-run) in the root README.
-- **Inspect a working ruleset:** Read the capability matrix in [example_rules/README.md](https://github.com/skywatch-bsky/osprey-atproto/blob/main/example_rules/README.md).
-- **Verify changes in Docker isolation:** Run `./scripts/smoke_public_boot.sh` when another deployment already uses the default container names and host ports.
+To change Osprey's own code, start with the [development workflow](development/workflow.md) and the [tools overview](development/tools.md).
 
-You can read the Markdown files in the repository or browse the mdBook site on GitHub Pages. To preview the site locally, run `mdbook serve --open` from the repository root. See [Edit the documentation](docs.md) for setup and build instructions.
+## Changelog
 
-For bugs, feature ideas, documentation problems, and security reports, see [Getting help](support.md).
+[The changelog](changelog.md) lists what each release changed.
+
+## Licensing
+
+Osprey is available under the Apache License 2.0; see [Licensing](licensing.md) for the terms.

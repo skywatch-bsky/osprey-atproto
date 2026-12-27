@@ -190,3 +190,6 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
 - Run plugin tests with `uv run pytest skywatch_plugins/tests -q`. A bare
   `uv run pytest` at the repository root runs the three configured workspace
   test paths. The configured paths exclude the standalone sidecars.
+
+## Manual pages to keep current
+Rule-visible UDF behavior is documented in the manual: `docs/rules/index.md` (UDF calls, list-backed matching), `docs/integration/integrations.md` (writing UDFs, effect UDFs, classifiers and language detection, hash and list lookups), `docs/rules/configuration.md` (classifiers section), and `docs/rules/examples.md` (ClassifierScore and language-detection examples). Changing a UDF's rule-visible contract means updating the owning page in the same change.

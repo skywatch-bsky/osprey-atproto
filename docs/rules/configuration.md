@@ -2,11 +2,11 @@
 
 SML files define features, rules, and effects. A ruleset also includes YAML configuration for settings that live outside the SML execution graph, such as declaring valid labels and configuring classifier backends.
 
-Configuration does not create SML variables and cannot replace rule logic. Engine validators and worker plugins read each registered section for their own purposes.
+Configuration does not create SML variables and cannot replace rule logic. Each configuration section feeds one part of Osprey, such as rule validation or the classifier backends.
 
 ## File layout and discovery
 
-A directory-backed ruleset needs at least one configuration source: `config.yaml` at the ruleset root or a lowercase `.yaml` file directly inside a directory named `config`. The loader (`osprey_worker/src/osprey/engine/ast/sources.py`) scans `config.yaml` at the root and every `config/*.yaml` recursively in the ruleset tree. Keep a single `config/` directory at the root so discovery stays predictable:
+A directory-backed ruleset needs at least one configuration source: `config.yaml` at the ruleset root, or lowercase `.yaml` files directly inside a directory named `config`. Osprey scans `config.yaml` at the root and every `config/*.yaml` recursively in the ruleset tree. Keep a single `config/` directory at the root so discovery stays predictable:
 
 ```text
 example_rules/
@@ -21,21 +21,21 @@ example_rules/
 
 Discovery sorts matching file paths before parsing and follows two strict rules:
 
-- **Do not leave any discovered config file empty.** If any discovered config file has empty contents, `SourcesConfig` immediately initializes as an empty mapping and skips parsing the remaining files, which can cause validation or publishing to fail. Use `{}` when a ruleset has no settings: `{}` is nonempty YAML text that parses to an empty mapping.
-- **Avoid duplicate scalar keys across files.** Each file must parse to a YAML mapping with string top-level keys. The loader combines files with `deepmerge.merge_or_raise.merge`: nested mappings combine and lists concatenate, while defining the same scalar key in more than one file fails loading even when the values match. Keeping each top-level section in its own file prevents merge conflicts.
+- **Do not leave any discovered config file empty.** If any discovered config file has empty contents, Osprey treats the whole configuration as empty and skips parsing the remaining files, which can cause validation or publishing to fail. Use `{}` when a ruleset has no settings: `{}` is nonempty YAML text that parses to an empty mapping.
+- **Avoid duplicate scalar keys across files.** Each file must parse to a YAML mapping with string top-level keys. Osprey combines the files by deep merge: nested mappings combine and lists concatenate, while defining the same scalar key in more than one file fails loading even when the values match. Keeping each top-level section in its own file prevents merge conflicts.
 
 ## Configuration sections
 
-Each top-level YAML key is a configuration section with a registered schema. `ConfigRegistry` (`osprey_worker/src/osprey/engine/config/config_registry.py`) validates the merged configuration alongside SML source validation and before execution graph compilation:
+Each top-level YAML key is a configuration section with a registered schema. Osprey validates the merged configuration alongside SML source validation, before it compiles the rules for execution:
 
-- Every unregistered top-level key and every extra field on a section model fails validation and blocks activation.
+- Every unregistered top-level key and every extra field on a section fails validation and blocks activation.
 - An omitted registered section receives its schema default (`{}` or `[]`).
 
-The worker registers `ui_config` (`osprey_worker/src/osprey/worker/lib/sources_config/subkeys/ui_config.py`) for engine compatibility, so rulesets that include a `ui_config` section still validate, but this fork has no consumer for it.
+Osprey accepts a `ui_config` section for compatibility with rulesets that include one; Osprey does not read the section.
 
 ### Labels
 
-The `labels` section (`osprey_worker/src/osprey/engine/stdlib/configs/labels_config.py`) declares every label name a ruleset references, along with the entity types it applies to (`valid_for`), its `connotation` (`positive`, `negative`, or `neutral`), and a human-readable `description`.
+The `labels` section declares every label name a ruleset references, along with the entity types it applies to (`valid_for`), its `connotation` (`positive`, `negative`, or `neutral`), and a human-readable `description`.
 
 Here is an excerpt from `example_rules/config/labels.yaml`:
 
@@ -52,16 +52,16 @@ labels:
     description: Example label emitted by the language-detection rule on unambiguous French posts (detection is active by default).
 ```
 
-Declaring labels in `config/labels.yaml` lets the engine reject rules that reference an undeclared label or apply a label to an incompatible entity type, and gives `HasLabel`, `LabelAdd`, `LabelRemove`, and `AtprotoLabel` a shared definition.
+Declaring labels in `config/labels.yaml` lets Osprey reject rules that reference an undeclared label or apply a label to an incompatible entity type, and gives `HasLabel`, `LabelAdd`, `LabelRemove`, and `AtprotoLabel` a shared definition.
 
 ### Classifiers
 
-The `classifiers` section is registered by SkyWatch's async plugin (`skywatch_plugins/src/register_async_plugins.py`) and parsed per entry by `skywatch_plugins/src/udfs/classifiers/config.py`. Each entry under `classifiers:` defines a backend that rules invoke via `ClassifierScore(classifier_id=...)`:
+The `classifiers` section defines a backend for each entry that rules invoke via `ClassifierScore(classifier_id=...)`:
 
-- **`local`** — PyTorch/transformers inference (`family: sequence_classification` or `family: pooled_student`) with checkpoints staged under `models/<classifier-id>/` (see [`models/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/models/README.md)).
-- **`http`**, **`systemone`**, **`llm`** — remote HTTP backends (`llm` speaks OpenAI-compatible chat completions). Set `url` (for `http`) or `base_url` (for `llm` and `systemone`) to activate them; leaving that field empty (`''`) keeps the entry inert. Supply credentials through `api_key_env`, which names the environment variable the worker reads at backend construction so secrets never live in ruleset YAML.
+- **`local`**: PyTorch/transformers inference (`family: sequence_classification` or `family: pooled_student`) with checkpoints staged under `models/<classifier-id>/` (see [`models/README.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/models/README.md)).
+- **`http`**, **`systemone`**, **`llm`**: remote HTTP backends (`llm` speaks OpenAI-compatible chat completions). Set `url` (for `http`) or `base_url` (for `llm` and `systemone`) to activate the backend; leaving that field empty (`''`) keeps the entry inert. Supply credentials through `api_key_env`, which names the environment variable Osprey reads when it builds the backend, so credentials never live in ruleset YAML.
 
-To keep a single misconfigured classifier from blocking the entire ruleset, the engine-facing `classifiers` schema accepts arbitrary entry mappings and leaves validation to the classifier registry: a structurally invalid or unconfigured entry is logged and marked inert (returning `None` from `ClassifierScore`) rather than failing ruleset activation.
+A misconfigured classifier does not block the rest of the ruleset: Osprey logs a structurally invalid or unconfigured entry and marks it inert (`ClassifierScore` returns `None`) rather than failing ruleset activation.
 
 Here are two entries from `example_rules/config/classifiers.yaml` (one local, one remote LLM):
 
@@ -94,15 +94,15 @@ classifiers:
 
 For the full schema, tuning knobs, and failure modes of each backend, see [`skywatch_plugins/docs/classifiers.md`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/docs/classifiers.md).
 
-## Contrast: `lists/*.yaml` files
+## List files under `lists/`
 
-YAML files under `lists/` (such as `example_rules/lists/example_domains.yaml`) are **not** registered ruleset configuration sections. They are read directly by SkyWatch's list-matching UDFs (`ListCache` in `skywatch_plugins/src/udfs/list.py`), so they do not participate in `config/` discovery, schema validation, deep-merging, or the ruleset configuration hash. See [Writing Rules § List-backed matching](index.md#list-backed-matching).
+YAML files under `lists/` (such as `example_rules/lists/example_domains.yaml`) are not configuration sections. The list-matching UDFs read them directly, so they do not participate in `config/` discovery, schema validation, or deep merging, and they do not affect the ruleset configuration hash. See [List-backed matching](index.md#list-backed-matching).
 
 ## Applying updates
 
-Configuration is versioned alongside SML sources and contributes to the ruleset hash whenever any configuration file has content. `AsyncOspreyEngine` (`osprey_worker/src/osprey/async_worker/engine.py`) validates both YAML and SML before compiling the execution graph; if validation or compilation fails, the update does not activate and any previously active graph remains in service.
+Osprey versions configuration alongside SML sources, and any configuration file with content contributes to the ruleset hash. Osprey validates both YAML and SML before it activates a ruleset; if validation fails, the update does not activate and the previously active ruleset stays in service.
 
-In the public Docker Compose stack, the worker reads the directory at `OSPREY_RULES_PATH` (default `./example_rules/`) at startup and does not watch files for changes. Validate edits locally before restarting with:
+In the public Docker Compose stack, Osprey reads the directory at `OSPREY_RULES_PATH` (default `./example_rules/`) at startup and does not watch files for changes. Validate edits locally before restarting with:
 
 ```bash
 uv run osprey-cli push-rules example_rules --dry-run

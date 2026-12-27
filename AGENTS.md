@@ -89,7 +89,7 @@ The label system has two paths:
 ## Conventions
 - Plugin registration via `register_async_plugins.py` hookimpls (`register_udfs`, `register_async_output_sinks`, `register_udf_helpers`)
 - Domain AGENTS.md files exist in `skywatch_plugins/src/services/`, `skywatch_plugins/src/output_sinks/`, `skywatch_plugins/src/udfs/`, and its `standard/` and `atproto/` subdirectories
-- Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` is the mdBook table of contents; read the Markdown directly in the repository or run `mdbook build` from the repository root to build the GitHub Pages site
+- Documentation tree: `docs/README.md` is the docs entry point. `docs/SUMMARY.md` is the mdBook table of contents; read the Markdown directly in the repository or run `mdbook build` from the repository root to build the GitHub Pages site. The inverse map from sidebar pages to owning code is in `docs/AGENTS.md`; the Getting Started pages (`docs/getting-started/installation.md`, `docs/getting-started/quick-start.md`) track the root README install-and-run steps and the tracked Compose templates
 - Statistical sidecars live in the `sidecars/` git submodule and follow the Functional Core / Imperative Shell pattern documented in each sidecar's CLAUDE.md there
 - See `example_rules/README.md` for the public ruleset layout and capability examples.
 - Single-file Python scripts carry PEP 723 inline script metadata and run with `uv run <script>`, no venv activation. Multi-file projects keep `pyproject.toml`. Exceptions (workspace-run, no PEP 723 block, `uv run python scripts/<script>.py`): `scripts/smoke_clickhouse_async_sink.py` imports first-party workspace modules, and `scripts/check_proto_codegen.py` must generate its comparison bytes with the workspace-pinned `grpcio-tools` via `tools/gen-protos.sh`. Submodules (`sidecars/`) are out of scope. Details: `docs/development/tools.md`
@@ -134,3 +134,6 @@ Atlassian is the primary system of record. Do not proactively connect — wait f
 | Development environment and tooling | `docs/DEVELOPMENT.md`, `docs/development/tools.md` |
 | Documentation writing rules | `docs/AGENTS.md` |
 | Workflow tools (worktrees, caches, locks) | `tools/AGENTS.md`, `tools/README.md` |
+
+## Manual pages to keep current
+Repository-level behavior is documented in the manual: `docs/README.md` (product overview), `docs/getting-started/installation.md` (installation and Compose templates), `docs/getting-started/quick-start.md` (fixtures, rules, and results), `docs/DEVELOPMENT.md` (development setup), `docs/development/workflow.md` (workflow), `docs/development/tools.md` (development tools), `docs/development/troubleshooting.md` (troubleshooting), `docs/development/polytoken-setup.md` (coding-agent setup), `docs/licensing.md` (license and sidecars), and `docs/support.md` (help and security reporting). When these behaviors change, update the corresponding pages; `docs/AGENTS.md` maps each page to its owning code.

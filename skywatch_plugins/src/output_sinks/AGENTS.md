@@ -99,3 +99,6 @@ Apply side effects from rule execution results. Sinks receive `ExecutionResult` 
 - `async_ozone_label_sink.py` - Async label/list/tag effect sink with the same CID forwarding and emit error reporting
 - `clickhouse_execution_results_sink.py` - Sync ClickHouse analytics sink with auto-schema. Still present but not registered by the async runtime (removal tracked in #46)
 - `async_clickhouse_execution_results_sink.py` - Async ClickHouse analytics sink: lazy schema fetch, batch re-queue on flush failure, never-cancel shutdown policy, deadline-based interval flush bounding buffered-row age
+
+## Manual pages to keep current
+Sink behavior is documented in the manual: `docs/integration/async-runtime.md` (output sink fan-out and contracts), `docs/integration/data-flow.md` (execution results, ClickHouse flush interval, Kafka output sink, Ozone write-through), and `docs/integration/integrations.md` (async output sinks). Changing flush, re-queue, timeout, or write-through behavior means updating the owning page in the same change.
