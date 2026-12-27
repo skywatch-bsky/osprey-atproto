@@ -1,0 +1,8 @@
+[tools]
+python = "3.14"
+uv = "latest"
+jq = "latest"
+gh = "latest"
+acli = "latest"
+direnv = "latest"
+ruff = "latest"
