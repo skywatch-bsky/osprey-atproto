@@ -22,7 +22,7 @@ common = [
     "jinja2==2.11.3",
     "jsonpath-rw",
     "kafka-python==2.0.3",
-    "markdown-it-py==3.0.0",
+    "markdown-it-py==4.4.0",
     "markupsafe==2.0.1",
     "mdurl==0.1.2",
     "mmh3==3.0.0",
