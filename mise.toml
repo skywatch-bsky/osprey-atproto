@@ -6,3 +6,15 @@ gh = "latest"
 acli = "latest"
 direnv = "latest"
 ruff = "latest"
+docker-cli = "latest"
+docker-compose = "latest"
+
+[tasks.docker-compose-plugin]
+description = "Link the mise-managed Compose binary as a Docker CLI plugin so `docker compose` works alongside the engine's system install"
+run = """
+mkdir -p "${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins"
+compose_bin="$(mise which docker-compose 2>/dev/null || mise which docker-cli-plugin-docker-compose 2>/dev/null)"
+test -n "$compose_bin"
+ln -sf "$compose_bin" "${DOCKER_CONFIG:-$HOME/.docker}/cli-plugins/docker-compose"
+docker compose version
+"""
