@@ -11,8 +11,19 @@ changes continue in the
 
 ## Unreleased
 
-This release changes the worker's default Kafka poll behavior and keeps the worker
-running when Kafka rejects an offset commit after a rebalance.
+This release adds whole-label hostname matching for link destinations, changes the
+worker's default Kafka poll behavior, and keeps the worker running when Kafka rejects
+an offset commit after a rebalance.
+
+### Rules and UDFs
+
+- Added the `ListContainsHost` UDF: whole-label matching of URL destination hosts
+  against YAML domain lists, so a listed host matches its subdomains but never
+  lookalike hostnames or URL paths and queries
+- Added opt-in `input_is_url` and `normalize_defanged` arguments to `ExtractDomains`;
+  default text extraction is unchanged
+- Added an `app.bsky.actor.link` example rule emitting the `example-link-domain`
+  label for destinations on the fictional `example_domains` list
 
 ### Kafka input
 

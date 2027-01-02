@@ -54,3 +54,8 @@ Require(
   rule='rules/record/grain/index.sml',
   require_if=(IsCreate or IsUpdate) and Collection == 'social.grain.actor.profile',
 )
+
+Require(
+  rule='rules/record/link/index.sml',
+  require_if=(IsCreate or IsUpdate) and Collection == 'app.bsky.actor.link',
+)

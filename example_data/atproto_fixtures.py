@@ -251,6 +251,51 @@ def account_takedown() -> dict[str, Any]:
     )
 
 
+def actor_link_event(action_id: int, url: str) -> dict[str, Any]:
+    """An app.bsky.actor.link create event whose destination URL is `url`."""
+    return _record_event(
+        action_id=action_id,
+        collection='app.bsky.actor.link',
+        record={'url': url, 'createdAt': _now()},
+        did=_did('linkposter'),
+    )
+
+
+def actor_link_exact_host() -> dict[str, Any]:
+    """MUST match ActorLinkHostMatchedRule; PLANNED example-link-domain (exact listed host)."""
+    return actor_link_event(990_121, 'https://airdrop.example.invalid/claim')
+
+
+def actor_link_subdomain() -> dict[str, Any]:
+    """MUST match via whole-label suffix; PLANNED example-link-domain (listed subdomain)."""
+    return actor_link_event(990_122, 'https://sub.promo.example.invalid/profile')
+
+
+def actor_link_defanged() -> dict[str, Any]:
+    """MUST match after defang normalization; PLANNED example-link-domain."""
+    return actor_link_event(990_123, 'hxxps://giveaway.example[.]invalid/start')
+
+
+def actor_link_prefix_lookalike() -> dict[str, Any]:
+    """MUST NOT match: listed host is only a prefix of the destination label."""
+    return actor_link_event(990_124, 'https://notairdrop.example.invalid/')
+
+
+def actor_link_suffix_lookalike() -> dict[str, Any]:
+    """MUST NOT match: the listed host is not a whole-label suffix of the destination."""
+    return actor_link_event(990_125, 'https://airdrop.example.invalid.evil.invalid/')
+
+
+def actor_link_path_host() -> dict[str, Any]:
+    """MUST NOT match: the listed host appears only in the path."""
+    return actor_link_event(990_126, 'https://attacker.example.invalid/airdrop.example.invalid')
+
+
+def actor_link_query_host() -> dict[str, Any]:
+    """MUST NOT match: the listed host appears only in a query suffix without a slash."""
+    return actor_link_event(990_127, 'https://attacker.example.invalid?url=airdrop.example.invalid')
+
+
 FIXTURES: list[tuple[str, str]] = [
     (
         'must_match_pattern_post',
@@ -288,6 +333,34 @@ FIXTURES: list[tuple[str, str]] = [
         'account_takedown',
         'evaluates the SIGNAL-ONLY AccountStatusSignalRule (no effects)',
     ),
+    (
+        'actor_link_exact_host',
+        'MUST match ActorLinkHostMatchedRule (exact listed host) → PLANNED example-link-domain',
+    ),
+    (
+        'actor_link_subdomain',
+        'MUST match ActorLinkHostMatchedRule (listed subdomain) → PLANNED example-link-domain',
+    ),
+    (
+        'actor_link_defanged',
+        'MUST match ActorLinkHostMatchedRule (defanged listed host) → PLANNED example-link-domain',
+    ),
+    (
+        'actor_link_prefix_lookalike',
+        'MUST NOT match: notairdrop.example.invalid is not the listed airdrop.example.invalid',
+    ),
+    (
+        'actor_link_suffix_lookalike',
+        'MUST NOT match: airdrop.example.invalid.evil.invalid is not a listed host',
+    ),
+    (
+        'actor_link_path_host',
+        'MUST NOT match: the listed host appears only in the URL path',
+    ),
+    (
+        'actor_link_query_host',
+        'MUST NOT match: the listed host appears only in the URL query',
+    ),
 ]
 
 
@@ -302,6 +375,13 @@ def build_fixtures() -> list[dict[str, Any]]:
         'identity_impersonation': identity_impersonation,
         'follow_burst': follow_burst,
         'account_takedown': account_takedown,
+        'actor_link_exact_host': actor_link_exact_host,
+        'actor_link_subdomain': actor_link_subdomain,
+        'actor_link_defanged': actor_link_defanged,
+        'actor_link_prefix_lookalike': actor_link_prefix_lookalike,
+        'actor_link_suffix_lookalike': actor_link_suffix_lookalike,
+        'actor_link_path_host': actor_link_path_host,
+        'actor_link_query_host': actor_link_query_host,
     }
     events: list[dict[str, Any]] = []
     for name, _expectation in FIXTURES:

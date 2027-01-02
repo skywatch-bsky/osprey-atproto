@@ -499,16 +499,16 @@ chq() {
         --query "$1" 2>/dev/null
 }
 
-deadline=$((SECONDS + 180))
+deadline=$((SECONDS + 300))
 fixture_rows=0
 while (( SECONDS < deadline )); do
-    fixture_rows="$(chq 'SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990101 AND 990120' || echo 0)"
+    fixture_rows="$(chq 'SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990101 AND 990127' || echo 0)"
     [[ "${fixture_rows:-0}" -ge "$FIXTURE_COUNT" ]] && break
     sleep 3
 done
 if [[ "${fixture_rows:-0}" -lt "$FIXTURE_COUNT" ]]; then
     run_compose logs --no-color --tail=100 osprey-worker >&2 || true
-    fail "only ${fixture_rows:-0}/$FIXTURE_COUNT fixture rows reached ClickHouse within 180s"
+    fail "only ${fixture_rows:-0}/$FIXTURE_COUNT fixture rows reached ClickHouse within 300s"
 fi
 info "all $FIXTURE_COUNT fixture events processed into ClickHouse"
 
@@ -568,6 +568,28 @@ account_clean="$(chq "SELECT count() FROM default.osprey_execution_results WHERE
     || fail "SIGNAL-ONLY account rule unexpectedly produced example- label effects on the takedown fixture ($account_clean rows)"
 info "OSP-13 assertions passed: 990107 ImpersonationHandleRule + example-impersonation; follow counts sorted == [1,2,3,4,5,6] with rule+example-bulk-following pinned to the unique count-5 row only; 990120 takendown signal, zero example- labels"
 
+link_rows="$(chq "SELECT count(DISTINCT __action_id) FROM default.osprey_execution_results WHERE __action_id BETWEEN 990121 AND 990127")" \
+    || fail "actor-link row-presence query failed with exit status $?"
+[[ "$link_rows" =~ ^[0-9]+$ ]] \
+    || fail "actor-link row-presence check returned non-numeric output ('${link_rows:-empty}')"
+[[ "$link_rows" -eq 7 ]] \
+    || fail "expected all 7 actor-link fixture rows (990121-990127) in ClickHouse; found $link_rows"
+
+link_positives="$(chq "SELECT count(DISTINCT __action_id) FROM default.osprey_execution_results WHERE __action_id IN (990121, 990122, 990123) AND ActorLinkHostMatchedRule = 1 AND arrayExists(x -> position(x, 'example-link-domain') > 0, __atproto_label)")" \
+    || fail "actor-link positive check query failed with exit status $?"
+[[ "$link_positives" =~ ^[0-9]+$ ]] \
+    || fail "actor-link positive check returned non-numeric output ('${link_positives:-empty}')"
+[[ "$link_positives" -eq 3 ]] \
+    || fail "expected all 3 actor-link positive fixtures (exact/subdomain/defanged) to fire ActorLinkHostMatchedRule with a PLANNED example-link-domain label; got $link_positives"
+
+link_negatives="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id IN (990124, 990125, 990126, 990127) AND (ActorLinkHostMatchedRule = 1 OR arrayExists(x -> position(x, 'example-link-domain') > 0, __atproto_label))")" \
+    || fail "actor-link negative check query failed with exit status $?"
+[[ "$link_negatives" =~ ^[0-9]+$ ]] \
+    || fail "actor-link negative check returned non-numeric output ('${link_negatives:-empty}')"
+[[ "$link_negatives" -eq 0 ]] \
+    || fail "actor-link adversarial fixtures (prefix/suffix lookalike, path host, query host) unexpectedly matched or planned example-link-domain ($link_negatives rows)"
+info "actor-link assertions passed: 7 rows present, 3 positives fired with PLANNED example-link-domain, 4 adversarial lookalikes produced nothing"
+
 # (b) The resource-dependent classifiers stayed inert: their rules never
 #     fired and their labels were never planned, with no staged models and
 #     no configured endpoints (empty url/base_url in
@@ -585,8 +607,10 @@ inert_jev="$(chq "SELECT count() FROM default.osprey_execution_results WHERE Jev
 no_match="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id = 990106 AND arrayExists(x -> position(x, 'example-') > 0, __atproto_label)")"
 [[ "${no_match:-0}" -eq 0 ]] || fail "no-match fixture unexpectedly produced label effects"
 
-rule_errors="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990101 AND 990120 AND __error_count > 0")"
-[[ "${rule_errors:-0}" -eq 0 ]] \
+rule_errors="$(chq "SELECT count() FROM default.osprey_execution_results WHERE __action_id BETWEEN 990101 AND 990127 AND __error_count > 0")"
+[[ "$rule_errors" =~ ^[0-9]+$ ]] \
+    || fail "rule-error count query returned non-numeric output ('${rule_errors:-empty}') — the query itself failed"
+[[ "$rule_errors" -eq 0 ]] \
     || fail "unexpected rule-evaluation errors on fixture rows (__error_count > 0)"
 
 # (i) Bounded effect-delivery failures against the dead-end endpoint: the

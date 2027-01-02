@@ -38,6 +38,7 @@ To use your own ruleset, override the path and the volume via
 | Effects: `AtprotoLabel` (`comment`, `expiration_in_hours`, `apply_if`) | every rule file with a `WhenRules` block | label effects are PLANNED in execution results without credentials; remote application needs `OSPREY_BLUESKY_*` in `.env` |
 | Effects: `AtprotoList` | `rules/record/follow/velocity_rule.sml` | same as above, plus a list URI owned by the emission identity (edit the placeholder) |
 | List-backed matching (`ListContains`, `CensorizedListContains` over `lists/*.yaml`) | `rules/record/post/pattern_rule.sml`, `rules/record/profile/display_name_rule.sml`, `rules/record/list/name_rule.sml` | none — the YAML lists ship with the ruleset |
+| Host matching (`ListContainsHost` whole-label matching with `ExtractDomains` `input_is_url` + `normalize_defanged`) | `rules/record/link/host_rule.sml` | none; the YAML list ships with the ruleset and the rule is active for `app.bsky.actor.link` create/update events |
 | `ClassifierScore`: local title spam (`example-spam-title`) | `rules/record/starterpack/spam_title_rule.sml` | [Stage the student and encoder](../models/README.md) under `models/example-spam-title/`. |
 | `ClassifierScore`: local hate speech (`example-hate`) | `rules/record/post/hate_score_rule.sml` | Stage the checkpoint under `models/example-hate/`. |
 | `ClassifierScore`: LLM (`example-shield-intolerance`) | `rules/record/post/shield_rule.sml` | Set `base_url` in the [classifier registry](config/classifiers.yaml). |
@@ -46,7 +47,7 @@ To use your own ruleset, override the path and the volume via
 | `SIGNAL-ONLY` idiom (deliberately unwired rule) | `rules/account/index.sml` (`AccountStatusSignalRule`) | none — evaluates for ClickHouse signal, emits no effects |
 | Identity-event rules (handle pattern) | `rules/identity/impersonation_handle.sml` | none — active |
 | Account/record-event separation | `rules/index.sml` (`require_if=ActionName == …` vs `IsOperation`) | none |
-| Record-type coverage: post, profile, follow, repost, like, block, list, listitem, starterpack, grain | `rules/record/index.sml` and each collection's rules | none |
+| Record-type coverage: post, profile, follow, repost, like, block, list, listitem, starterpack, link, grain | `rules/record/index.sml` and each collection's rules | none |
 
 ## Validating
 

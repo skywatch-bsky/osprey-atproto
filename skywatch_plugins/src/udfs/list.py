@@ -8,6 +8,7 @@ from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
 from udfs.censorize import censor_cache
+from udfs.host import canonical_host, match_host_list
 
 if TYPE_CHECKING:
     import builtins
@@ -24,6 +25,7 @@ class ListCache:
     def __init__(self) -> None:
         self._cache: dict[str, set[str]] = {}
         self._regex_cache: dict[str, list[re.Pattern[str]]] = {}
+        self._host_cache: dict[str, frozenset[str]] = {}
         self._sources: Sources | None = None
 
     def set_sources(self, sources: Sources) -> None:
@@ -36,6 +38,7 @@ class ListCache:
         self._sources = sources
         self._cache.clear()
         self._regex_cache.clear()
+        self._host_cache.clear()
         logger.info('ListCache sources updated, cache cleared')
 
     def _load_list_data(self, list_name: str):
@@ -100,6 +103,25 @@ class ListCache:
         except Exception as e:
             logger.error(f'Error loading list cache for {list_name}: {e}')
             return set()
+
+    def get_host_list(self, list_name: str) -> frozenset[str]:
+        """
+        Get the canonical hostnames from a YAML list, or an empty set when the
+        list is missing. Entries are normalized individually, so an invalid or
+        non-string entry never discards its valid siblings.
+        """
+        cache_key = f'host:{list_name}'
+        if cache_key not in self._host_cache:
+            data = self._load_list_data(list_name)
+            entries: set[str] = set()
+            if isinstance(data, list):
+                for item in data:
+                    canonical = canonical_host(item)
+                    if canonical is not None:
+                        entries.add(canonical)
+            self._host_cache[cache_key] = frozenset(entries)
+            logger.info(f'Cached {cache_key} with {len(entries)} entries')
+        return self._host_cache[cache_key]
 
     def get_simple_list(self, cache_name: str, list: list[str], case_sensitive: bool) -> set[str]:
         cache_name = f'{cache_name}-simple'
@@ -322,6 +344,32 @@ class RegexListContains(UDFBase[RegexListContainsArguments, Optional[str]]):  # 
                     return pattern.pattern
 
         return None
+
+
+class ListContainsHostArguments(ArgumentsBase):
+    list: str
+    """Name of the list, which is the name of the YAML file minus the extension. I.e. toxic_words.yaml would be named toxic_words"""
+
+    phrases: list[str | None]
+    """Hostnames checked against the list. One hostname per URL destination (ExtractDomains with input_is_url=True)"""
+
+    match_subdomains: bool = True
+    """Whether a listed entry also matches whole-label subdomains of itself"""
+
+
+class ListContainsHost(UDFBase[ListContainsHostArguments, Optional[str]]):  # noqa: UP045  # engine rvalue introspection pins typing.Optional
+    """
+    Checks whether one of the given hostnames matches a hostname entry in a YAML-based list.
+    Entries and phrases must be bare DNS hostnames; matching is by complete DNS labels only
+    (never substrings or regexes), so listed hosts match their subdomains but not lookalikes
+    that merely contain the entry as text.
+    """
+
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ListContainsHostArguments
+    ) -> str | None:
+        entries = list_cache.get_host_list(arguments.list)
+        return match_host_list(arguments.phrases, entries, arguments.match_subdomains)
 
 
 class CensorizedListContainsArguments(ListContainsArguments):

@@ -207,7 +207,7 @@ Osprey ships two built-in ML/NLP integration paths, so a new model does not requ
 ## Hash and list lookups
 
 - **Hashing:** The engine standard library provides `HashMd5`, `HashSha1`, `HashSha256`, and `HashSha512` without plugin registration. Compose them with SML's `in` operator for small inline sets, or with `HasLabel` for entity-level state maintained by external processes.
-- **List lookups:** [`skywatch_plugins/src/udfs/list.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/udfs/list.py) provides file-backed matching (`ListContains`, `ListContainsCount`, `RegexListContains`, and `CensorizedListContains` over ruleset YAML files under `lists/<name>.yaml`), inline list matching (`SimpleListContains`), and list combining (`ConcatStringLists`); see [Rule Development](../rules/index.md) and [Ruleset Configuration](../rules/configuration.md).
+- **List lookups:** [`skywatch_plugins/src/udfs/list.py`](https://github.com/skywatch-bsky/osprey-atproto/blob/main/skywatch_plugins/src/udfs/list.py) provides file-backed matching (`ListContains`, `ListContainsCount`, `RegexListContains`, and `CensorizedListContains` over ruleset YAML files under `lists/<name>.yaml`), whole-label hostname matching (`ListContainsHost`), inline list matching (`SimpleListContains`), and list combining (`ConcatStringLists`); see [Rule Development](../rules/index.md) and [Ruleset Configuration](../rules/configuration.md).
 - **Large external datasets:** For very large or frequently changing lookup tables that do not fit in ruleset YAML files, write a custom `AsyncUDFBase` that queries your store directly.
 
 ## Packaging your plugin

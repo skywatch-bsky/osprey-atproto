@@ -1,11 +1,12 @@
 # pattern: Functional Core
 import re
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from osprey.engine.udf.arguments import ArgumentsBase
 from osprey.engine.udf.base import UDFBase
 from osprey.worker.lib.osprey_shared.logging import get_logger
+from udfs.host import canonical_host, has_control_or_non_ascii_whitespace
 
 if TYPE_CHECKING:
     from osprey.engine.executor.execution_context import ExecutionContext
@@ -119,13 +120,120 @@ def extract_str_urls(s: str) -> list[str]:
     return urls
 
 
+_DEFANGED_SCHEME = re.compile(r'hxx(p|ps)://', re.IGNORECASE)
+_SCHEME_PREFIX = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*://')
+_ALLOWED_SCHEMES = ('http', 'https')
+_AUTHORITY_BOUNDARIES = ('/', '?', '#')
+
+
+def _replace_defanged_scheme(match: re.Match[str]) -> str:
+    return 'htt' + match.group(1) + '://'
+
+
+def _normalize_defanged_text(s: str) -> str:
+    """Rewrite hxxp/hxxps scheme tokens and literal [.] / (.) across free text."""
+    s = _DEFANGED_SCHEME.sub(_replace_defanged_scheme, s)
+    return s.replace('[.]', '.').replace('(.)', '.')
+
+
+def _normalize_defanged_url(s: str) -> str:
+    """Rewrite defang syntax without touching URL content past the authority.
+
+    The hxxp/hxxps scheme token is replaced only at the start of the input,
+    and literal ``[.]`` / ``(.)`` only inside the authority segment, so a
+    listed hostname encoded in the path/query/fragment stays non-matching.
+    """
+    scheme_match = _DEFANGED_SCHEME.match(s)
+    if scheme_match:
+        s = _replace_defanged_scheme(scheme_match) + s[scheme_match.end() :]
+
+    authority_start = 0
+    scheme_prefix = _SCHEME_PREFIX.match(s)
+    if scheme_prefix:
+        authority_start = scheme_prefix.end()
+    elif s.startswith('//'):
+        authority_start = 2
+
+    authority_end = len(s)
+    for boundary in _AUTHORITY_BOUNDARIES:
+        boundary_at = s.find(boundary, authority_start)
+        if boundary_at >= 0:
+            authority_end = min(authority_end, boundary_at)
+
+    authority = s[authority_start:authority_end].replace('[.]', '.').replace('(.)', '.')
+    return s[:authority_start] + authority + s[authority_end:]
+
+
+def extract_url_hostname(s: str, normalize_defanged: bool) -> list[str]:
+    """Parse `s` as one entire URL destination and return its hostname, or [].
+
+    A scheme is supplied only when absent (protocol-relative and scheme-less
+    destinations included). Rejection is total: unsupported schemes, backslashes,
+    whitespace/control characters, malformed authority or port, and hostnames
+    failing strict DNS validation return [] — never a free-text scan of the input.
+    Userinfo is never the destination, ports never become part of the host, and
+    `www.` is retained.
+    """
+    if has_control_or_non_ascii_whitespace(s):
+        return []
+    destination = s.strip()
+    if not destination or any(char.isspace() for char in destination):
+        return []
+    if '\\' in destination:
+        return []
+    if normalize_defanged:
+        destination = _normalize_defanged_url(destination)
+
+    if not _SCHEME_PREFIX.match(destination):
+        if destination.startswith('//'):
+            destination = 'https:' + destination
+        else:
+            destination = 'https://' + destination
+
+    try:
+        parsed = urlsplit(destination)
+    except ValueError:
+        return []
+
+    if parsed.scheme.lower() not in _ALLOWED_SCHEMES:
+        return []
+    try:
+        parsed.port
+    except ValueError:
+        return []
+
+    hostname = parsed.hostname
+    if not hostname:
+        return []
+    canonical = canonical_host(hostname)
+    if canonical is None:
+        return []
+    return [canonical]
+
+
 class ExtractUrls(UDFBase[StringArgumentsBase, list[str]]):
     def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> list[str]:
         return extract_str_urls(arguments.s)
 
 
-class ExtractDomains(UDFBase[StringArgumentsBase, list[str]]):
-    def execute(self, execution_context: ExecutionContext, arguments: StringArgumentsBase) -> list[str]:
+class ExtractDomainsArguments(StringArgumentsBase):
+    s: str
+
+    input_is_url: bool = False
+    """Treat `s` as one entire URL destination and extract only its hostname, instead of scanning free text"""
+
+    normalize_defanged: bool = False
+    """Normalize hxxp/hxxps scheme tokens and literal [.] / (.) to their real forms before extraction"""
+
+
+class ExtractDomains(UDFBase[ExtractDomainsArguments, list[str]]):
+    def execute(
+        self, execution_context: ExecutionContext, arguments: ExtractDomainsArguments
+    ) -> list[str]:
+        if arguments.input_is_url:
+            return extract_url_hostname(arguments.s, arguments.normalize_defanged)
+        if arguments.normalize_defanged:
+            return extract_str_domains(_normalize_defanged_text(arguments.s))
         return extract_str_domains(arguments.s)
 
 

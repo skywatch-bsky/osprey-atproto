@@ -61,6 +61,7 @@ from udfs.list import (
     ConcatStringLists,
     ListContains,
     ListContainsCount,
+    ListContainsHost,
     RegexListContains,
     SimpleListContains,
 )
@@ -174,6 +175,7 @@ def register_udfs() -> Sequence[type[UDFBase[Any, Any]]]:
         ExtractEmoji,
         ListContains,
         ListContainsCount,
+        ListContainsHost,
         SimpleListContains,
         RegexListContains,
         CensorizedListContains,

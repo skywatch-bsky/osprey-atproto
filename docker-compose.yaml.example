@@ -138,7 +138,7 @@ services:
       - ./osprey_rpc:/osprey/osprey_rpc
       - ./example_rules:/osprey/example_rules
       - ./skywatch_plugins:/osprey/skywatch_plugins
-      - ./entrypoint.sh:/osprey/entrypoint.sh
+      - ./tools/entrypoint.sh:/osprey/entrypoint.sh
       - ./models:/osprey/models:ro
 
   snowflake-id-worker:

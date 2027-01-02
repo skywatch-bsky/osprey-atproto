@@ -75,7 +75,7 @@ Require(
 )
 ```
 
-The remaining `Require` blocks in `example_rules/rules/record/index.sml` dispatch `like`, `block`, `list`, `listitem`, `starterpack`, and `social.grain.actor.profile` (`grain`) collections the same way.
+The remaining `Require` blocks in `example_rules/rules/record/index.sml` dispatch `like`, `block`, `list`, `listitem`, `starterpack`, `link` (`app.bsky.actor.link`), and `social.grain.actor.profile` (`grain`) collections the same way.
 
 ## Models
 
@@ -120,7 +120,7 @@ IdentityEventHandle: str = JsonData(
 )
 ```
 
-- `example_rules/models/record/*.sml` extracts collection-specific fields (for example `PostText`, `PostTextCleaned`, `PostTextUrls`, and `PostTextDomains` in `example_rules/models/record/post.sml`).
+- `example_rules/models/record/*.sml` extracts collection-specific fields (for example `PostText`, `PostTextCleaned`, `PostTextUrls`, and `PostTextDomains` in `example_rules/models/record/post.sml`, and `LinkUrl` from `$.operation.record.url` in `example_rules/models/record/link.sml`).
 - `example_rules/models/example_patterns.sml` holds shared regex constants imported across rule files:
 
 ```python
@@ -269,6 +269,48 @@ The list UDFs read the YAML files under `lists/` directly; they are plain YAML s
 - airdrop.example.invalid
 - giveaway.example.invalid
 ```
+
+`example_rules/rules/record/link/host_rule.sml` adds whole-label hostname matching for `app.bsky.actor.link` records. The rule parses the record's `url` field as one entire destination, so only the destination host can match:
+
+```python
+# example_rules/rules/record/link/host_rule.sml (lines 9-42)
+LinkDomains: List[str] = ExtractDomains(s=LinkUrl, input_is_url=True, normalize_defanged=True)
+
+LinkHostMatch: Optional[str] = ListContainsHost(
+  list='example_domains',
+  phrases=LinkDomains,
+  match_subdomains=True,
+)
+
+LinkHostMatchedHost: str = ResolveOptional(
+  optional_value=LinkHostMatch,
+  default_value='',
+)
+
+ActorLinkHostMatchedRule = Rule(
+  when_all=[
+    IsCreate or IsUpdate,
+    LinkUrl != '',
+    LinkHostMatchedHost != '',
+  ],
+  description=f'Actor-link destination host {LinkHostMatchedHost} is on the example host list by {Handle}',
+)
+
+WhenRules(
+  rules_any=[ActorLinkHostMatchedRule],
+  then=[
+    AtprotoLabel(
+      entity=AtUri,
+      cid=Cid,
+      label='example-link-domain',
+      comment=f"Actor-link destination host {LinkHostMatchedHost} is on the example host list\n\nAtUri: {AtUri}\n\nUrl: {LinkUrl}",
+      expiration_in_hours=168,
+    ),
+  ],
+)
+```
+
+With this composition, Osprey labels an actor-link record whose destination is a listed host or one of the host's subdomains; `notairdrop.example.invalid`, `airdrop.example.invalid.evil.invalid`, and destinations that hide the listed host in a path or query produce no label. See [Host matching with ListContainsHost](index.md#host-matching-with-listcontainshost) for the matching and extraction contract.
 
 ### `ClassifierScore` variants
 

@@ -63,3 +63,22 @@ def test_cache_load_logs_counts_without_list_values(
     assert all(marker not in record.getMessage() for record in caplog.records)
     info_messages = [record.getMessage() for record in caplog.records if record.levelname == 'INFO']
     assert info_messages == [expected_message.format(count=entry_count)]
+
+
+def test_host_cache_load_logs_counts_without_list_values(
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    unsampled_list_logger: None,
+) -> None:
+    """The host loader emits exactly one count-only INFO line; canonical host
+    entries never appear in the log even though the loader saw them."""
+    marker = 'distinctive-private-host-marker.example.invalid'
+    items = [marker, *(f'entry-{index}.example.invalid' for index in range(2))]
+    cache = ListCache()
+    monkeypatch.setattr(cache, '_load_list_data', lambda _list_name: items)
+
+    cache.get_host_list('test-list')
+
+    assert all(marker not in record.getMessage() for record in caplog.records)
+    info_messages = [record.getMessage() for record in caplog.records if record.levelname == 'INFO']
+    assert info_messages == ['Cached host:test-list with 3 entries']

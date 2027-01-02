@@ -44,6 +44,6 @@ ADD example_rules /osprey/example_rules
 ADD osprey_worker /osprey/osprey_worker
 ADD skywatch_plugins /osprey/skywatch_plugins
 
-COPY entrypoint.sh /osprey/entrypoint.sh
+COPY tools/entrypoint.sh /osprey/entrypoint.sh
 
 ENTRYPOINT ["/osprey/entrypoint.sh"]

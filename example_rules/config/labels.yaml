@@ -23,6 +23,10 @@ labels:
     valid_for: [AtUri]
     connotation: negative
     description: Example label emitted by the System One classifier rule on posts (inert until base_url is set in config/classifiers.yaml).
+  example-link-domain:
+    valid_for: [AtUri]
+    connotation: negative
+    description: Example label emitted when an actor-link destination host matches the fictional example_domains list (whole-label host matching).
   example-like-flood:
     valid_for: [UserId]
     connotation: negative

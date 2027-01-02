@@ -189,6 +189,12 @@ CAPABILITIES: list[tuple[str, str, str, str | None]] = [
         'PostSpamPatternMatchedRule',
     ),
     (
+        'host matching: ListContainsHost whole-label matching over a YAML list',
+        'rules/record/link/host_rule.sml',
+        r"ListContainsHost\(\s*list='example_domains',",
+        'ActorLinkHostMatchedRule',
+    ),
+    (
         'shared pattern constants from models/*_patterns.sml',
         'rules/record/post/pattern_rule.sml',
         r'pattern=ExamplecoinPattern,',
@@ -253,6 +259,7 @@ CAPABILITIES: list[tuple[str, str, str, str | None]] = [
 REQUIRED_COLLECTIONS = [
     'app.bsky.feed.post',
     'app.bsky.actor.profile',
+    'app.bsky.actor.link',
     'app.bsky.graph.follow',
     'app.bsky.feed.repost',
     'app.bsky.feed.like',

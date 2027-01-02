@@ -63,6 +63,7 @@ example_rules/
 │       ├── follow.sml
 │       ├── grain.sml
 │       ├── like.sml
+│       ├── link.sml
 │       ├── list.sml
 │       ├── listitem.sml
 │       ├── post.sml
@@ -86,7 +87,7 @@ example_rules/
         │   ├── hate_score_rule.sml
         │   ├── shield_rule.sml
         │   └── jev_classifier_rule.sml
-        └── ... (follow/, profile/, like/, repost/, block/, list/, listitem/, starterpack/, grain/)
+        └── ... (follow/, profile/, like/, link/, repost/, block/, list/, listitem/, starterpack/, grain/)
 ```
 
 `main.sml` imports shared models and requires `rules/index.sml`. Each subdirectory keeps an `index.sml` that conditionally loads child rule files with `Require(..., require_if=...)`. Dispatching by event family (`record`, `identity`, `account`) and then by AT Protocol collection (`app.bsky.feed.post`, `app.bsky.actor.profile`, and so on) ensures post rules only execute on post events where post fields exist.
@@ -237,9 +238,9 @@ Run `uv run osprey-cli push-rules <rules_path> --dry-run` to check every UDF nam
 
 ### List-backed matching
 
-Osprey provides list-matching UDFs: `ListContains`, `ListContainsCount`, `SimpleListContains`, `RegexListContains`, `CensorizedListContains`, and `ConcatStringLists`.
+Osprey provides list-matching UDFs: `ListContains`, `ListContainsCount`, `SimpleListContains`, `RegexListContains`, `CensorizedListContains`, and `ListContainsHost`. A separate UDF, `ConcatStringLists`, combines lists into one value that the matching UDFs accept as their `phrases` argument.
 
-File-backed list UDFs (`ListContains`, `ListContainsCount`, `RegexListContains`, and `CensorizedListContains`) read `lists/<name>.yaml` from the ruleset directory selected by `OSPREY_RULES_PATH` (default `./example_rules/`). For example, `ListContains(list='example_domains', phrases=PostTextDomains)` reads `lists/example_domains.yaml`. Osprey joins `lists/<name>.yaml` directly onto the value of `OSPREY_RULES_PATH`; a path without a trailing slash cannot resolve list files. Give `OSPREY_RULES_PATH` a trailing slash (for example `./my_rules/`). Each list file is a plain YAML sequence of strings:
+File-backed list UDFs (`ListContains`, `ListContainsCount`, `RegexListContains`, `CensorizedListContains`, and `ListContainsHost`) read `lists/<name>.yaml` from the ruleset directory selected by `OSPREY_RULES_PATH` (default `./example_rules/`). For example, `ListContains(list='example_domains', phrases=PostTextDomains)` reads `lists/example_domains.yaml`. Osprey joins `lists/<name>.yaml` directly onto the value of `OSPREY_RULES_PATH`; a path without a trailing slash cannot resolve list files. Give `OSPREY_RULES_PATH` a trailing slash (for example `./my_rules/`). Each list file is a plain YAML sequence of strings:
 
 ```yaml
 # example_rules/lists/example_domains.yaml (lines 1-3)
@@ -257,6 +258,31 @@ Key matching semantics:
 - A missing, empty, or non-list YAML file yields an empty collection instead of failing evaluation.
 
 List files are a ruleset file convention that the list UDFs read directly. They are not registered ruleset configuration sections: they do not participate in `config/` discovery, schema validation, or deep merging, and they do not affect the ruleset configuration hash. See [Ruleset Configuration](configuration.md).
+
+#### Host matching with `ListContainsHost`
+
+`ListContainsHost` matches bare DNS hostnames against a YAML list by complete labels. A listed `joyjak.st` matches `sub.joyjak.st` and never `notjoyjak.st` or `joyjak.st.evil.invalid`, because `notjoyjak.st` contains the entry as text and `joyjak.st.evil.invalid` carries extra labels the list does not name. The UDF returns the matched entry string or `None`; when several entries match one host, it returns the most specific (longest) entry.
+
+Phrases and list entries must be bare hostnames: a valid ASCII DNS name of at least two labels (punycode labels work; Osprey rejects Unicode hostnames and IP addresses such as `1.2.3.4`). Osprey normalizes ASCII case and one trailing root dot, and skips invalid or non-string entries individually: one malformed entry never disables the valid entries beside it. The optional `match_subdomains` argument defaults to `True`; set it to `False` to require exact equality between phrase and entry.
+
+Matching a URL destination safely requires whole-URL extraction. Give `ExtractDomains` the `input_is_url=True` argument so it parses the entire input as one destination and returns only its hostname. A username that looks like a listed host stays a username, a port never becomes part of the host, and whole-URL mode retains `www.` so subdomain matching can still apply. Text outside the hostname (path, query, fragment) cannot produce a match. With `input_is_url=False`, `ExtractDomains` keeps its legacy behavior: it scans free text for URL-shaped substrings, which cannot tell a destination from quoted text.
+
+`normalize_defanged=True` rewrites the defang forms `hxxp://`/`hxxps://` and literal `[.]`/`(.)` before extraction. In whole-URL mode the scheme rewrite happens only at the start and the dot rewrite only inside the authority, so a defanged hostname encoded in the path or query stays non-matching. Normalization is off by default.
+
+The public ruleset composes `ListContainsHost` with whole-URL extraction and defang normalization for the `app.bsky.actor.link` record:
+
+```sml
+# example_rules/rules/record/link/host_rule.sml (lines 9-15)
+LinkDomains: List[str] = ExtractDomains(s=LinkUrl, input_is_url=True, normalize_defanged=True)
+
+LinkHostMatch: Optional[str] = ListContainsHost(
+  list='example_domains',
+  phrases=LinkDomains,
+  match_subdomains=True,
+)
+```
+
+If you feed legacy free-text `ExtractDomains` output into `ListContainsHost`, the UDF still evaluates only bare-hostname phrases; the extraction itself scans text, so use whole-URL mode for destination decisions. The security properties of this composition apply to `ListContainsHost` with `input_is_url=True`, not to legacy free-text extraction in general.
 
 ## Labels
 

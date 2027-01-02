@@ -126,6 +126,12 @@ set is the return list of `register_udfs` in `register_async_plugins.py`.
 - `cache.py` - `Cache*` UDF classes and compatibility re-exports from `shared.cache`.
 - `../shared/cache.py` - `CacheClient`, `AsyncCacheClient`, their singletons, and TTL constants.
   Infrastructure callers import here to keep service imports independent of UDFs.
+- `host.py` - strict bare-DNS-hostname validation (`canonical_host`) and whole-label
+  host-list matching (`match_host_list`); the pure core behind `ListContainsHost`
+  and `ExtractDomains`' whole-URL mode. Matching is complete-label only, so a
+  listed host matches its subdomains but never text lookalikes; invalid entries
+  are skipped individually and never disable siblings. Rule-visible contract:
+  `docs/rules/index.md` (Host matching with `ListContainsHost`).
 - `resolve_urls.py` - HTTP-resolving UDF; positional-output contract (input
   order preserved)
 - `resolve_host_ips.py` - DNS-resolving UDF via aiodns; the reference for

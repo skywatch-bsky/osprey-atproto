@@ -52,8 +52,8 @@ services:
       - ./osprey_rpc:/osprey/osprey_rpc
       - ./skywatch_plugins:/osprey/skywatch_plugins
       - ./example_rules:/osprey/example_rules
-      - ./entrypoint.sh:/osprey/entrypoint.sh
-      - ./property_profiles.py:/osprey/property_profiles.py:ro
+      - ./tools/entrypoint.sh:/osprey/entrypoint.sh
+      - ./tools/property_profiles.py:/osprey/property_profiles.py:ro
       - ./models/README.md:/osprey/models/README.md:ro
       - ./labelers.yaml:/osprey/labelers.yaml:ro
       - ./.env.example:/osprey/.env.example:ro
